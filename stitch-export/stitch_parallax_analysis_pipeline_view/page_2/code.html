@@ -1,0 +1,885 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analyzing Match — Parallax</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#006B58',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6FE6C8',
+        'light-on-primary-container': '#006654',
+        'light-secondary': '#2F6194',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#96C4FE',
+        'light-on-secondary-container': '#1B5183',
+        'light-tertiary': '#7F5613',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFC87B',
+        'light-on-tertiary-container': '#79520E',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FF',
+        'light-on-background': '#0B1D2B',
+        'light-surface': '#F7F9FF',
+        'light-surface-dim': '#CADCF0',
+        'light-surface-bright': '#F7F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EDF4FF',
+        'light-surface-container': '#E2EFFF',
+        'light-surface-container-high': '#D8EAFE',
+        'light-surface-container-highest': '#D3E4F8',
+        'light-on-surface': '#0B1D2B',
+        'light-surface-variant': '#D8E6DF',
+        'light-on-surface-variant': '#3D4945',
+        'light-outline': '#6D7A75',
+        'light-outline-variant': '#BCCAC4',
+        'light-inverse-surface': '#213241',
+        'light-inverse-on-surface': '#E7F2FF',
+        'light-inverse-primary': '#63DABD',
+        'dark-primary': '#A6FFE6',
+        'dark-on-primary': '#00382D',
+        'dark-primary-container': '#6FE6C8',
+        'dark-on-primary-container': '#006654',
+        'dark-secondary': '#A0CAFF',
+        'dark-on-secondary': '#003259',
+        'dark-secondary-container': '#0E497B',
+        'dark-on-secondary-container': '#8AB8F1',
+        'dark-tertiary': '#FFEBD4',
+        'dark-on-tertiary': '#452B00',
+        'dark-tertiary-container': '#FFC87B',
+        'dark-on-tertiary-container': '#79520E',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031523',
+        'dark-on-background': '#D3E4F8',
+        'dark-surface': '#031523',
+        'dark-surface-dim': '#031523',
+        'dark-surface-bright': '#2A3B4A',
+        'dark-surface-container-lowest': '#000F1D',
+        'dark-surface-container-low': '#0B1D2B',
+        'dark-surface-container': '#10212F',
+        'dark-surface-container-high': '#1B2C3A',
+        'dark-surface-container-highest': '#263646',
+        'dark-on-surface': '#D3E4F8',
+        'dark-surface-variant': '#3D4945',
+        'dark-on-surface-variant': '#BCCAC4',
+        'dark-outline': '#86948E',
+        'dark-outline-variant': '#3D4945',
+        'dark-inverse-surface': '#D3E4F8',
+        'dark-inverse-on-surface': '#213241',
+        'dark-inverse-primary': '#006B58',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'logo': ['"Syne"', 'sans-serif'],
+        'display': ['"Outfit"', 'sans-serif'],
+        'headline': ['"Outfit"', 'sans-serif'],
+        'stat': ['"Outfit"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Manrope"', 'monospace'],
+      },
+      fontSize: {
+        'logo': ['34px', { lineHeight: '40px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'logo-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg': ['76px', { lineHeight: '82px', letterSpacing: '-1.8px', fontWeight: '900' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.8px', fontWeight: '900' }],
+        'headline-lg': ['54px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'headline-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'stat-lg': ['42px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'stat-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-step': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['17px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'step-advance': '240ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'step-advance': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'step-advance': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    @keyframes spin-slow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-slow {
+      animation: spin-slow 1.4s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .animate-spin-slow { animation: none; }
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="relative min-h-[1024px] flex bg-light-surface dark:bg-dark-surface overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Page 1-Synced Underwater Ocean Blue Background (Deep Midnight Navy to Top-Right Aqua Light) -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-light-surface dark:bg-dark-surface">
+      <!-- Exact Page 1 Deep Ocean Navy to Top-Right Cerulean/Aqua Gradient -->
+      <div class="absolute inset-0" style="background: radial-gradient(ellipse 75% 58% at 90% -4%, rgba(62, 206, 236, 0.36) 0%, rgba(20, 118, 168, 0.42) 28%, rgba(7, 50, 88, 0.78) 60%, #031523 100%), linear-gradient(165deg, #041C30 0%, #031523 58%, #02101D 100%);"></div>
+      <!-- Soft Underwater Caustic Light Shafts & Subtle Water Texture (No Wavy Vector Lines) -->
+      <svg class="absolute inset-0 w-full h-full" viewBox="0 0 1440 1024" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="page1-top-right-glow" cx="92%" cy="0%" r="52%">
+            <stop offset="0%" stop-color="#86F3FF" stop-opacity="0.30"></stop>
+            <stop offset="32%" stop-color="#2BB5DC" stop-opacity="0.16"></stop>
+            <stop offset="70%" stop-color="#0B4A7A" stop-opacity="0.05"></stop>
+            <stop offset="100%" stop-color="#031523" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="page1-light-ray" x1="88%" y1="0%" x2="45%" y2="85%">
+            <stop offset="0%" stop-color="#7DEEFF" stop-opacity="0.20"></stop>
+            <stop offset="45%" stop-color="#1E82B4" stop-opacity="0.06"></stop>
+            <stop offset="100%" stop-color="#031523" stop-opacity="0"></stop>
+          </linearGradient>
+          <filter id="page1-ray-blur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="28"></feGaussianBlur>
+          </filter>
+          <filter id="page1-water-grain" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.014 0.032" numOctaves="3" seed="9" result="noise"></feTurbulence>
+            <feColorMatrix type="matrix" values="
+              0 0 0 0 0.16
+              0 0 0 0 0.68
+              0 0 0 0 0.88
+              0 0 0 0.14 0" in="noise"></feColorMatrix>
+          </filter>
+        </defs>
+
+        <!-- Upper-Right Underwater Surface Luminance -->
+        <rect width="1440" height="1024" fill="url(#page1-top-right-glow)"></rect>
+
+        <!-- Subtle Organic Water Depth Texture -->
+        <rect width="1440" height="1024" filter="url(#page1-water-grain)" opacity="0.45"></rect>
+
+        <!-- Soft Diffused Underwater Light Shafts (Matches Page 1 Top-Right) -->
+        <g filter="url(#page1-ray-blur)">
+          <path d="M1080,-40 L1260,-40 L860,820 L660,820 Z" fill="url(#page1-light-ray)"></path>
+          <path d="M1280,-40 L1490,-40 L1160,880 L940,880 Z" fill="url(#page1-light-ray)" opacity="0.85"></path>
+          <path d="M890,-40 L1020,-40 L540,720 L400,720 Z" fill="url(#page1-light-ray)" opacity="0.50"></path>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Left-Edge Sleek Traditional Indian Ornamental Border Strip (Narrow Blue & White) -->
+    <aside aria-hidden="true" class="relative z-10 w-7 md:w-8 shrink-0 border-r border-dark-secondary/40 bg-[#12468C] overflow-hidden" style="background-image: url(&#39;images/image_1.png&#39;); background-size: 100% auto; background-repeat: repeat-y; background-position: top center;"></aside>
+
+    <!-- Main App Frame -->
+    <div class="relative z-10 flex-1 flex flex-col min-w-0">
+      <!-- Persistent Top Bar (Matches Page 1) -->
+      <header class="w-full px-gutter-lg md:px-page-margin h-16 flex items-center justify-between border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+        <a href="#import" onclick="return false;" class="inline-flex items-center gap-gutter-sm text-light-on-surface dark:text-dark-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dark-primary rounded" aria-label="Parallax home">
+          <span data-design-text-token="logo" class="font-logo text-logo-mobile md:text-logo tracking-tight">parallax</span>
+          <!-- Double-wave Parallax Brand Mark -->
+          <svg width="24" height="14" viewBox="0 0 24 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M1.5 4.5C4.5 1.5 7.5 1.5 10.5 4.5C13.5 7.5 16.5 7.5 19.5 4.5C20.6 3.4 21.6 2.8 22.5 2.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+            <path d="M1.5 10.5C4.5 7.5 7.5 7.5 10.5 10.5C13.5 13.5 16.5 13.5 19.5 10.5C20.6 9.4 21.6 8.8 22.5 8.6" stroke="#6FE6C8" stroke-width="2" stroke-linecap="round"></path>
+          </svg>
+        </a>
+
+        <div class="flex items-center gap-gutter-md">
+          <span data-design-text-token="mono-sm" class="hidden sm:inline-flex items-center gap-gutter-xs font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span class="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">lock</span>
+            <span>Local browser analysis</span>
+          </span>
+        </div>
+      </header>
+
+      <!-- Centered Focused Task Flow Content -->
+      <main class="flex-1 flex items-center justify-center px-gutter-lg md:px-page-margin py-gutter-xl">
+        <div class="w-full max-w-4xl flex flex-col gap-gutter-lg">
+
+          <!-- Header & Source Metadata Readout -->
+          <section class="flex flex-col gap-gutter-md">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-light-on-surface dark:text-dark-on-surface text-balance">
+                  Analyzing match telemetry
+                </h1>
+                <p id="status-subtitle" data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                  Indexing rounds, Operator buys, hero-drops, and opening duels locally on your device.
+                </p>
+              </div>
+
+              <!-- Cancel & Return Button -->
+              <div class="shrink-0">
+                <!-- COMPONENT: button-with-icon -->
+                <button id="cancel-return-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[44px] rounded bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/55 backdrop-blur-md text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-highest/80 dark:hover:bg-dark-surface-container-highest/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+                  <span data-design-text-token="label-lg">Cancel &amp; Return</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Source Metadata Strip -->
+            <div class="rounded-md bg-light-surface-container-low/65 dark:bg-dark-surface-container-low/45 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] px-gutter-lg py-gutter-md grid grid-cols-1 md:grid-cols-3 gap-gutter-md items-center" aria-label="Source match metadata">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Source file</span>
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">description</span>
+                  <span id="meta-filename" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface truncate">Sample Match (Synthetic)</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Opponent team</span>
+                <div class="flex items-center gap-gutter-sm min-w-0">
+                  <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary shrink-0" aria-hidden="true">shield</span>
+                  <span id="meta-opponent" data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">Leviatán Esports</span>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Detected maps</span>
+                <div id="meta-maps" class="flex flex-wrap items-center gap-gutter-xs">
+                  <!-- COMPONENT: badge-status -->
+                  <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/55 text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant/70 dark:border-dark-secondary/25 font-mono text-mono-sm">
+                    <span data-design-text-token="mono-sm">Pearl</span>
+                  </span>
+                  <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/55 text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant/70 dark:border-dark-secondary/25 font-mono text-mono-sm">
+                    <span data-design-text-token="mono-sm">Ascent</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Progress Indicator & 5-Step Pipeline Card -->
+          <section aria-label="Analysis pipeline" class="rounded-md bg-light-surface-container/65 dark:bg-dark-surface-container/50 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] p-gutter-lg md:p-gutter-xl flex flex-col gap-gutter-lg">
+            <!-- Overall Progress Bar Header -->
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-baseline justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-sm">
+                  <h2 id="pipeline-status-label" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                    Running indexing pipeline
+                  </h2>
+                </div>
+                <span id="progress-percent" data-design-text-token="stat-lg" class="font-stat text-stat-lg-mobile md:text-stat-lg text-light-primary dark:text-dark-primary tabular-nums" aria-live="polite">0%</span>
+              </div>
+
+              <!-- Progress Track -->
+              <div class="w-full h-2.5 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest border border-light-outline-variant/60 dark:border-dark-outline-variant/60 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar-track">
+                <div id="progress-bar-fill" class="h-full rounded-full bg-light-primary-container dark:bg-dark-primary-container transition-transform duration-step-advance ease-step-advance origin-left" style="transform: scaleX(0);"></div>
+              </div>
+            </div>
+
+            <!-- Ordered 5-Step Status List -->
+            <ol id="step-list" class="flex flex-col gap-gutter-sm" aria-label="Indexing steps">
+              <!-- Step 1 -->
+              <li data-step-index="0" data-step-state="pending" class="step-row flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 transition-colors duration-step-advance ease-step-advance">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span class="step-icon-wrap w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+                  </span>
+                  <div class="flex items-baseline gap-gutter-sm min-w-0">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">01</span>
+                    <span data-design-text-token="body-step" class="step-label font-body text-body-step text-light-on-surface dark:text-dark-on-surface">Reading match rounds</span>
+                  </div>
+                </div>
+                <span class="step-state-pill inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md shrink-0">
+                  Pending
+                </span>
+              </li>
+
+              <!-- Step 2 -->
+              <li data-step-index="1" data-step-state="pending" class="step-row flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 transition-colors duration-step-advance ease-step-advance">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span class="step-icon-wrap w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+                  </span>
+                  <div class="flex items-baseline gap-gutter-sm min-w-0">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">02</span>
+                    <span data-design-text-token="body-step" class="step-label font-body text-body-step text-light-on-surface dark:text-dark-on-surface">Detecting Operator buys</span>
+                  </div>
+                </div>
+                <span class="step-state-pill inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md shrink-0">
+                  Pending
+                </span>
+              </li>
+
+              <!-- Step 3 -->
+              <li data-step-index="2" data-step-state="pending" class="step-row flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 transition-colors duration-step-advance ease-step-advance">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span class="step-icon-wrap w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+                  </span>
+                  <div class="flex items-baseline gap-gutter-sm min-w-0">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">03</span>
+                    <span data-design-text-token="body-step" class="step-label font-body text-body-step text-light-on-surface dark:text-dark-on-surface">Tracking teammate hero-drops</span>
+                  </div>
+                </div>
+                <span class="step-state-pill inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md shrink-0">
+                  Pending
+                </span>
+              </li>
+
+              <!-- Step 4 -->
+              <li data-step-index="3" data-step-state="pending" class="step-row flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 transition-colors duration-step-advance ease-step-advance">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span class="step-icon-wrap w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+                  </span>
+                  <div class="flex items-baseline gap-gutter-sm min-w-0">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">04</span>
+                    <span data-design-text-token="body-step" class="step-label font-body text-body-step text-light-on-surface dark:text-dark-on-surface">Mapping Operator holds and opening duels</span>
+                  </div>
+                </div>
+                <span class="step-state-pill inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md shrink-0">
+                  Pending
+                </span>
+              </li>
+
+              <!-- Step 5 -->
+              <li data-step-index="4" data-step-state="pending" class="step-row flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant/60 dark:border-dark-outline-variant/60 transition-colors duration-step-advance ease-step-advance">
+                <div class="flex items-center gap-gutter-md min-w-0">
+                  <span class="step-icon-wrap w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+                  </span>
+                  <div class="flex items-baseline gap-gutter-sm min-w-0">
+                    <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">05</span>
+                    <span data-design-text-token="body-step" class="step-label font-body text-body-step text-light-on-surface dark:text-dark-on-surface">Building Anti-Op counter-plan</span>
+                  </div>
+                </div>
+                <span class="step-state-pill inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-md shrink-0">
+                  Pending
+                </span>
+              </li>
+            </ol>
+
+            <!-- Error Recovery Panel (Hidden unless a runtime exception halts the pipeline) -->
+            <!-- COMPONENT: card-action -->
+            <article id="error-panel" hidden data-component-id="card-action" data-component-type="card" data-component-variant="action" role="alert" class="rounded-md bg-light-surface-container-low/75 dark:bg-dark-surface-container-low/65 backdrop-blur-md border border-light-error dark:border-dark-error p-gutter-lg flex flex-col gap-gutter-md">
+              <header class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-light-error dark:text-dark-error text-[20px]" aria-hidden="true">error</span>
+                <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                  Unable to complete match indexing
+                </h2>
+              </header>
+              <div>
+                <p id="error-reason" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  An unexpected error occurred while reading the match payload.
+                </p>
+              </div>
+              <footer class="flex flex-wrap items-center gap-gutter-sm pt-gutter-xs">
+                <!-- COMPONENT: button-primary -->
+                <button id="open-file-guide-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[44px] rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+                  <span data-design-text-token="label-lg">Open File guide</span>
+                </button>
+                <!-- COMPONENT: button-secondary -->
+                <button id="return-to-import-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[44px] rounded bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/55 backdrop-blur-md text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant/70 dark:border-dark-secondary/25 font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-highest/80 dark:hover:bg-dark-surface-container-highest/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+                  <span data-design-text-token="label-lg">Return to Import</span>
+                </button>
+              </footer>
+            </article>
+          </section>
+
+          <!-- Live Counters Grid (4 Equal-Height Telemetry Cards) -->
+          <section aria-label="Live indexing counters" class="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container/65 dark:bg-dark-surface-container/50 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Total rounds read</h2>
+                <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">layers</span>
+              </header>
+              <div>
+                <p id="counter-rounds" data-design-text-token="stat-lg" class="font-stat text-stat-lg-mobile md:text-stat-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">0</p>
+              </div>
+            </article>
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container/65 dark:bg-dark-surface-container/50 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Operator rounds found</h2>
+                <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">my_location</span>
+              </header>
+              <div>
+                <p id="counter-op-rounds" data-design-text-token="stat-lg" class="font-stat text-stat-lg-mobile md:text-stat-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">0</p>
+              </div>
+            </article>
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container/65 dark:bg-dark-surface-container/50 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Unique snipers detected</h2>
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">person_search</span>
+              </header>
+              <div>
+                <p id="counter-snipers" data-design-text-token="stat-lg" class="font-stat text-stat-lg-mobile md:text-stat-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">0</p>
+              </div>
+            </article>
+
+            <!-- COMPONENT: card-elevated -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="h-full rounded-md bg-light-surface-container/65 dark:bg-dark-surface-container/50 backdrop-blur-md border border-light-outline-variant/70 dark:border-dark-secondary/25 shadow-[inset_0_1px_0_0_rgba(166,255,230,0.08)] p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+              <header class="flex items-center justify-between gap-gutter-sm">
+                <h2 data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">Hero-drop rounds counted</h2>
+                <span class="material-symbols-outlined text-[18px] text-light-tertiary dark:text-dark-tertiary" aria-hidden="true">swap_horiz</span>
+              </header>
+              <div>
+                <p id="counter-hero-drops" data-design-text-token="stat-lg" class="font-stat text-stat-lg-mobile md:text-stat-lg text-light-on-surface dark:text-dark-on-surface tabular-nums">0</p>
+              </div>
+            </article>
+          </section>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --- Synthetic Sample Match Payload (used when no external payload is injected) ---
+      var SAMPLE_MATCH_PAYLOAD = {
+        filename: 'Sample Match (Synthetic)',
+        meta: {
+          opponentTeam: 'Leviatán Esports',
+          maps: ['Pearl', 'Ascent']
+        },
+        rounds: [
+          { roundNumber: 1, map: 'Pearl', side: 'Defense', sniperId: null, phase: 'Pistol', economy: 'Pistol', hasOperator: false, heroDrop: null, holds: [], openingDuels: [] },
+          { roundNumber: 2, map: 'Pearl', side: 'Defense', sniperId: null, phase: 'Early', economy: 'Force', hasOperator: false, heroDrop: null, holds: [], openingDuels: [] },
+          { roundNumber: 3, map: 'Pearl', side: 'Defense', sniperId: 'aspas', phase: 'Early', economy: 'Full Buy', hasOperator: true, heroDrop: { dropperName: 'kiNgg', dropperWeapon: 'Classic' }, holds: [{ site: 'B Long', angle: 'B Ramp Deep' }], openingDuels: [{ winner: 'aspas', location: 'B Long' }] },
+          { roundNumber: 4, map: 'Pearl', side: 'Defense', sniperId: 'aspas', phase: 'Early', economy: 'Full Buy', hasOperator: true, heroDrop: null, holds: [{ site: 'A Main', angle: 'Art Cubby' }], openingDuels: [] },
+          { roundNumber: 5, map: 'Pearl', side: 'Defense', sniperId: 'aspas', phase: 'Mid', economy: 'Full Buy', hasOperator: true, heroDrop: { dropperName: 'Mazino', dropperWeapon: 'Sheriff' }, holds: [{ site: 'B Long', angle: 'Screen Peek' }], openingDuels: [{ winner: 'aspas', location: 'B Main' }] },
+          { roundNumber: 6, map: 'Pearl', side: 'Defense', sniperId: null, phase: 'Mid', economy: 'Eco', hasOperator: false, heroDrop: null, holds: [], openingDuels: [] },
+          { roundNumber: 7, map: 'Pearl', side: 'Defense', sniperId: 'aspas', phase: 'Mid', economy: 'Full Buy', hasOperator: true, heroDrop: null, holds: [{ site: 'Mid', angle: 'Mid Doors' }], openingDuels: [] },
+          { roundNumber: 8, map: 'Pearl', side: 'Defense', sniperId: 'C0M', phase: 'Late', economy: 'Half Buy', hasOperator: true, heroDrop: { dropperName: 'tex', dropperWeapon: 'Frenzy' }, holds: [{ site: 'A Site', angle: 'Dugout' }], openingDuels: [{ winner: 'opponent', location: 'A Main' }] },
+          { roundNumber: 9, map: 'Pearl', side: 'Attack', sniperId: 'aspas', phase: 'Late', economy: 'Full Buy', hasOperator: true, heroDrop: null, holds: [{ site: 'B Link', angle: 'B Tower' }], openingDuels: [{ winner: 'aspas', location: 'B Link' }] },
+          { roundNumber: 10, map: 'Pearl', side: 'Attack', sniperId: 'aspas', phase: 'Late', economy: 'Full Buy', hasOperator: true, heroDrop: { dropperName: 'kiNgg', dropperWeapon: 'Ghost' }, holds: [{ site: 'A Main', angle: 'A Courtyard' }], openingDuels: [] },
+          { roundNumber: 11, map: 'Ascent', side: 'Defense', sniperId: null, phase: 'Pistol', economy: 'Pistol', hasOperator: false, heroDrop: null, holds: [], openingDuels: [] },
+          { roundNumber: 12, map: 'Ascent', side: 'Defense', sniperId: 'aspas', phase: 'Early', economy: 'Full Buy', hasOperator: true, heroDrop: { dropperName: 'Mazino', dropperWeapon: 'Classic' }, holds: [{ site: 'A Main', angle: 'A Heaven' }], openingDuels: [{ winner: 'aspas', location: 'A Main' }] },
+          { roundNumber: 13, map: 'Ascent', side: 'Defense', sniperId: 'aspas', phase: 'Mid', economy: 'Full Buy', hasOperator: true, heroDrop: null, holds: [{ site: 'Mid', angle: 'Market' }], openingDuels: [] },
+          { roundNumber: 14, map: 'Ascent', side: 'Defense', sniperId: 'tex', phase: 'Mid', economy: 'Full Buy', hasOperator: true, heroDrop: { dropperName: 'kiNgg', dropperWeapon: 'Sheriff' }, holds: [{ site: 'B Main', angle: 'Boathouse' }], openingDuels: [{ winner: 'tex', location: 'B Main' }] },
+          { roundNumber: 15, map: 'Ascent', side: 'Attack', sniperId: 'aspas', phase: 'Late', economy: 'Full Buy', hasOperator: true, heroDrop: null, holds: [{ site: 'A Lobby', angle: 'Catwalk' }], openingDuels: [] },
+          { roundNumber: 16, map: 'Ascent', side: 'Attack', sniperId: null, phase: 'Late', economy: 'Eco', hasOperator: false, heroDrop: null, holds: [], openingDuels: [] }
+        ],
+        counterPlan: {
+          'Pearl_Defense': { priority: 'Smoke B Long ramp & flash Screen', notes: 'Deny early B Long Operator lines.' },
+          'Pearl_Attack': { priority: 'Trap B Link flank', notes: 'Punish late-round lurk Operator.' },
+          'Ascent_Defense': { priority: 'Sova drone A Main + smoke Heaven', notes: 'Force aspas off Heaven perch.' },
+          'Ascent_Attack': { priority: 'Fast Mid Market split', notes: 'Isolate Catwalk Operator.' }
+        }
+      };
+
+      // --- Pipeline Guard & Cancellation State ---
+      var isRunning = false;
+      var activeRunId = 0;
+      var pendingTimers = [];
+      var inProgressPayload = null;
+
+      // --- DOM References ---
+      var elFilename = document.getElementById('meta-filename');
+      var elOpponent = document.getElementById('meta-opponent');
+      var elMaps = document.getElementById('meta-maps');
+      var elProgressPercent = document.getElementById('progress-percent');
+      var elProgressTrack = document.getElementById('progress-bar-track');
+      var elProgressFill = document.getElementById('progress-bar-fill');
+      var elPipelineStatusLabel = document.getElementById('pipeline-status-label');
+      var elStatusSubtitle = document.getElementById('status-subtitle');
+      var elCounterRounds = document.getElementById('counter-rounds');
+      var elCounterOpRounds = document.getElementById('counter-op-rounds');
+      var elCounterSnipers = document.getElementById('counter-snipers');
+      var elCounterHeroDrops = document.getElementById('counter-hero-drops');
+      var elErrorPanel = document.getElementById('error-panel');
+      var elErrorReason = document.getElementById('error-reason');
+      var elCancelBtn = document.getElementById('cancel-return-btn');
+      var elGuideBtn = document.getElementById('open-file-guide-btn');
+      var elReturnImportBtn = document.getElementById('return-to-import-btn');
+      var stepRows = Array.prototype.slice.call(document.querySelectorAll('#step-list .step-row'));
+
+      function clearAllTimers() {
+        while (pendingTimers.length > 0) {
+          clearTimeout(pendingTimers.pop());
+        }
+      }
+
+      function scheduleTask(runId, delayMs) {
+        return new Promise(function (resolve, reject) {
+          var timerId = setTimeout(function () {
+            if (runId !== activeRunId) {
+              reject(new Error('CANCELLED'));
+              return;
+            }
+            resolve();
+          }, delayMs);
+          pendingTimers.push(timerId);
+        });
+      }
+
+      function yieldToMainThread(runId) {
+        return scheduleTask(runId, 0);
+      }
+
+      function setProgress(percent) {
+        var clamped = Math.max(0, Math.min(100, Math.round(percent)));
+        elProgressPercent.textContent = clamped + '%';
+        elProgressTrack.setAttribute('aria-valuenow', String(clamped));
+        elProgressFill.style.transform = 'scaleX(' + (clamped / 100) + ')';
+      }
+
+      function setStepState(index, state) {
+        var row = stepRows[index];
+        if (!row) return;
+        row.setAttribute('data-step-state', state);
+
+        var iconWrap = row.querySelector('.step-icon-wrap');
+        var iconSpan = iconWrap.querySelector('.material-symbols-outlined');
+        var pill = row.querySelector('.step-state-pill');
+
+        // Reset base classes
+        row.className = 'step-row flex items-center justify-between gap-gutter-md px-gutter-md py-gutter-sm rounded border';
+        iconWrap.className = 'step-icon-wrap w-7 h-7 rounded-full flex items-center justify-center shrink-0';
+        pill.className = 'step-state-pill inline-flex items-center px-gutter-sm py-gutter-xs rounded-full font-label text-label-md shrink-0';
+
+        if (state === 'pending') {
+          row.classList.add('bg-light-surface-container-low/60', 'dark:bg-dark-surface-container-low/45', 'backdrop-blur-sm', 'border-light-outline-variant/60', 'dark:border-dark-secondary/20');
+          iconWrap.classList.add('bg-light-surface-container-high/80', 'dark:bg-dark-surface-container-high/65', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          iconSpan.textContent = 'radio_button_unchecked';
+          pill.classList.add('bg-light-surface-container-high/80', 'dark:bg-dark-surface-container-high/65', 'text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          pill.textContent = 'Pending';
+        } else if (state === 'in-progress') {
+          row.classList.add('bg-light-surface-container-high/75', 'dark:bg-dark-surface-container-high/60', 'backdrop-blur-sm', 'border-light-primary', 'dark:border-dark-primary');
+          iconWrap.classList.add('bg-light-secondary-container', 'dark:bg-dark-secondary-container', 'text-light-on-secondary-container', 'dark:text-dark-on-secondary-container');
+          iconSpan.textContent = 'progress_activity';
+          iconSpan.classList.add('animate-spin-slow');
+          pill.classList.add('bg-light-secondary-container', 'dark:bg-dark-secondary-container', 'text-light-on-secondary-container', 'dark:text-dark-on-secondary-container');
+          pill.textContent = 'In progress';
+        } else if (state === 'complete') {
+          row.classList.add('bg-light-surface-container-low/60', 'dark:bg-dark-surface-container-low/45', 'backdrop-blur-sm', 'border-light-outline-variant/70', 'dark:border-dark-secondary/25');
+          iconWrap.classList.add('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+          iconSpan.classList.remove('animate-spin-slow');
+          iconSpan.textContent = 'check';
+          pill.classList.add('bg-light-primary-container', 'dark:bg-dark-primary-container', 'text-light-on-primary-container', 'dark:text-dark-on-primary-container');
+          pill.textContent = 'Complete';
+        } else if (state === 'error') {
+          row.classList.add('bg-light-surface-container-low/70', 'dark:bg-dark-surface-container-low/55', 'backdrop-blur-sm', 'border-light-error', 'dark:border-dark-error');
+          iconWrap.classList.add('bg-light-error-container', 'dark:bg-dark-error-container', 'text-light-on-error-container', 'dark:text-dark-on-error-container');
+          iconSpan.classList.remove('animate-spin-slow');
+          iconSpan.textContent = 'close';
+          pill.classList.add('bg-light-error-container', 'dark:bg-dark-error-container', 'text-light-on-error-container', 'dark:text-dark-on-error-container');
+          pill.textContent = 'Error';
+        }
+      }
+
+      function renderSourceMetadata(payload) {
+        var meta = (payload && payload.meta) || {};
+        elFilename.textContent = (payload && payload.filename) ? payload.filename : 'Sample Match (Synthetic)';
+        elOpponent.textContent = meta.opponentTeam || 'Unknown Opponent';
+
+        elMaps.innerHTML = '';
+        var maps = Array.isArray(meta.maps) ? meta.maps : [];
+        maps.forEach(function (mapName) {
+          var badge = document.createElement('span');
+          badge.setAttribute('data-component-id', 'badge-status');
+          badge.setAttribute('data-component-type', 'badge');
+          badge.setAttribute('data-component-variant', 'status');
+          badge.setAttribute('role', 'status');
+          badge.className = 'inline-flex items-center px-gutter-sm py-gutter-xs rounded bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm';
+          var inner = document.createElement('span');
+          inner.setAttribute('data-design-text-token', 'mono-sm');
+          inner.textContent = mapName;
+          badge.appendChild(inner);
+          elMaps.appendChild(badge);
+        });
+      }
+
+      function handlePipelineError(stepIndex, error) {
+        isRunning = false;
+        clearAllTimers();
+        inProgressPayload = null;
+        setStepState(stepIndex, 'error');
+        elPipelineStatusLabel.textContent = 'Pipeline halted at step ' + (stepIndex + 1);
+        elErrorReason.textContent = (error && error.message) ? error.message : 'Unexpected failure while indexing match data.';
+        elErrorPanel.hidden = false;
+      }
+
+      function navigateTo(targetPage, statePayload) {
+        if (typeof window.parallaxNavigate === 'function') {
+          window.parallaxNavigate(targetPage, statePayload);
+        }
+      }
+
+      // --- Cancel & Return ---
+      function cancelAndReturn() {
+        activeRunId += 1;
+        isRunning = false;
+        clearAllTimers();
+        inProgressPayload = null;
+        try {
+          if (window.sessionStorage) {
+            window.sessionStorage.removeItem('parallax_pending_match');
+          }
+        } catch (e) {
+          // Sandboxed iframe origin ignores sessionStorage
+        }
+        elPipelineStatusLabel.textContent = 'Analysis cancelled';
+        elStatusSubtitle.textContent = 'Payload discarded. Returning to match import.';
+        navigateTo('page-1', null);
+      }
+
+      elCancelBtn.addEventListener('click', cancelAndReturn);
+      elReturnImportBtn.addEventListener('click', cancelAndReturn);
+      elGuideBtn.addEventListener('click', function () {
+        navigateTo('file-guide', null);
+      });
+
+      // --- Main Non-Blocking 5-Step Indexing Pipeline (~1.5s total) ---
+      async function runAnalysisPipeline(rawPayload) {
+        if (isRunning) return; // Guard against duplicate executions or double-clicks
+        isRunning = true;
+        activeRunId += 1;
+        var runId = activeRunId;
+
+        elErrorPanel.hidden = true;
+        inProgressPayload = rawPayload || SAMPLE_MATCH_PAYLOAD;
+        renderSourceMetadata(inProgressPayload);
+
+        for (var i = 0; i < stepRows.length; i++) {
+          setStepState(i, 'pending');
+        }
+        setProgress(0);
+        elCounterRounds.textContent = '0';
+        elCounterOpRounds.textContent = '0';
+        elCounterSnipers.textContent = '0';
+        elCounterHeroDrops.textContent = '0';
+
+        var indexed = {
+          byMap: {},
+          bySide: {},
+          bySniperId: {},
+          byPhase: {},
+          byEconomy: {},
+          heroDropsByDropper: {},
+          heroDropsByWeapon: {},
+          validatedCounterPlanKeys: [],
+          missingCounterPlanKeys: []
+        };
+
+        var currentStep = 0;
+
+        try {
+          var meta = inProgressPayload.meta || {};
+          var rounds = Array.isArray(inProgressPayload.rounds) ? inProgressPayload.rounds : [];
+          if (!Array.isArray(meta.maps) || meta.maps.length === 0) {
+            throw new Error('Missing or empty meta.maps array in match payload.');
+          }
+
+          // Step 1: Reading match rounds (0% -> 20%)
+          currentStep = 0;
+          setStepState(0, 'in-progress');
+          for (var r = 0; r < rounds.length; r++) {
+            var round = rounds[r];
+            if (!round || !round.map || !round.side) {
+              throw new Error('Round ' + (r + 1) + ' is missing required map or side fields.');
+            }
+            (indexed.byMap[round.map] = indexed.byMap[round.map] || []).push(round);
+            (indexed.bySide[round.side] = indexed.bySide[round.side] || []).push(round);
+            (indexed.byPhase[round.phase || 'Unknown'] = indexed.byPhase[round.phase || 'Unknown'] || []).push(round);
+            (indexed.byEconomy[round.economy || 'Unknown'] = indexed.byEconomy[round.economy || 'Unknown'] || []).push(round);
+            if (r % 8 === 7) await yieldToMainThread(runId);
+          }
+          await scheduleTask(runId, 280);
+          elCounterRounds.textContent = String(rounds.length);
+          setStepState(0, 'complete');
+          setProgress(20);
+
+          // Step 2: Detecting Operator buys (20% -> 40%)
+          currentStep = 1;
+          setStepState(1, 'in-progress');
+          var opRoundsCount = 0;
+          var sniperSet = {};
+          for (var k = 0; k < rounds.length; k++) {
+            var rd = rounds[k];
+            if (rd.hasOperator) {
+              opRoundsCount += 1;
+              if (rd.sniperId) {
+                sniperSet[rd.sniperId] = true;
+                (indexed.bySniperId[rd.sniperId] = indexed.bySniperId[rd.sniperId] || []).push(rd);
+              }
+            }
+            if (k % 8 === 7) await yieldToMainThread(runId);
+          }
+          await scheduleTask(runId, 300);
+          elCounterOpRounds.textContent = String(opRoundsCount);
+          elCounterSnipers.textContent = String(Object.keys(sniperSet).length);
+          setStepState(1, 'complete');
+          setProgress(40);
+
+          // Step 3: Tracking teammate hero-drops (40% -> 60%)
+          currentStep = 2;
+          setStepState(2, 'in-progress');
+          var heroDropCount = 0;
+          for (var h = 0; h < rounds.length; h++) {
+            var drop = rounds[h].heroDrop;
+            if (drop && drop.dropperName) {
+              heroDropCount += 1;
+              (indexed.heroDropsByDropper[drop.dropperName] = indexed.heroDropsByDropper[drop.dropperName] || []).push(rounds[h]);
+              var weapon = drop.dropperWeapon || 'Unknown';
+              (indexed.heroDropsByWeapon[weapon] = indexed.heroDropsByWeapon[weapon] || []).push(rounds[h]);
+            }
+            if (h % 8 === 7) await yieldToMainThread(runId);
+          }
+          await scheduleTask(runId, 300);
+          elCounterHeroDrops.textContent = String(heroDropCount);
+          setStepState(2, 'complete');
+          setProgress(60);
+
+          // Step 4: Mapping Operator holds and opening duels (60% -> 80%)
+          currentStep = 3;
+          setStepState(3, 'in-progress');
+          var mappedHolds = 0;
+          var mappedDuels = 0;
+          for (var m = 0; m < rounds.length; m++) {
+            if (Array.isArray(rounds[m].holds)) mappedHolds += rounds[m].holds.length;
+            if (Array.isArray(rounds[m].openingDuels)) mappedDuels += rounds[m].openingDuels.length;
+            if (m % 8 === 7) await yieldToMainThread(runId);
+          }
+          await scheduleTask(runId, 320);
+          setStepState(3, 'complete');
+          setProgress(80);
+
+          // Step 5: Building Anti-Op counter-plan & pre-validating [map]_[side] keys (80% -> 100%)
+          currentStep = 4;
+          setStepState(4, 'in-progress');
+          var counterPlan = inProgressPayload.counterPlan || {};
+          var sides = ['Attack', 'Defense'];
+          meta.maps.forEach(function (mapName) {
+            sides.forEach(function (sideName) {
+              var key = mapName + '_' + sideName;
+              if (Object.prototype.hasOwnProperty.call(counterPlan, key)) {
+                indexed.validatedCounterPlanKeys.push(key);
+              } else {
+                indexed.missingCounterPlanKeys.push(key);
+              }
+            });
+          });
+          await scheduleTask(runId, 300);
+          setStepState(4, 'complete');
+          setProgress(100);
+
+          // Initialize default dashboard filters on 100% completion
+          var defaultFilters = {
+            sniper: 'All Snipers',
+            map: meta.maps[0],
+            side: 'Both',
+            phase: 'All',
+            buy: 'All Buys',
+            layers: {
+              holds: true,
+              openingDuels: true,
+              heroDrops: true,
+              counterPlan: true
+            }
+          };
+
+          var reportState = {
+            meta: meta,
+            filename: inProgressPayload.filename || 'Sample Match (Synthetic)',
+            indexed: indexed,
+            stats: {
+              totalRounds: rounds.length,
+              opRounds: opRoundsCount,
+              uniqueSnipers: Object.keys(sniperSet).length,
+              heroDropRounds: heroDropCount,
+              mappedHolds: mappedHolds,
+              mappedDuels: mappedDuels
+            },
+            filters: defaultFilters
+          };
+
+          window.__PARALLAX_STATE__ = reportState;
+          try {
+            if (window.sessionStorage) {
+              window.sessionStorage.setItem('parallax_report_state', JSON.stringify(reportState));
+            }
+          } catch (e) {
+            // Safe fallback in sandboxed iframes
+          }
+
+          isRunning = false;
+          elPipelineStatusLabel.textContent = 'Indexing complete — opening Sniper Report Dashboard';
+          navigateTo('page-3', reportState);
+        } catch (err) {
+          if (err && err.message === 'CANCELLED') return;
+          handlePipelineError(currentStep, err);
+        }
+      }
+
+      // Expose public API for Page 1 / Page 3 integration & automated testing
+      window.ParallaxAnalyzer = {
+        start: runAnalysisPipeline,
+        cancel: cancelAndReturn
+      };
+
+      // Auto-start with any injected payload or the synthetic sample match
+      var initialPayload = window.__PARALLAX_IMPORT_PAYLOAD__ || SAMPLE_MATCH_PAYLOAD;
+      runAnalysisPipeline(initialPayload);
+    })();
+  </script>
+
+
+</body></html>

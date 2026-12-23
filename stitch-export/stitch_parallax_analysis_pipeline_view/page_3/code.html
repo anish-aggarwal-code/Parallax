@@ -1,0 +1,1191 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sniper Report Dashboard — Parallax</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#006B58',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6FE6C8',
+        'light-on-primary-container': '#006654',
+        'light-secondary': '#2F6194',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#96C4FE',
+        'light-on-secondary-container': '#1B5183',
+        'light-tertiary': '#7F5613',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFC87B',
+        'light-on-tertiary-container': '#79520E',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FF',
+        'light-on-background': '#0B1D2B',
+        'light-surface': '#F7F9FF',
+        'light-surface-dim': '#CADCF0',
+        'light-surface-bright': '#F7F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EDF4FF',
+        'light-surface-container': '#E2EFFF',
+        'light-surface-container-high': '#D8EAFE',
+        'light-surface-container-highest': '#D3E4F8',
+        'light-on-surface': '#0B1D2B',
+        'light-surface-variant': '#D8E6DF',
+        'light-on-surface-variant': '#3D4945',
+        'light-outline': '#6D7A75',
+        'light-outline-variant': '#BCCAC4',
+        'light-inverse-surface': '#213241',
+        'light-inverse-on-surface': '#E7F2FF',
+        'light-inverse-primary': '#63DABD',
+        'dark-primary': '#A6FFE6',
+        'dark-on-primary': '#00382D',
+        'dark-primary-container': '#6FE6C8',
+        'dark-on-primary-container': '#006654',
+        'dark-secondary': '#A0CAFF',
+        'dark-on-secondary': '#003259',
+        'dark-secondary-container': '#0E497B',
+        'dark-on-secondary-container': '#8AB8F1',
+        'dark-tertiary': '#FFEBD4',
+        'dark-on-tertiary': '#452B00',
+        'dark-tertiary-container': '#FFC87B',
+        'dark-on-tertiary-container': '#79520E',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031523',
+        'dark-on-background': '#D3E4F8',
+        'dark-surface': '#031523',
+        'dark-surface-dim': '#031523',
+        'dark-surface-bright': '#2A3B4A',
+        'dark-surface-container-lowest': '#000F1D',
+        'dark-surface-container-low': '#0B1D2B',
+        'dark-surface-container': '#10212F',
+        'dark-surface-container-high': '#1B2C3A',
+        'dark-surface-container-highest': '#263646',
+        'dark-on-surface': '#D3E4F8',
+        'dark-surface-variant': '#3D4945',
+        'dark-on-surface-variant': '#BCCAC4',
+        'dark-outline': '#86948E',
+        'dark-outline-variant': '#3D4945',
+        'dark-inverse-surface': '#D3E4F8',
+        'dark-inverse-on-surface': '#213241',
+        'dark-inverse-primary': '#006B58',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'logo': ['"Syne"', 'sans-serif'],
+        'display': ['"Outfit"', 'sans-serif'],
+        'headline': ['"Outfit"', 'sans-serif'],
+        'stat': ['"Outfit"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Manrope"', 'monospace'],
+      },
+      fontSize: {
+        'logo': ['34px', { lineHeight: '40px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'logo-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg': ['76px', { lineHeight: '82px', letterSpacing: '-1.8px', fontWeight: '900' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.8px', fontWeight: '900' }],
+        'headline-lg': ['54px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'headline-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'stat-lg': ['42px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'stat-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-step': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['17px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'step-advance': '240ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'step-advance': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'step-advance': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .mono-code { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="relative min-h-[1024px] flex bg-light-surface dark:bg-dark-surface overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Page 2-Synced Underwater Ocean Blue Water UI Background -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-light-surface dark:bg-dark-surface">
+      <div class="absolute inset-0" style="background: radial-gradient(ellipse 75% 58% at 90% -4%, rgba(62, 206, 236, 0.24) 0%, rgba(20, 118, 168, 0.30) 28%, rgba(7, 50, 88, 0.78) 60%, #031523 100%), linear-gradient(165deg, #041C30 0%, #031523 58%, #02101D 100%);"></div>
+      <svg class="absolute inset-0 w-full h-full" viewBox="0 0 1440 1024" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="water-top-right-glow" cx="92%" cy="0%" r="52%">
+            <stop offset="0%" stop-color="#86F3FF" stop-opacity="0.28"></stop>
+            <stop offset="32%" stop-color="#2BB5DC" stop-opacity="0.14"></stop>
+            <stop offset="70%" stop-color="#0B4A7A" stop-opacity="0.04"></stop>
+            <stop offset="100%" stop-color="#031523" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="water-light-ray" x1="88%" y1="0%" x2="45%" y2="85%">
+            <stop offset="0%" stop-color="#7DEEFF" stop-opacity="0.18"></stop>
+            <stop offset="45%" stop-color="#1E82B4" stop-opacity="0.05"></stop>
+            <stop offset="100%" stop-color="#031523" stop-opacity="0"></stop>
+          </linearGradient>
+          <filter id="water-ray-blur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="28"></feGaussianBlur>
+          </filter>
+          <filter id="water-grain" x="0%" y="0%" width="100%" height="100%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.014 0.032" numOctaves="3" seed="9" result="noise"></feTurbulence>
+            <feColorMatrix type="matrix" values="
+              0 0 0 0 0.16
+              0 0 0 0 0.68
+              0 0 0 0 0.88
+              0 0 0 0.12 0" in="noise"></feColorMatrix>
+          </filter>
+        </defs>
+        <rect width="1440" height="1024" fill="url(#water-top-right-glow)"></rect>
+        <rect width="1440" height="1024" filter="url(#water-grain)" opacity="0.42"></rect>
+        <g filter="url(#water-ray-blur)">
+          <path d="M1080,-40 L1260,-40 L860,820 L660,820 Z" fill="url(#water-light-ray)"></path>
+          <path d="M1280,-40 L1490,-40 L1160,880 L940,880 Z" fill="url(#water-light-ray)" opacity="0.80"></path>
+          <path d="M890,-40 L1020,-40 L540,720 L400,720 Z" fill="url(#water-light-ray)" opacity="0.45"></path>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Left-Edge Sleek Traditional Indian Ornamental Border Strip -->
+    <aside aria-hidden="true" class="relative z-20 w-7 md:w-8 shrink-0 border-r border-dark-secondary/40 bg-dark-secondary-container overflow-hidden select-none">
+      <div class="w-full h-full" style="
+          background-image: url(&#39;images/image_2.png&#39;);
+          background-repeat: repeat-y;
+          background-size: 100% auto;
+          background-position: top center;
+          opacity: 0.92;
+        "></div>
+      <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(90deg, rgba(2, 18, 34, 0.22) 0%, rgba(14, 73, 123, 0.08) 55%, rgba(160, 202, 255, 0.14) 100%);"></div>
+    </aside>
+
+    <!-- Main Screen Frame -->
+    <div class="relative z-10 flex-1 min-w-0 flex flex-col justify-between min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Top Bar + Sub-Header Controls -->
+      <header class="w-full max-w-6xl mx-auto px-gutter-lg pt-gutter-md flex flex-col gap-gutter-sm">
+
+        <!-- Row 1: Brand, Team, Import & Export -->
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-lg min-w-0">
+            <button type="button" id="brand-home-btn" class="inline-flex items-center gap-gutter-xs text-dark-on-surface hover:text-dark-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary rounded" aria-label="Return to Parallax home">
+              <span data-design-text-token="logo" class="font-logo text-logo-mobile md:text-logo tracking-tight">parallax</span>
+              <svg width="22" height="13" viewBox="0 0 24 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M1.5 4.5C4.5 1.5 7.5 1.5 10.5 4.5C13.5 7.5 16.5 7.5 19.5 4.5C20.6 3.4 21.6 2.8 22.5 2.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                <path d="M1.5 10.5C4.5 7.5 7.5 7.5 10.5 10.5C13.5 13.5 16.5 13.5 19.5 10.5C20.6 9.4 21.6 8.8 22.5 8.6" stroke="#6FE6C8" stroke-width="2" stroke-linecap="round"></path>
+              </svg>
+            </button>
+
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span id="match-opponent-readout" title="Team Vesper" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface truncate max-w-[200px]">Team Vesper</span>
+              <span id="sample-data-badge" role="status" class="hidden sm:inline-flex items-center font-mono text-mono-sm text-dark-secondary mono-code opacity-80 whitespace-nowrap">
+                <span data-design-text-token="mono-sm">SAMPLE DATA</span>
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-gutter-md shrink-0">
+            <div class="relative">
+              <button type="button" id="import-match-btn" class="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 min-h-10 rounded-sm text-dark-on-surface font-label text-label-md hover:text-dark-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+                <span data-design-text-token="label-md">Import match</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>
+              </button>
+              <input type="file" id="direct-import-input" accept=".json,application/json" class="hidden" aria-label="Import match profile JSON">
+              <div id="import-menu-popover" hidden class="absolute right-0 mt-1 w-52 rounded bg-dark-surface-container-high border border-dark-outline-variant p-gutter-xs z-40 flex flex-col gap-1">
+                <button type="button" id="import-file-now-btn" class="w-full text-left px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md text-dark-on-surface hover:bg-dark-surface-container-highest flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-[16px] text-dark-primary" aria-hidden="true">folder_open</span>
+                  <span data-design-text-token="label-md">Load new .json file</span>
+                </button>
+                <button type="button" id="import-return-p1-btn" class="w-full text-left px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-highest flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_back</span>
+                  <span data-design-text-token="label-md">Return to Page 1</span>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" id="open-file-guide-btn" class="inline-flex items-center px-gutter-sm py-1.5 min-h-10 rounded-sm text-dark-on-surface font-label text-label-md hover:text-dark-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+              <span data-design-text-token="label-md">File guide</span>
+            </button>
+
+            <div class="relative">
+              <button type="button" id="export-trigger-btn" class="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 min-h-10 rounded-sm text-dark-on-surface font-label text-label-md hover:text-dark-primary transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+                <span data-design-text-token="label-md">Export</span>
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">ios_share</span>
+              </button>
+              <div id="export-menu-popover" hidden class="absolute right-0 mt-1 w-44 rounded bg-dark-surface-container-high border border-dark-outline-variant p-gutter-xs z-40 flex flex-col gap-1">
+                <button type="button" id="export-md-btn" class="w-full text-left px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md text-dark-on-surface hover:bg-dark-surface-container-highest flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-[16px] text-dark-secondary" aria-hidden="true">description</span>
+                  <span data-design-text-token="label-md">Export .md</span>
+                </button>
+                <button type="button" id="export-png-btn" class="w-full text-left px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md text-dark-on-surface hover:bg-dark-surface-container-highest flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-[16px] text-dark-primary" aria-hidden="true">image</span>
+                  <span data-design-text-token="label-md">Export .png</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Map, Snipers, Filters, Attack/Defense Tabs, Underwater Dome Silhouette -->
+        <div class="relative flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-lg">
+
+            <!-- Map Selector -->
+            <label class="inline-flex items-center gap-1">
+              <select id="filter-map" aria-label="Select map" class="bg-transparent border-0 text-dark-on-surface font-headline text-headline-md py-0 pl-0 pr-6 focus:ring-0 cursor-pointer"></select>
+            </label>
+
+            <!-- Sniper Selector -->
+            <label class="inline-flex items-center gap-1">
+              <select id="filter-sniper" aria-label="Select sniper" class="bg-transparent border-0 text-dark-on-surface font-body text-body-md py-0 pl-0 pr-6 focus:ring-0 cursor-pointer">
+                <option value="all" class="bg-dark-surface-container text-dark-on-surface">All snipers</option>
+              </select>
+            </label>
+
+            <!-- Filters Popover Trigger -->
+            <div class="relative">
+              <button type="button" id="filters-toggle-btn" class="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 min-h-9 rounded-sm text-dark-on-surface font-body text-body-md hover:text-dark-primary transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+                <span data-design-text-token="body-md">Filters</span>
+              </button>
+
+              <div id="filters-popover" hidden class="absolute left-0 mt-1.5 w-64 rounded bg-dark-surface-container-high border border-dark-outline-variant p-gutter-md z-40 flex flex-col gap-gutter-sm">
+                <label class="flex flex-col gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Round phase</span>
+                  <select id="filter-phase" class="rounded-sm bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-body text-body-md px-gutter-sm py-1.5 focus:border-dark-primary focus:ring-0">
+                    <option value="all">All</option>
+                    <option value="opening">Opening (0–20s)</option>
+                    <option value="mid-round">Mid-Round</option>
+                    <option value="post-plant">Post-Plant</option>
+                  </select>
+                </label>
+
+                <label class="flex flex-col gap-1">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Economy</span>
+                  <select id="filter-economy" class="rounded-sm bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-body text-body-md px-gutter-sm py-1.5 focus:border-dark-primary focus:ring-0">
+                    <option value="all">All Buys</option>
+                    <option value="full-buy">Full Buy</option>
+                    <option value="hero-drop">Hero-Drop Only</option>
+                  </select>
+                </label>
+
+                <button type="button" id="reset-filters-btn" class="mt-1 w-full inline-flex items-center justify-center px-gutter-sm py-1.5 rounded-sm bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-label-md hover:bg-dark-surface-container-highest">
+                  <span data-design-text-token="label-md">Reset Filters</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Attack / Defense Side Selector -->
+            <div role="group" aria-label="Side filter" class="flex items-center gap-gutter-lg ml-gutter-sm">
+              <button type="button" data-side="attack" class="side-tab relative inline-flex items-center gap-2 py-1.5 font-title text-title-md transition-colors">
+                <span class="material-symbols-outlined text-[20px] text-dark-error" aria-hidden="true">swords</span>
+                <span data-design-text-token="title-md">Attack</span>
+                <span class="side-indicator hidden absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[5px] border-r-[5px] border-b-[6px] border-l-transparent border-r-transparent border-b-dark-error"></span>
+              </button>
+
+              <button type="button" data-side="defense" class="side-tab relative inline-flex items-center gap-2 py-1.5 font-title text-title-md transition-colors">
+                <span class="material-symbols-outlined text-[20px] text-dark-primary-container" aria-hidden="true">shield</span>
+                <span data-design-text-token="title-md">Defense</span>
+                <span class="side-indicator hidden absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[5px] border-r-[5px] border-b-[6px] border-l-transparent border-r-transparent border-b-dark-primary-container"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Subtle Underwater Pearl Dome Cityscape Silhouette (Matches Reference Top-Right) -->
+          <div aria-hidden="true" class="hidden lg:block w-80 h-14 overflow-hidden opacity-45 pointer-events-none select-none">
+            <svg viewBox="0 0 320 60" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+              <path d="M55 58 C95 16, 225 14, 275 58" stroke="#A0CAFF" stroke-width="1" stroke-opacity="0.55"></path>
+              <path d="M18 58 H308" stroke="#A0CAFF" stroke-width="0.8" stroke-opacity="0.4"></path>
+              <rect x="75" y="40" width="20" height="18" stroke="#A0CAFF" stroke-width="0.8" stroke-opacity="0.5"></rect>
+              <polygon points="73,40 85,32 97,40" stroke="#A0CAFF" stroke-width="0.8" stroke-opacity="0.5"></polygon>
+              <rect x="135" y="36" width="26" height="22" stroke="#A0CAFF" stroke-width="0.8" stroke-opacity="0.5"></rect>
+              <polygon points="133,36 148,27 163,36" stroke="#A0CAFF" stroke-width="0.8" stroke-opacity="0.5"></polygon>
+              <rect x="232" y="24" width="16" height="34" stroke="#A0CAFF" stroke-width="0.9" stroke-opacity="0.65"></rect>
+              <path d="M232 24 C232 14, 248 14, 248 24" stroke="#A0CAFF" stroke-width="0.9" stroke-opacity="0.65"></path>
+              <line x1="240" y1="8" x2="240" y2="16" stroke="#A0CAFF" stroke-width="0.9" stroke-opacity="0.65"></line>
+            </svg>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Replay & Hero-Drop Stage -->
+      <main class="flex-1 w-full max-w-6xl mx-auto px-gutter-lg py-gutter-md grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+
+        <!-- Left (7 cols): Interactive Tactical Map Diorama -->
+        <section aria-label="Interactive tactical map" class="lg:col-span-7 relative flex flex-col">
+          <div id="minimap-stage" class="relative w-full aspect-[4/3] rounded overflow-hidden">
+            <!-- Map Diorama Image -->
+            <img id="map-diorama-img" src="images/image_1.png" alt="Pearl tactical map" class="w-full h-full object-contain select-none" style="filter: drop-shadow(0 18px 32px rgba(0, 10, 20, 0.55));">
+
+            <!-- Interactive SVG Overlay (Callouts, Sightline Cones, Pins, Utility Zones) -->
+            <svg id="tactical-minimap-svg" viewBox="0 0 100 100" class="absolute inset-0 w-full h-full select-none" role="img" aria-label="Tactical sightlines and player hold positions">
+              <defs>
+                <linearGradient id="cone-attack" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#FFB4AB" stop-opacity="0.55"></stop>
+                  <stop offset="100%" stop-color="#FFB4AB" stop-opacity="0.06"></stop>
+                </linearGradient>
+                <linearGradient id="cone-defense" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#6FE6C8" stop-opacity="0.55"></stop>
+                  <stop offset="100%" stop-color="#6FE6C8" stop-opacity="0.06"></stop>
+                </linearGradient>
+                <clipPath id="pin-avatar-clip">
+                  <circle cx="0" cy="0" r="4.2"></circle>
+                </clipPath>
+              </defs>
+              <g id="svg-callouts"></g>
+              <g id="svg-layer-counters"></g>
+              <g id="svg-layer-sightlines"></g>
+              <g id="svg-layer-outcomes"></g>
+              <g id="svg-layer-holds"></g>
+            </svg>
+
+            <!-- Hover Tooltip -->
+            <div id="minimap-tooltip" hidden role="tooltip" class="pointer-events-none absolute z-20 max-w-[230px] rounded-sm bg-dark-surface-container-high/95 border border-dark-outline-variant px-gutter-sm py-gutter-xs text-dark-on-surface"></div>
+
+            <!-- Empty State -->
+            <div id="minimap-empty-state" hidden class="absolute inset-0 z-10 bg-dark-surface/90 flex flex-col items-center justify-center gap-gutter-sm p-gutter-lg text-center">
+              <p data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">No Operator rounds match these filters</p>
+              <button type="button" id="empty-reset-btn" class="inline-flex items-center justify-center px-gutter-md py-gutter-xs min-h-10 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-label text-label-md hover:opacity-90">
+                <span data-design-text-token="label-md">Reset Filters</span>
+              </button>
+            </div>
+
+            <!-- Bottom-Left Map Controls (Layers + Fullscreen/Stats) -->
+            <div class="absolute bottom-2 left-2 z-20 flex items-center gap-2">
+              <div class="relative">
+                <button type="button" id="layers-btn" aria-label="Toggle map layers and telemetry" class="w-9 h-9 rounded-sm bg-dark-surface-container-low/80 border border-dark-outline-variant/60 text-dark-on-surface hover:text-dark-primary inline-flex items-center justify-center transition-colors">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">layers</span>
+                </button>
+                <div id="layers-popover" hidden class="absolute bottom-11 left-0 w-56 rounded bg-dark-surface-container-high border border-dark-outline-variant p-gutter-sm z-40 flex flex-col gap-2">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Map Layers</span>
+                  <button type="button" data-layer="sightlines" aria-pressed="true" class="layer-toggle w-full text-left flex items-center justify-between py-1 font-body text-body-md text-dark-on-surface">
+                    <span>Sightlines</span><span class="layer-dot w-2 h-2 rounded-full bg-dark-primary"></span>
+                  </button>
+                  <button type="button" data-layer="holds" aria-pressed="true" class="layer-toggle w-full text-left flex items-center justify-between py-1 font-body text-body-md text-dark-on-surface">
+                    <span>Hold Positions</span><span class="layer-dot w-2 h-2 rounded-full bg-dark-secondary"></span>
+                  </button>
+                  <button type="button" data-layer="outcomes" aria-pressed="true" class="layer-toggle w-full text-left flex items-center justify-between py-1 font-body text-body-md text-dark-on-surface">
+                    <span>Kill/Death Markers</span><span class="layer-dot w-2 h-2 rounded-full bg-dark-error"></span>
+                  </button>
+                  <button type="button" data-layer="counters" aria-pressed="true" class="layer-toggle w-full text-left flex items-center justify-between py-1 font-body text-body-md text-dark-on-surface">
+                    <span>Utility Counter Zones</span><span class="layer-dot w-2 h-2 rounded-full bg-dark-primary-container"></span>
+                  </button>
+                </div>
+              </div>
+
+              <button type="button" id="inspect-selected-btn" aria-label="Open round inspector" title="Inspect selected round" class="w-9 h-9 rounded-sm bg-dark-surface-container-low/80 border border-dark-outline-variant/60 text-dark-on-surface hover:text-dark-primary inline-flex items-center justify-center transition-colors">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">fullscreen</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right (5 cols): Hero-Drops, Selected Weapon Swap, Counter-Play -->
+        <section aria-labelledby="herodrops-heading" class="lg:col-span-5 flex flex-col gap-gutter-lg">
+
+          <!-- Hero-drops Header + 3 Circular Portraits -->
+          <div class="flex flex-col gap-gutter-md">
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <h1 id="herodrops-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Hero-drops</h1>
+              <span id="hero-drop-count-pill" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant tabular-nums">3 rounds</span>
+            </div>
+
+            <div id="hero-drop-avatars" class="grid grid-cols-3 gap-gutter-md"></div>
+          </div>
+
+          <!-- Selected Dropper & Weapon Exchange -->
+          <div id="selected-dropper-panel" class="flex flex-col gap-gutter-sm">
+            <div class="flex items-baseline gap-gutter-sm">
+              <h2 id="selected-dropper-name" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Soren</h2>
+              <span id="selected-dropper-agent" data-design-text-token="body-md" class="font-body text-body-md text-dark-secondary">Brimstone</span>
+            </div>
+
+            <div class="flex items-center gap-gutter-md py-gutter-xs">
+              <!-- Operator Rifle Graphic -->
+              <div class="flex-1 flex flex-col items-center gap-1.5">
+                <svg viewBox="0 0 220 52" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full max-w-[210px] h-12" aria-hidden="true">
+                  <rect x="78" y="8" width="54" height="9" rx="2" fill="#86948E"></rect>
+                  <rect x="92" y="5" width="26" height="4" rx="1" fill="#BCCAC4"></rect>
+                  <path d="M10 34 L48 24 L152 24 L164 28 L164 34 L126 34 L118 44 L106 44 L106 34 L72 34 L62 46 L52 46 L56 34 L10 38 Z" fill="#BCCAC4" fill-opacity="0.88"></path>
+                  <rect x="152" y="25" width="60" height="4" rx="1" fill="#86948E"></rect>
+                  <rect x="208" y="23.5" width="8" height="7" rx="1" fill="#BCCAC4"></rect>
+                </svg>
+                <span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant">Dropped Operator</span>
+              </div>
+
+              <span class="material-symbols-outlined text-[20px] text-dark-on-surface-variant shrink-0" aria-hidden="true">arrow_forward</span>
+
+              <!-- Fallback Weapon Graphic -->
+              <div class="flex-1 flex flex-col items-center gap-1.5">
+                <svg id="fallback-weapon-svg" viewBox="0 0 110 52" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full max-w-[96px] h-12" aria-hidden="true">
+                  <path d="M18 16 H84 V24 H52 L44 42 H32 L38 24 H18 Z" fill="#BCCAC4" fill-opacity="0.9"></path>
+                  <circle cx="56" cy="21" r="6" fill="#86948E"></circle>
+                </svg>
+                <span id="fallback-weapon-label" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant">Kept Sheriff</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Counter-play Callout -->
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Counter-play</h2>
+            <div class="flex items-start gap-gutter-sm">
+              <span id="counterplay-icon" class="material-symbols-outlined text-[22px] text-dark-primary shrink-0 mt-0.5" aria-hidden="true">cloud</span>
+              <p id="counterplay-text" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">
+                Smoke B Main at 0:06, then re-peek Mid.
+              </p>
+            </div>
+          </div>
+
+          <!-- Subtle KPI Summary Line (Zero-Safe, Compact) -->
+          <div class="pt-gutter-sm border-t border-dark-outline-variant/40 grid grid-cols-4 gap-2 text-center">
+            <div>
+              <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-dark-on-surface-variant mono-code">Buy Rate</span>
+              <span id="kpi-op-buy-rate" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface tabular-nums">64%</span>
+            </div>
+            <div>
+              <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-dark-on-surface-variant mono-code">Duel Win</span>
+              <span id="kpi-duel-win-rate" data-design-text-token="title-md" class="font-title text-title-md text-dark-primary tabular-nums">100%</span>
+            </div>
+            <div>
+              <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-dark-on-surface-variant mono-code">Avg Kills</span>
+              <span id="kpi-avg-kills" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface tabular-nums">1.22</span>
+            </div>
+            <div>
+              <span data-design-text-token="mono-sm" class="block font-mono text-mono-sm text-dark-on-surface-variant mono-code">Op-Death Loss</span>
+              <span id="kpi-death-loss-rate" data-design-text-token="title-md" class="font-title text-title-md text-dark-error tabular-nums">100%</span>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Timeline Scrubber Bar -->
+      <footer class="w-full max-w-6xl mx-auto px-gutter-lg pb-gutter-lg pt-gutter-sm">
+        <div class="flex items-center gap-gutter-md">
+          <button type="button" id="timeline-play-btn" aria-label="Play or pause round timeline" class="text-dark-on-surface hover:text-dark-primary transition-colors p-1">
+            <span id="timeline-play-icon" class="material-symbols-outlined text-[24px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+          </button>
+
+          <button type="button" id="timeline-next-btn" aria-label="Next round" class="text-dark-on-surface hover:text-dark-primary transition-colors p-1">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">skip_next</span>
+          </button>
+
+          <span id="timeline-current-time" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface tabular-nums mono-code w-10">0:06</span>
+
+          <!-- Interactive Scrubber Track -->
+          <div id="timeline-track" class="relative flex-1 h-6 flex items-center cursor-pointer">
+            <div class="w-full h-0.5 bg-dark-outline-variant/80 rounded-full relative">
+              <div id="timeline-progress" class="h-0.5 bg-dark-error rounded-full" style="width: 30%;"></div>
+              <!-- Tick Marks -->
+              <span class="absolute top-1/2 -translate-y-1/2 left-[25%] w-px h-2.5 bg-dark-on-surface-variant/70"></span>
+              <span class="absolute top-1/2 -translate-y-1/2 left-[50%] w-px h-2.5 bg-dark-on-surface-variant/70"></span>
+              <span class="absolute top-1/2 -translate-y-1/2 left-[75%] w-px h-2.5 bg-dark-on-surface-variant/70"></span>
+              <!-- Scrubber Thumb -->
+              <span id="timeline-thumb" class="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-dark-on-surface" style="left: 30%;"></span>
+            </div>
+          </div>
+
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface tabular-nums mono-code">0:20</span>
+
+          <button type="button" id="timeline-speed-btn" class="inline-flex items-center gap-0.5 font-mono text-mono-sm text-dark-on-surface hover:text-dark-primary mono-code px-1">
+            <span id="timeline-speed-label" data-design-text-token="mono-sm">1x</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Round Inspector Toast -->
+  <div id="round-inspector-toast" hidden role="status" class="fixed bottom-gutter-xl right-gutter-lg z-40 max-w-sm rounded bg-dark-surface-container-high border border-dark-primary/50 p-gutter-md flex items-start justify-between gap-gutter-sm">
+    <div class="flex flex-col gap-1">
+      <p id="inspector-toast-title" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Round 4 selected</p>
+      <p id="inspector-toast-detail" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant">Opening Round Inspector Drawer (Page 4)...</p>
+    </div>
+    <button type="button" id="close-inspector-toast" aria-label="Dismiss" class="text-dark-on-surface-variant hover:text-dark-on-surface p-1">
+      <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+    </button>
+  </div>
+
+  <script data-stitch-original-script="9d867841572f179e===../../images/agent_soren_portrait.jpg|||a66b8b3de25b4c1d===../../images/agent_vex_portrait.jpg|||94674f868909b176===../../images/agent_lyra_portrait.jpg|||9cbd3ef4df3dd9ae===../../images/pearl_tactical_map.png|||58ca5729bb05b71d===../../images/ascent_tactical_map.png">
+    (function () {
+      'use strict';
+
+      var AGENT_PORTRAITS = {
+        Soren: 'https://lh3.googleusercontent.com/aida/ALJJyrCkyRoNc5l59w_GZpDMeqbHO-_l9QYKTA0Qw2uZdhUkRkW0mKzW4s11FR9mn_GHnEButcb4p46q2WZjfnOwWWz7pd_Lni0QcGD30a2idMZpYp3pqDdUzMeTC4CsrSo-9myor3f7esWZCieqbCTxweFR4ZB4O_eSHr1Gf8Fjja1GkWDNm6zeTO3I6fQKwz2fdNZJtfVqSFICV_Wc1riu69h6Pf8XTk6bbslEUuk8fRpTgXfW1VH9_71Ub1EmrdAq',
+        Vex: 'https://lh3.googleusercontent.com/aida/ALJJyrD0_6CKYIhgahPndFUAgYRMyk8WLt4_GyDNM0YRqPpBslk8riFSDNGNwA1F7m8LlMI9sH8g4wVQ608iYoMl-3kuWQa9sVHfIhkvGiZZm1mS1cMPWIAqnmMJqII9lXDPd_CoYFmUmxLX-6hbo6tc8CrzCygjbtbGxAGRnNOpkzqZI4eOBgQByoEouY40k-7e21fE7KyuT4sQjqnCAuOZ0qLY0_dSzujzUuK4kFZUPJMoYynevubtnr8QI3fmiw',
+        Lyra: 'https://lh3.googleusercontent.com/aida/ALJJyrCpHpfi9zeGNsn6tyhOhDG_rSCitgfExXiauq0CU_clfqKcRfT6D1-gUgu-_IZLncOfMW843nUMZO6mTpU2TZ4zADhiBjykJrlLjH89KQlxni_uEQMJDI_P3f8MNN8XhXyrmbk2KyQJDqOYiQOhUqQ5DxRE-I1pTTz3YuUaLIjbtOoFug8jn5IFcXTGsavQ9JTun_Q7nLrc3ZVWslTqgVYvwXsaqqv34bRJNUhQ7zDNHw8GZa0BLk7u1wLAJdo'
+      };
+
+      var MAP_IMAGES = {
+        Pearl: 'https://lh3.googleusercontent.com/aida/ALJJyrCBd6Z0_KF_zaetrBOPgvFmnMUmnnaE59sLVQzRXV-th48HreWOlBt6S6IitLQOiBn8-76JggMzpTbJ4msG_c5W48DVxBgfMVODnI9jISQ71PJD-t7jp4I4Rizjyeq9aeC6BkIbJOxq4VQ8mx8o5yJ-sZ-WtBhUBjegKyLMVHFNVRHBVNuiJCKxMES5Msz4rNr4cKqYD8OIn3t-KwHbaQKLxyYlQsWZVYBGLxnOMf74Ekn53vSYMgRcQSaNvQ',
+        Ascent: 'https://lh3.googleusercontent.com/aida/ALJJyrDtIvVt9FDDO-K8QisZO8MF1YIxRLtXVlmpINOr_Dxd8NUZmEcQpCgLsFsVtKN9Ubsr6z9t13B81U6qhJXEpF-4QlQ-SMCCSv8orWwOjC_-bDK0_-8OE_b5MsGM_uDlCSMIdHGH2Q4jHd2CGtwDkIDApWB1zbA1euFS3GBdrtN9ge56gwckvl5dJaU0qm5EVGDnegiRb5D__u5i4Tq2eXYv4R15fNy3HtFU_wWIHk7RzA5yIwTghJ3XvFQ_Qw'
+      };
+
+      var MAP_CALLOUTS = {
+        Pearl: [
+          { x: 25, y: 24, text: 'B Site' },
+          { x: 52, y: 50, text: 'Mid' },
+          { x: 75, y: 24, text: 'A Site' }
+        ],
+        Ascent: [
+          { x: 24, y: 24, text: 'B Site' },
+          { x: 50, y: 48, text: 'Mid' },
+          { x: 76, y: 24, text: 'A Site' }
+        ]
+      };
+
+      var DEFAULT_MATCH_PROFILE = {
+        meta: {
+          opponentTeam: 'Team Vesper',
+          matchLabel: 'Pearl & Ascent Scrim Telemetry',
+          isSynthetic: true,
+          maps: ['Pearl', 'Ascent'],
+          totalMapRounds: { Pearl: 14, Ascent: 12 }
+        },
+        snipers: [
+          { playerId: 'p1', name: 'Kiro', agent: 'Jett' },
+          { playerId: 'p2', name: 'Mako', agent: 'Chamber' }
+        ],
+        rounds: [
+          { roundNumber: 4, sniperId: 'p1', map: 'Pearl', side: 'attack', phase: 'opening', economy: 'hero-drop', position: { x: 28, y: 66 }, sightlineEnd: { x: 50, y: 55 }, outcome: 'kill', roundWon: true, kills: 2, timeSec: 6, counterTip: 'Smoke B Main at 0:06, then re-peek Mid.', counterIcon: 'cloud', heroDrop: { dropperName: 'Soren', dropperAgent: 'Brimstone', fallbackWeapon: 'Sheriff' } },
+          { roundNumber: 10, sniperId: 'p2', map: 'Pearl', side: 'defense', phase: 'opening', economy: 'hero-drop', position: { x: 70, y: 34 }, sightlineEnd: { x: 67, y: 56 }, outcome: 'kill', roundWon: true, kills: 2, timeSec: 10, counterTip: 'Flash A Main and swing together.', counterIcon: 'bolt', heroDrop: { dropperName: 'Vex', dropperAgent: 'Killjoy', fallbackWeapon: 'Stinger' } },
+          { roundNumber: 17, sniperId: 'p2', map: 'Pearl', side: 'attack', phase: 'mid-round', economy: 'hero-drop', position: { x: 62, y: 70 }, sightlineEnd: { x: 70, y: 38 }, outcome: 'death', roundWon: false, kills: 0, timeSec: 14, counterTip: 'Stun Mid Doors before scaling A Link.', counterIcon: 'flash_on', heroDrop: { dropperName: 'Soren', dropperAgent: 'Astra', fallbackWeapon: 'Ghost' } },
+          { roundNumber: 6, sniperId: 'p1', map: 'Pearl', side: 'defense', phase: 'opening', economy: 'full-buy', position: { x: 76, y: 30 }, sightlineEnd: { x: 56, y: 48 }, outcome: 'kill', roundWon: true, kills: 1, timeSec: 12, heroDrop: null },
+          { roundNumber: 8, sniperId: 'p1', map: 'Pearl', side: 'defense', phase: 'mid-round', economy: 'full-buy', position: { x: 32, y: 52 }, sightlineEnd: { x: 52, y: 46 }, outcome: 'death', roundWon: false, kills: 0, timeSec: 16, heroDrop: null },
+          { roundNumber: 15, sniperId: 'p1', map: 'Pearl', side: 'attack', phase: 'opening', economy: 'full-buy', position: { x: 46, y: 76 }, sightlineEnd: { x: 48, y: 46 }, outcome: 'kill', roundWon: true, kills: 2, timeSec: 9, heroDrop: null },
+          { roundNumber: 3, sniperId: 'p1', map: 'Ascent', side: 'defense', phase: 'opening', economy: 'full-buy', position: { x: 50, y: 32 }, sightlineEnd: { x: 50, y: 62 }, outcome: 'kill', roundWon: true, kills: 2, timeSec: 10, heroDrop: null },
+          { roundNumber: 7, sniperId: 'p2', map: 'Ascent', side: 'defense', phase: 'opening', economy: 'hero-drop', position: { x: 24, y: 36 }, sightlineEnd: { x: 28, y: 66 }, outcome: 'death', roundWon: false, kills: 0, timeSec: 15, counterTip: 'Prowler B Main lane at 0:11 to clear Sheriff off-angle.', counterIcon: 'visibility', heroDrop: { dropperName: 'Lyra', dropperAgent: 'Sova', fallbackWeapon: 'Sheriff' } }
+        ],
+        counterPlan: {
+          Pearl_defense: {
+            utilityCounters: [
+              { type: 'Smoke', target: 'B Ramp Head', timing: '0:07', x: 30, y: 52 },
+              { type: 'Recon Dart', target: 'Art Backwall', timing: '0:10', x: 68, y: 38 }
+            ]
+          },
+          Pearl_attack: {
+            utilityCounters: [
+              { type: 'Smoke', target: 'B Main', timing: '0:06', x: 26, y: 52 }
+            ]
+          },
+          Ascent_defense: {
+            utilityCounters: [
+              { type: 'Smoke', target: 'Mid Arch', timing: '0:06', x: 50, y: 46 }
+            ]
+          }
+        }
+      };
+
+      function loadInitialProfile() {
+        if (window.__PARALLAX_IMPORT_PAYLOAD__ && window.__PARALLAX_IMPORT_PAYLOAD__.rounds) {
+          return window.__PARALLAX_IMPORT_PAYLOAD__;
+        }
+        try {
+          var raw = sessionStorage.getItem('parallax_import_payload');
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.rounds)) return parsed;
+          }
+        } catch (e) {}
+        return DEFAULT_MATCH_PROFILE;
+      }
+
+      var matchProfile = loadInitialProfile();
+      var defaultMap = (matchProfile.meta && matchProfile.meta.maps && matchProfile.meta.maps[0]) || 'Pearl';
+
+      var state = {
+        sniperId: 'all',
+        map: defaultMap,
+        side: 'attack',
+        phase: 'all',
+        economy: 'all',
+        selectedRoundNumber: 4,
+        playing: false,
+        speed: 1,
+        layers: {
+          sightlines: true,
+          holds: true,
+          outcomes: true,
+          counters: true
+        }
+      };
+
+      function getSniperById(id) {
+        var list = matchProfile.snipers || [];
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].playerId === id) return list[i];
+        }
+        return null;
+      }
+
+      function getFilteredRounds() {
+        return (matchProfile.rounds || []).filter(function (r) {
+          if (state.sniperId !== 'all' && r.sniperId !== state.sniperId) return false;
+          if (state.map && r.map !== state.map) return false;
+          if (state.phase !== 'all' && r.phase !== state.phase) return false;
+          if (state.economy !== 'all' && r.economy !== state.economy) return false;
+          return true;
+        });
+      }
+
+      function getHeroDropRounds(rounds) {
+        return rounds.filter(function (r) { return r.economy === 'hero-drop' && r.heroDrop; });
+      }
+
+      function getSelectedRound(rounds) {
+        for (var i = 0; i < rounds.length; i++) {
+          if (rounds[i].roundNumber === state.selectedRoundNumber) return rounds[i];
+        }
+        var drops = getHeroDropRounds(rounds);
+        return drops[0] || rounds[0] || null;
+      }
+
+      function getMapTotalRounds() {
+        var meta = matchProfile.meta || {};
+        if (meta.totalMapRounds && state.map && typeof meta.totalMapRounds[state.map] === 'number') {
+          return meta.totalMapRounds[state.map];
+        }
+        return (matchProfile.rounds || []).filter(function (r) { return !state.map || r.map === state.map; }).length;
+      }
+
+      function computeKPIs(rounds) {
+        var count = rounds.length;
+        var mapTotal = getMapTotalRounds();
+        var opBuyRate = mapTotal > 0 ? Math.round((count / mapTotal) * 100) + '%' : '—';
+        var openingRounds = rounds.filter(function (r) { return r.phase === 'opening'; });
+        var openingWins = openingRounds.filter(function (r) { return r.outcome === 'kill'; }).length;
+        var duelWinRate = openingRounds.length > 0 ? Math.round((openingWins / openingRounds.length) * 100) + '%' : '—';
+        var totalKills = rounds.reduce(function (acc, r) {
+          return acc + (typeof r.kills === 'number' ? r.kills : (r.outcome === 'kill' ? 1 : 0));
+        }, 0);
+        var avgKills = count > 0 ? (totalKills / count).toFixed(2) : '—';
+        var deathRounds = rounds.filter(function (r) { return r.outcome === 'death'; });
+        var deathLosses = deathRounds.filter(function (r) { return r.roundWon === false; }).length;
+        var deathLossRate = deathRounds.length > 0 ? Math.round((deathLosses / deathRounds.length) * 100) + '%' : '—';
+        return { opBuyRate: opBuyRate, duelWinRate: duelWinRate, avgKills: avgKills, deathLossRate: deathLossRate };
+      }
+
+      function navigateTo(target, payload) {
+        try {
+          window.__PARALLAX_EXPORT_STATE__ = payload || null;
+          sessionStorage.setItem('parallax_last_navigation', JSON.stringify({ target: target, payload: payload || null }));
+        } catch (e) {}
+        if (typeof window.parallaxNavigate === 'function') {
+          window.parallaxNavigate(target, payload);
+        }
+        window.dispatchEvent(new CustomEvent('parallax:navigate', { detail: { target: target, payload: payload || null } }));
+      }
+
+      function openRoundInspector(round) {
+        if (!round) return;
+        state.selectedRoundNumber = round.roundNumber;
+        var sniper = getSniperById(round.sniperId);
+        navigateTo('page-4', { roundId: round.roundNumber, round: round, sniper: sniper, matchProfile: matchProfile });
+
+        var toast = document.getElementById('round-inspector-toast');
+        var title = document.getElementById('inspector-toast-title');
+        var detail = document.getElementById('inspector-toast-detail');
+        if (toast && title && detail) {
+          title.textContent = 'Round ' + round.roundNumber + ' · ' + (sniper ? sniper.name : 'Sniper');
+          detail.textContent = round.map + ' (' + round.side + ') · Opening Round Inspector (Page 4)';
+          toast.hidden = false;
+        }
+      }
+
+      function initControls() {
+        var meta = matchProfile.meta || {};
+        var oppEl = document.getElementById('match-opponent-readout');
+        var synEl = document.getElementById('sample-data-badge');
+        if (oppEl) {
+          oppEl.textContent = meta.opponentTeam || 'Unknown Team';
+          oppEl.title = meta.opponentTeam || 'Unknown Team';
+        }
+        if (synEl) synEl.hidden = !meta.isSynthetic;
+
+        var sniperSelect = document.getElementById('filter-sniper');
+        if (sniperSelect) {
+          sniperSelect.innerHTML = '<option value="all" class="bg-dark-surface-container text-dark-on-surface">All snipers</option>';
+          (matchProfile.snipers || []).forEach(function (s) {
+            var count = (matchProfile.rounds || []).filter(function (r) { return r.sniperId === s.playerId; }).length;
+            var opt = document.createElement('option');
+            opt.value = s.playerId;
+            opt.className = 'bg-dark-surface-container text-dark-on-surface';
+            opt.textContent = s.name + ' · ' + s.agent + ' (' + count + ')';
+            sniperSelect.appendChild(opt);
+          });
+          sniperSelect.value = state.sniperId;
+        }
+
+        var mapSelect = document.getElementById('filter-map');
+        if (mapSelect) {
+          mapSelect.innerHTML = '';
+          var maps = (meta.maps && meta.maps.length) ? meta.maps : ['Pearl'];
+          maps.forEach(function (m) {
+            var opt = document.createElement('option');
+            opt.value = m;
+            opt.className = 'bg-dark-surface-container text-dark-on-surface';
+            opt.textContent = m;
+            mapSelect.appendChild(opt);
+          });
+          mapSelect.value = state.map;
+        }
+      }
+
+      function renderMap(rounds, activeRound) {
+        var img = document.getElementById('map-diorama-img');
+        if (img) {
+          img.src = MAP_IMAGES[state.map] || MAP_IMAGES.Pearl;
+          img.alt = state.map + ' tactical map';
+        }
+
+        var calloutsG = document.getElementById('svg-callouts');
+        var countersG = document.getElementById('svg-layer-counters');
+        var sightlinesG = document.getElementById('svg-layer-sightlines');
+        var outcomesG = document.getElementById('svg-layer-outcomes');
+        var holdsG = document.getElementById('svg-layer-holds');
+        var emptyEl = document.getElementById('minimap-empty-state');
+
+        calloutsG.innerHTML = '';
+        countersG.innerHTML = '';
+        sightlinesG.innerHTML = '';
+        outcomesG.innerHTML = '';
+        holdsG.innerHTML = '';
+
+        if (emptyEl) emptyEl.hidden = rounds.length > 0;
+
+        (MAP_CALLOUTS[state.map] || MAP_CALLOUTS.Pearl).forEach(function (c) {
+          var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          t.setAttribute('x', c.x);
+          t.setAttribute('y', c.y);
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('fill', '#D3E4F8');
+          t.setAttribute('fill-opacity', '0.88');
+          t.setAttribute('font-size', '3.3');
+          t.setAttribute('font-family', 'Manrope, sans-serif');
+          t.setAttribute('font-weight', '700');
+          t.textContent = c.text;
+          calloutsG.appendChild(t);
+        });
+
+        if (state.layers.counters) {
+          var plan = (matchProfile.counterPlan || {})[state.map + '_' + state.side];
+          if (plan && plan.utilityCounters) {
+            plan.utilityCounters.forEach(function (u) {
+              var cx = typeof u.x === 'number' ? u.x : 50;
+              var cy = typeof u.y === 'number' ? u.y : 50;
+              var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+              c.setAttribute('cx', cx);
+              c.setAttribute('cy', cy);
+              c.setAttribute('r', '5.5');
+              c.setAttribute('fill', '#6FE6C8');
+              c.setAttribute('fill-opacity', '0.28');
+              c.setAttribute('stroke', '#A6FFE6');
+              c.setAttribute('stroke-width', '0.35');
+              countersG.appendChild(c);
+            });
+          }
+        }
+
+        if (!activeRound) return;
+
+        var isAttack = activeRound.side === 'attack';
+        var accent = isAttack ? '#FFB4AB' : '#6FE6C8';
+        var p = activeRound.position;
+        var s = activeRound.sightlineEnd;
+
+        // Sightline Cone
+        if (state.layers.sightlines && p && s) {
+          var dx = s.x - p.x;
+          var dy = s.y - p.y;
+          var len = Math.sqrt(dx * dx + dy * dy) || 1;
+          var nx = -dy / len;
+          var ny = dx / len;
+          var spread = 4.2;
+
+          var cone = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+          cone.setAttribute(
+            'points',
+            p.x + ',' + p.y + ' ' +
+            (s.x + nx * spread).toFixed(2) + ',' + (s.y + ny * spread).toFixed(2) + ' ' +
+            (s.x - nx * spread).toFixed(2) + ',' + (s.y - ny * spread).toFixed(2)
+          );
+          cone.setAttribute('fill', isAttack ? 'url(#cone-attack)' : 'url(#cone-defense)');
+          cone.style.cursor = 'pointer';
+          cone.addEventListener('click', function () { openRoundInspector(activeRound); });
+          sightlinesG.appendChild(cone);
+
+          // Crosshair Target at Sightline End
+          var targetG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          targetG.setAttribute('transform', 'translate(' + s.x + ',' + s.y + ')');
+          var ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          ring.setAttribute('r', '1.8');
+          ring.setAttribute('fill', 'none');
+          ring.setAttribute('stroke', accent);
+          ring.setAttribute('stroke-width', '0.5');
+          var hLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          hLine.setAttribute('x1', '-2.8'); hLine.setAttribute('y1', '0'); hLine.setAttribute('x2', '2.8'); hLine.setAttribute('y2', '0');
+          hLine.setAttribute('stroke', accent); hLine.setAttribute('stroke-width', '0.45');
+          var vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+          vLine.setAttribute('x1', '0'); vLine.setAttribute('y1', '-2.8'); vLine.setAttribute('x2', '0'); vLine.setAttribute('y2', '2.8');
+          vLine.setAttribute('stroke', accent); vLine.setAttribute('stroke-width', '0.45');
+          targetG.appendChild(ring);
+          targetG.appendChild(hLine);
+          targetG.appendChild(vLine);
+          sightlinesG.appendChild(targetG);
+        }
+
+        // Outcome Dot
+        if (state.layers.outcomes && p) {
+          var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', p.x);
+          dot.setAttribute('cy', p.y + 4.8);
+          dot.setAttribute('r', '1.3');
+          dot.setAttribute('fill', activeRound.outcome === 'kill' ? '#6FE6C8' : '#FFB4AB');
+          outcomesG.appendChild(dot);
+        }
+
+        // Agent Pin on Map
+        if (state.layers.holds && p) {
+          var pinG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          pinG.setAttribute('transform', 'translate(' + p.x + ',' + (p.y - 1.5) + ')');
+          pinG.style.cursor = 'pointer';
+
+          var pinRing = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          pinRing.setAttribute('r', '4.6');
+          pinRing.setAttribute('fill', '#031523');
+          pinRing.setAttribute('stroke', accent);
+          pinRing.setAttribute('stroke-width', '0.85');
+          pinG.appendChild(pinRing);
+
+          var portraitHref = (activeRound.heroDrop && AGENT_PORTRAITS[activeRound.heroDrop.dropperName]) || AGENT_PORTRAITS.Soren;
+          var avatarImg = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+          avatarImg.setAttribute('href', portraitHref);
+          avatarImg.setAttribute('x', '-4.2');
+          avatarImg.setAttribute('y', '-4.2');
+          avatarImg.setAttribute('width', '8.4');
+          avatarImg.setAttribute('height', '8.4');
+          avatarImg.setAttribute('clip-path', 'url(#pin-avatar-clip)');
+          avatarImg.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+          pinG.appendChild(avatarImg);
+
+          pinG.addEventListener('click', function () { openRoundInspector(activeRound); });
+          holdsG.appendChild(pinG);
+        }
+      }
+
+      function renderHeroDropsPanel(rounds, activeRound) {
+        var drops = getHeroDropRounds(rounds);
+        var countPill = document.getElementById('hero-drop-count-pill');
+        if (countPill) countPill.textContent = drops.length + (drops.length === 1 ? ' round' : ' rounds');
+
+        var avatarsEl = document.getElementById('hero-drop-avatars');
+        if (avatarsEl) {
+          avatarsEl.innerHTML = '';
+          drops.slice(0, 3).forEach(function (r) {
+            var isSelected = activeRound && r.roundNumber === activeRound.roundNumber;
+            var isAttack = r.side === 'attack';
+            var ringClass = isSelected
+              ? (isAttack ? 'border-dark-error' : 'border-dark-primary-container')
+              : 'border-dark-outline-variant/70 opacity-75 hover:opacity-100';
+            var textClass = isSelected
+              ? (isAttack ? 'text-dark-error' : 'text-dark-primary')
+              : 'text-dark-on-surface-variant';
+
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'flex flex-col items-center gap-2 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-dark-primary rounded';
+            btn.innerHTML =
+              '<span class="w-24 h-24 rounded-full overflow-hidden border-2 transition-all ' + ringClass + '">' +
+                '<img src="' + (AGENT_PORTRAITS[r.heroDrop.dropperName] || AGENT_PORTRAITS.Soren) + '" alt="' + r.heroDrop.dropperName + '" class="w-full h-full object-cover">' +
+              '</span>' +
+              '<span data-design-text-token="title-md" class="font-title text-title-md tabular-nums ' + textClass + '">R' + r.roundNumber + '</span>';
+            btn.addEventListener('click', function () {
+              state.selectedRoundNumber = r.roundNumber;
+              state.side = r.side;
+              renderAll();
+            });
+            avatarsEl.appendChild(btn);
+          });
+        }
+
+        // Update Selected Player & Weapon Swap
+        var nameEl = document.getElementById('selected-dropper-name');
+        var agentEl = document.getElementById('selected-dropper-agent');
+        var weaponLabel = document.getElementById('fallback-weapon-label');
+        var weaponSvg = document.getElementById('fallback-weapon-svg');
+        var counterIcon = document.getElementById('counterplay-icon');
+        var counterText = document.getElementById('counterplay-text');
+
+        if (activeRound && activeRound.heroDrop) {
+          if (nameEl) nameEl.textContent = activeRound.heroDrop.dropperName;
+          if (agentEl) agentEl.textContent = activeRound.heroDrop.dropperAgent;
+          if (weaponLabel) weaponLabel.textContent = 'Kept ' + activeRound.heroDrop.fallbackWeapon;
+          if (weaponSvg) {
+            if (activeRound.heroDrop.fallbackWeapon === 'Stinger') {
+              weaponSvg.innerHTML = '<path d="M14 18 H88 V26 H70 L66 40 H58 L60 26 H44 L40 44 H30 L34 26 H14 Z" fill="#BCCAC4" fill-opacity="0.9"/><rect x="88" y="20" width="14" height="4" rx="1" fill="#86948E"/>';
+            } else {
+              weaponSvg.innerHTML = '<path d="M18 16 H84 V24 H52 L44 42 H32 L38 24 H18 Z" fill="#BCCAC4" fill-opacity="0.9"/><circle cx="56" cy="21" r="6" fill="#86948E"/>';
+            }
+          }
+          if (counterIcon) counterIcon.textContent = activeRound.counterIcon || 'cloud';
+          if (counterText) counterText.textContent = activeRound.counterTip || 'Smoke B Main early and deny the Operator sightline.';
+        } else if (activeRound) {
+          var sniper = getSniperById(activeRound.sniperId);
+          if (nameEl) nameEl.textContent = sniper ? sniper.name : 'Sniper';
+          if (agentEl) agentEl.textContent = sniper ? sniper.agent : '';
+          if (weaponLabel) weaponLabel.textContent = 'Full Buy';
+          if (counterIcon) counterIcon.textContent = 'visibility';
+          if (counterText) counterText.textContent = 'Use utility before peeking ' + activeRound.map + ' ' + activeRound.side + ' angles.';
+        }
+      }
+
+      function renderTimeline(activeRound) {
+        var sec = activeRound && typeof activeRound.timeSec === 'number' ? activeRound.timeSec : 6;
+        var pct = Math.min(Math.max((sec / 20) * 100, 5), 100);
+        var timeEl = document.getElementById('timeline-current-time');
+        var progEl = document.getElementById('timeline-progress');
+        var thumbEl = document.getElementById('timeline-thumb');
+        var isAttack = !activeRound || activeRound.side === 'attack';
+
+        if (timeEl) timeEl.textContent = '0:' + (sec < 10 ? '0' + sec : sec);
+        if (progEl) {
+          progEl.style.width = pct + '%';
+          progEl.className = 'h-0.5 rounded-full ' + (isAttack ? 'bg-dark-error' : 'bg-dark-primary-container');
+        }
+        if (thumbEl) thumbEl.style.left = pct + '%';
+      }
+
+      function renderAll() {
+        var rounds = getFilteredRounds();
+        var activeRound = getSelectedRound(rounds);
+        var kpis = computeKPIs(rounds);
+
+        document.getElementById('kpi-op-buy-rate').textContent = kpis.opBuyRate;
+        document.getElementById('kpi-duel-win-rate').textContent = kpis.duelWinRate;
+        document.getElementById('kpi-avg-kills').textContent = kpis.avgKills;
+        document.getElementById('kpi-death-loss-rate').textContent = kpis.deathLossRate;
+
+        // Side tabs active indicator
+        document.querySelectorAll('.side-tab').forEach(function (btn) {
+          var s = btn.getAttribute('data-side');
+          var active = s === state.side;
+          var ind = btn.querySelector('.side-indicator');
+          if (ind) ind.classList.toggle('hidden', !active);
+          btn.classList.toggle('text-dark-error', s === 'attack' && active);
+          btn.classList.toggle('text-dark-primary', s === 'defense' && active);
+          btn.classList.toggle('text-dark-on-surface-variant', !active);
+        });
+
+        // Layer toggle indicators
+        document.querySelectorAll('.layer-toggle').forEach(function (btn) {
+          var layer = btn.getAttribute('data-layer');
+          var active = !!state.layers[layer];
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+          btn.classList.toggle('opacity-45', !active);
+        });
+
+        renderMap(rounds, activeRound);
+        renderHeroDropsPanel(rounds, activeRound);
+        renderTimeline(activeRound);
+      }
+
+      function resetFilters() {
+        state.sniperId = 'all';
+        state.map = (matchProfile.meta && matchProfile.meta.maps && matchProfile.meta.maps[0]) || 'Pearl';
+        state.side = 'attack';
+        state.phase = 'all';
+        state.economy = 'all';
+        state.layers = { sightlines: true, holds: true, outcomes: true, counters: true };
+        document.getElementById('filter-sniper').value = state.sniperId;
+        document.getElementById('filter-map').value = state.map;
+        document.getElementById('filter-phase').value = state.phase;
+        document.getElementById('filter-economy').value = state.economy;
+        renderAll();
+      }
+
+      // Wire Controls
+      document.getElementById('filter-sniper').addEventListener('change', function (e) { state.sniperId = e.target.value; renderAll(); });
+      document.getElementById('filter-map').addEventListener('change', function (e) { state.map = e.target.value; renderAll(); });
+      document.getElementById('filter-phase').addEventListener('change', function (e) { state.phase = e.target.value; renderAll(); });
+      document.getElementById('filter-economy').addEventListener('change', function (e) { state.economy = e.target.value; renderAll(); });
+
+      document.querySelectorAll('.side-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.side = btn.getAttribute('data-side');
+          var rounds = getFilteredRounds().filter(function (r) { return r.side === state.side && r.economy === 'hero-drop'; });
+          if (rounds[0]) state.selectedRoundNumber = rounds[0].roundNumber;
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.layer-toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var l = btn.getAttribute('data-layer');
+          state.layers[l] = !state.layers[l];
+          renderAll();
+        });
+      });
+
+      document.getElementById('reset-filters-btn').addEventListener('click', resetFilters);
+      document.getElementById('empty-reset-btn').addEventListener('click', resetFilters);
+      document.getElementById('brand-home-btn').addEventListener('click', function () { navigateTo('page-1'); });
+      document.getElementById('open-file-guide-btn').addEventListener('click', function () { navigateTo('overlay-1b'); });
+
+      // Popovers
+      function bindPopover(btnId, popId) {
+        var btn = document.getElementById(btnId);
+        var pop = document.getElementById(popId);
+        if (!btn || !pop) return;
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var wasHidden = pop.hidden;
+          document.querySelectorAll('#import-menu-popover, #export-menu-popover, #filters-popover, #layers-popover').forEach(function (el) { el.hidden = true; });
+          pop.hidden = !wasHidden;
+        });
+      }
+      bindPopover('import-match-btn', 'import-menu-popover');
+      bindPopover('export-trigger-btn', 'export-menu-popover');
+      bindPopover('filters-toggle-btn', 'filters-popover');
+      bindPopover('layers-btn', 'layers-popover');
+
+      document.addEventListener('click', function () {
+        document.querySelectorAll('#import-menu-popover, #export-menu-popover, #filters-popover, #layers-popover').forEach(function (el) { el.hidden = true; });
+      });
+
+      // Import & Export
+      var fileInput = document.getElementById('direct-import-input');
+      document.getElementById('import-file-now-btn').addEventListener('click', function () { fileInput.click(); });
+      document.getElementById('import-return-p1-btn').addEventListener('click', function () { navigateTo('page-1'); });
+
+      fileInput.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            var parsed = JSON.parse(ev.target.result);
+            if (!parsed || !parsed.meta || !Array.isArray(parsed.snipers) || !Array.isArray(parsed.rounds) || !parsed.counterPlan) {
+              navigateTo('overlay-1b', { reason: 'schema-invalid' });
+              return;
+            }
+            window.__PARALLAX_IMPORT_PAYLOAD__ = parsed;
+            try { sessionStorage.setItem('parallax_import_payload', JSON.stringify(parsed)); } catch (err) {}
+            navigateTo('page-2', parsed);
+          } catch (err) {
+            navigateTo('overlay-1b', { reason: 'json-parse-error' });
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      function openExport(format) {
+        var rounds = getFilteredRounds();
+        navigateTo('page-5', {
+          format: format,
+          filters: { sniperId: state.sniperId, map: state.map, side: state.side, phase: state.phase, economy: state.economy },
+          kpis: computeKPIs(rounds),
+          rounds: rounds,
+          meta: matchProfile.meta
+        });
+      }
+      document.getElementById('export-md-btn').addEventListener('click', function () { openExport('md'); });
+      document.getElementById('export-png-btn').addEventListener('click', function () { openExport('png'); });
+
+      // Timeline Controls
+      document.getElementById('timeline-next-btn').addEventListener('click', function () {
+        var drops = getHeroDropRounds(getFilteredRounds());
+        if (!drops.length) return;
+        var idx = drops.findIndex(function (r) { return r.roundNumber === state.selectedRoundNumber; });
+        var next = drops[(idx + 1) % drops.length];
+        state.selectedRoundNumber = next.roundNumber;
+        state.side = next.side;
+        renderAll();
+      });
+
+      document.getElementById('timeline-play-btn').addEventListener('click', function () {
+        state.playing = !state.playing;
+        document.getElementById('timeline-play-icon').textContent = state.playing ? 'pause' : 'play_arrow';
+      });
+
+      document.getElementById('timeline-speed-btn').addEventListener('click', function () {
+        state.speed = state.speed === 1 ? 2 : (state.speed === 2 ? 0.5 : 1);
+        document.getElementById('timeline-speed-label').textContent = state.speed + 'x';
+      });
+
+      document.getElementById('inspect-selected-btn').addEventListener('click', function () {
+        openRoundInspector(getSelectedRound(getFilteredRounds()));
+      });
+
+      document.getElementById('close-inspector-toast').addEventListener('click', function () {
+        document.getElementById('round-inspector-toast').hidden = true;
+      });
+
+      initControls();
+      renderAll();
+    })();
+  </script>
+
+
+</body></html>

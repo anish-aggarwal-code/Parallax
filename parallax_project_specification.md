@@ -1,0 +1,82 @@
+# Parallax — Technical & Functional Specification (`PROJECT_SPEC.md`)
+
+## 1. Overview
+**Parallax** is a 100% client-side VALORANT Operator Tendency & Sniper Profiler web application. Users import a single match profile JSON file (up to 25 MB, processed locally in the browser with no login or backend upload) to analyze Operator holds, opening duels, teammate hero-drop economy patterns, and Anti-Op counter-plans.
+
+## 2. Tech Stack & Architecture Rules
+- **Frontend (`web/`):** React + Vite + Tailwind CSS v4 (`@tailwindcss/vite`).
+- **Export Library:** `html-to-image` (or Canvas API) for PNG brief rasterization.
+- **Parser (`parser/`):** Python 3 script (`parse_grid.py`) that converts raw GRID `.jsonl` event logs into `match_profile.json`.
+- **Separation of Concerns:** Keep all file parsing, schema validation, filtering, and KPI math inside `web/src/data/dataAdapter.js` and `web/src/state/reportFilters.js`, completely decoupled from presentation components.
+- **Safe Math:** Guard every division and percentage calculation against zero (return `null` or `"—"`, never `NaN` or `Infinity`).
+
+## 3. Locked Data Contract (`match_profile.json`)
+All validation, state filters, KPIs, and exports must read strictly from this schema:
+
+- **`meta`** *(object)*:
+  - `opponentTeam` (string)
+  - `matchLabel` (string)
+  - `isSynthetic` (boolean)
+  - `maps` (string array)
+- **`snipers`** *(array)*:
+  - `{ playerId, name, agent, opRounds, buyRatePct, openingWinPct, avgKillsPerOpRound, opDeathRoundLossPct }`
+- **`rounds`** *(array)*:
+  - `roundNumber` (number)
+  - `sniperId` (string)
+  - `map` (string)
+  - `side` (`"attack" | "defense"`)
+  - `phase` (`"opening" | "mid" | "post-plant"`)
+  - `economy` (`"full-buy" | "hero-drop"`)
+  - `targetArea` (string)
+  - `position` (`{ x, y }` numbers strictly within `0–100`)
+  - `sightlineEnd` (`{ x, y }` numbers strictly within `0–100`)
+  - `outcome` (`"kill" | "death"`)
+  - `timeSec` (number)
+  - `note` (string)
+  - `heroDrop`: `{ dropperName, dropperAgent, dropperWeapon }` on `hero-drop` rounds, or `null` on `full-buy` rounds
+- **`counterPlan`** *(object)*:
+  - Keyed by `[map]_[side]` (e.g., `Pearl_defense`), containing:
+    - `highRiskAngles`: `[{ area, frequencyPct, severity }]`
+    - `utilityCounters`: `[{ type, target, timing }]`
+    - `ecoPunish`: `string[]`
+
+## 4. Core Functional Requirements
+
+### File Import & Validation
+- Accept `.json` files via file picker, drag-and-drop, or pasted JSON text, strictly `<= 25 MB`.
+- Reject empty files, malformed JSON, raw `.jsonl` logs (with a clear message directing users to the Python parser), missing root keys (`meta`, `snipers`, `rounds`, `counterPlan`), out-of-bounds coordinates (`< 0` or `> 100`), or datasets with 0 Operator rounds.
+- Support loading the built-in `sampleMatch.json` (`meta.isSynthetic = true`) and downloading it as `parallax-sample-match.json`.
+- Optionally cache the last valid imported match in local session storage for quick reload.
+
+### Client-Side Indexing Pipeline
+- Index imported rounds by `map`, `side`, `sniperId`, `phase`, and `economy` without blocking the main thread.
+- Aggregate teammate hero-drop counts and fallback weapons by `dropperName`.
+- Pre-validate `counterPlan` keys against `meta.maps`.
+- Support cancelling in-progress indexing cleanly without lingering timers or unintended navigation.
+
+### Unified Filtering & Derived Telemetry
+- Maintain one centralized filter state: `sniperId`, `map`, `side`, `phase`, `economy`, and active map data layers.
+- Recompute all derived outputs strictly from the filtered `rounds` subset without mutating source data:
+  1. Operator Buy Rate (`%`)
+  2. Opening Duel Win Rate (`%`)
+  3. Average Kills per Operator Round
+  4. Operator-Death Round Loss Rate (`%`)
+  5. Economy (`Full Buy` vs. `Hero-Drop`) and Phase (`Opening`, `Mid-Round`, `Post-Plant`) counts
+  6. Teammate Hero-Drop aggregation (`dropperName`, `dropperAgent`, drop count, fallback weapons, matching rounds)
+  7. Scoped `counterPlan` lookup for the active `map` and `side` (or both Attack and Defense when `Both` is selected)
+- Provide a single `Reset Filters` action restoring defaults (`All Snipers`, first map in `meta.maps`, `Both`, `All`, `All Buys`).
+
+### Round Selection & Navigation
+- Track `selectedRoundId` independently so inspecting a round never resets active filters.
+- Support sequential `Previous` / `Next` traversal strictly within the currently filtered `rounds` array.
+- Omit hero-drop fields cleanly on `full-buy` rounds where `heroDrop` is `null`.
+
+### Brief Export (`.md` & `.png`)
+- Generate both Markdown and PNG exports strictly from the currently active filtered dataset.
+- **Markdown (`.md`):** Support clipboard copy (`navigator.clipboard.writeText`) and UTF-8 file download as `parallax-brief-[opponent]-[map]-[side].md` with sanitized filenames and `URL.revokeObjectURL()` cleanup.
+- **PNG (`.png`):** Rasterize a dedicated fixed-width summary node and download as `parallax-brief-[opponent]-[map]-[side].png`.
+- Handle 0-match filter states explicitly in exports without `NaN` or blank fields.
+
+## 5. Compliance & Content Guardrails
+- Use 100% synthetic team and player names (`Team Vesper`, `Kiro`, `Soren`, `Mako`, `Vex`) in all sample data and schema examples.
+- Do not include real esports team logos or official Riot game assets.

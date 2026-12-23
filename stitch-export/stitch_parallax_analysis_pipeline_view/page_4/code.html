@@ -1,0 +1,764 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Round Inspector Drawer — Parallax</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#006B58',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6FE6C8',
+        'light-on-primary-container': '#006654',
+        'light-secondary': '#2F6194',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#96C4FE',
+        'light-on-secondary-container': '#1B5183',
+        'light-tertiary': '#7F5613',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFC87B',
+        'light-on-tertiary-container': '#79520E',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F9FF',
+        'light-on-background': '#0B1D2B',
+        'light-surface': '#F7F9FF',
+        'light-surface-dim': '#CADCF0',
+        'light-surface-bright': '#F7F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EDF4FF',
+        'light-surface-container': '#E2EFFF',
+        'light-surface-container-high': '#D8EAFE',
+        'light-surface-container-highest': '#D3E4F8',
+        'light-on-surface': '#0B1D2B',
+        'light-surface-variant': '#D8E6DF',
+        'light-on-surface-variant': '#3D4945',
+        'light-outline': '#6D7A75',
+        'light-outline-variant': '#BCCAC4',
+        'light-inverse-surface': '#213241',
+        'light-inverse-on-surface': '#E7F2FF',
+        'light-inverse-primary': '#63DABD',
+        'dark-primary': '#A6FFE6',
+        'dark-on-primary': '#00382D',
+        'dark-primary-container': '#6FE6C8',
+        'dark-on-primary-container': '#006654',
+        'dark-secondary': '#A0CAFF',
+        'dark-on-secondary': '#003259',
+        'dark-secondary-container': '#0E497B',
+        'dark-on-secondary-container': '#8AB8F1',
+        'dark-tertiary': '#FFEBD4',
+        'dark-on-tertiary': '#452B00',
+        'dark-tertiary-container': '#FFC87B',
+        'dark-on-tertiary-container': '#79520E',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031523',
+        'dark-on-background': '#D3E4F8',
+        'dark-surface': '#031523',
+        'dark-surface-dim': '#031523',
+        'dark-surface-bright': '#2A3B4A',
+        'dark-surface-container-lowest': '#000F1D',
+        'dark-surface-container-low': '#0B1D2B',
+        'dark-surface-container': '#10212F',
+        'dark-surface-container-high': '#1B2C3A',
+        'dark-surface-container-highest': '#263646',
+        'dark-on-surface': '#D3E4F8',
+        'dark-surface-variant': '#3D4945',
+        'dark-on-surface-variant': '#BCCAC4',
+        'dark-outline': '#86948E',
+        'dark-outline-variant': '#3D4945',
+        'dark-inverse-surface': '#D3E4F8',
+        'dark-inverse-on-surface': '#213241',
+        'dark-inverse-primary': '#006B58',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'logo': ['"Syne"', 'sans-serif'],
+        'display': ['"Outfit"', 'sans-serif'],
+        'headline': ['"Outfit"', 'sans-serif'],
+        'stat': ['"Outfit"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Manrope"', 'monospace'],
+      },
+      fontSize: {
+        'logo': ['34px', { lineHeight: '40px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'logo-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'display-lg': ['76px', { lineHeight: '82px', letterSpacing: '-1.8px', fontWeight: '900' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.8px', fontWeight: '900' }],
+        'headline-lg': ['54px', { lineHeight: '60px', letterSpacing: '-1.2px', fontWeight: '700' }],
+        'headline-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.6px', fontWeight: '700' }],
+        'stat-lg': ['42px', { lineHeight: '48px', letterSpacing: '-0.8px', fontWeight: '700' }],
+        'stat-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-step': ['17px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['17px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'step-advance': '240ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'step-advance': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'step-advance': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;900&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .mono-code { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="relative min-h-[1024px] flex bg-light-surface dark:bg-dark-surface overflow-x-hidden" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Page 2/3 Underwater Ocean Blue Water UI Background -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-light-surface dark:bg-dark-surface">
+      <div class="absolute inset-0" style="background: radial-gradient(ellipse 75% 58% at 90% -4%, rgba(62, 206, 236, 0.24) 0%, rgba(20, 118, 168, 0.30) 28%, rgba(7, 50, 88, 0.78) 60%, #031523 100%), linear-gradient(165deg, #041C30 0%, #031523 58%, #02101D 100%);"></div>
+      <svg class="absolute inset-0 w-full h-full" viewBox="0 0 1440 1024" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="water-top-right-glow" cx="92%" cy="0%" r="52%">
+            <stop offset="0%" stop-color="#86F3FF" stop-opacity="0.28"></stop>
+            <stop offset="32%" stop-color="#2BB5DC" stop-opacity="0.14"></stop>
+            <stop offset="70%" stop-color="#0B4A7A" stop-opacity="0.04"></stop>
+            <stop offset="100%" stop-color="#031523" stop-opacity="0"></stop>
+          </radialGradient>
+          <linearGradient id="water-light-ray" x1="88%" y1="0%" x2="45%" y2="85%">
+            <stop offset="0%" stop-color="#7DEEFF" stop-opacity="0.18"></stop>
+            <stop offset="45%" stop-color="#1E82B4" stop-opacity="0.05"></stop>
+            <stop offset="100%" stop-color="#031523" stop-opacity="0"></stop>
+          </linearGradient>
+          <filter id="water-ray-blur" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="28"></feGaussianBlur>
+          </filter>
+        </defs>
+        <rect width="1440" height="1024" fill="url(#water-top-right-glow)"></rect>
+        <g filter="url(#water-ray-blur)">
+          <path d="M1080,-40 L1260,-40 L860,820 L660,820 Z" fill="url(#water-light-ray)"></path>
+          <path d="M1280,-40 L1490,-40 L1160,880 L940,880 Z" fill="url(#water-light-ray)" opacity="0.80"></path>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Left-Edge Sleek Traditional Indian Ornamental Border Strip -->
+    <aside aria-hidden="true" class="relative z-20 w-7 md:w-8 shrink-0 border-r border-dark-secondary/40 bg-dark-secondary-container overflow-hidden select-none">
+      <div class="w-full h-full" style="
+          background-image: url(&#39;images/image_3.png&#39;);
+          background-repeat: repeat-y;
+          background-size: 100% auto;
+          background-position: top center;
+          opacity: 0.92;
+        "></div>
+      <div class="pointer-events-none absolute inset-0" style="background: linear-gradient(90deg, rgba(2, 18, 34, 0.22) 0%, rgba(14, 73, 123, 0.08) 55%, rgba(160, 202, 255, 0.14) 100%);"></div>
+    </aside>
+
+    <!-- Page 3 Backdrop Preview (Synchronized Map Highlight Behind Drawer) -->
+    <div class="relative z-10 flex-1 min-w-0 flex flex-col justify-between min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <header class="w-full max-w-6xl mx-auto px-gutter-lg pt-gutter-md flex items-center justify-between gap-gutter-md opacity-75">
+        <div class="flex items-center gap-gutter-lg">
+          <div class="inline-flex items-center gap-gutter-xs text-dark-on-surface">
+            <span data-design-text-token="logo" class="font-logo text-logo-mobile md:text-logo tracking-tight">parallax</span>
+            <svg width="22" height="13" viewBox="0 0 24 14" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M1.5 4.5C4.5 1.5 7.5 1.5 10.5 4.5C13.5 7.5 16.5 7.5 19.5 4.5C20.6 3.4 21.6 2.8 22.5 2.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+              <path d="M1.5 10.5C4.5 7.5 7.5 7.5 10.5 10.5C13.5 13.5 16.5 13.5 19.5 10.5C20.6 9.4 21.6 8.8 22.5 8.6" stroke="#6FE6C8" stroke-width="2" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <span data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Team Vesper</span>
+        </div>
+        <button type="button" id="reopen-drawer-btn" hidden class="inline-flex items-center gap-gutter-xs px-gutter-sm py-1.5 min-h-10 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-label text-label-md">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dock_to_left</span>
+          <span data-design-text-token="label-md">Inspect Round</span>
+        </button>
+      </header>
+
+      <main class="flex-1 w-full max-w-6xl mx-auto px-gutter-lg py-gutter-md grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+        <section aria-label="Synchronized tactical map preview" class="lg:col-span-7 relative flex flex-col">
+          <div class="relative w-full aspect-[4/3] rounded overflow-hidden">
+            <img id="backdrop-map-img" src="images/image_1.png" alt="Pearl tactical map" class="w-full h-full object-contain select-none" style="filter: drop-shadow(0 18px 32px rgba(0, 10, 20, 0.55));">
+            <svg id="backdrop-minimap-svg" viewBox="0 0 100 100" class="absolute inset-0 w-full h-full select-none" aria-hidden="true">
+              <defs>
+                <linearGradient id="cone-attack" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#FFB4AB" stop-opacity="0.55"></stop>
+                  <stop offset="100%" stop-color="#FFB4AB" stop-opacity="0.06"></stop>
+                </linearGradient>
+                <linearGradient id="cone-defense" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#6FE6C8" stop-opacity="0.55"></stop>
+                  <stop offset="100%" stop-color="#6FE6C8" stop-opacity="0.06"></stop>
+                </linearGradient>
+              </defs>
+              <g id="backdrop-callouts"></g>
+              <g id="backdrop-sightline"></g>
+              <g id="backdrop-hold"></g>
+            </svg>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Overlay Backdrop (Click to Close) -->
+    <div id="drawer-backdrop" class="fixed inset-0 z-30 bg-dark-surface-container-lowest/60 backdrop-blur-[2px] transition-opacity duration-200" aria-hidden="true"></div>
+
+    <!-- Page 4: Round Inspector Drawer -->
+    <aside id="round-inspector-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-round-title" class="fixed top-0 right-0 z-40 w-full max-w-[440px] min-h-[1024px] flex flex-col justify-between bg-dark-surface-container-low/95 border-l border-dark-outline-variant/60 backdrop-blur-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Drawer Header -->
+      <div class="px-gutter-lg py-gutter-md border-b border-dark-outline-variant/40 flex items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-1 min-w-0">
+          <div class="flex items-center gap-gutter-sm flex-wrap">
+            <h1 id="drawer-round-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface tabular-nums">Round 4</h1>
+            <span id="drawer-map-badge" data-design-text-token="label-md" class="inline-flex items-center px-2 py-0.5 rounded-sm bg-dark-surface-container-high border border-dark-outline-variant/50 font-label text-label-md text-dark-on-surface">Pearl</span>
+            <span id="drawer-side-badge" data-design-text-token="label-md" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-dark-error-container/60 text-dark-error font-label text-label-md">
+              <span id="drawer-side-icon" class="material-symbols-outlined text-[14px]" aria-hidden="true">swords</span>
+              <span id="drawer-side-text">Attack</span>
+            </span>
+          </div>
+        </div>
+
+        <button type="button" id="drawer-close-btn" aria-label="Close" class="inline-flex items-center gap-1 px-gutter-sm min-h-10 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Close</span>
+        </button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="flex-1 overflow-y-auto px-gutter-lg py-gutter-md flex flex-col gap-gutter-md">
+
+        <!-- Sniper Identity & Duel Outcome Strip -->
+        <section aria-label="Sniper and outcome" class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-dark-outline-variant/30">
+          <div class="flex flex-col gap-0.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Sniper</span>
+            <div class="flex items-baseline gap-gutter-xs">
+              <span id="drawer-sniper-name" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Kiro</span>
+              <span id="drawer-sniper-agent" data-design-text-token="body-md" class="font-body text-body-md text-dark-secondary">Jett</span>
+            </div>
+          </div>
+
+          <div id="drawer-outcome-pill" class="inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-sm bg-dark-primary-container/20 border border-dark-primary/40 text-dark-primary">
+            <span id="drawer-outcome-icon" class="material-symbols-outlined text-[16px]" aria-hidden="true">target</span>
+            <span id="drawer-outcome-text" data-design-text-token="label-md" class="font-label text-label-md capitalize">Kill</span>
+          </div>
+        </section>
+
+        <!-- Core Round Telemetry Grid -->
+        <section aria-label="Round telemetry" class="grid grid-cols-2 gap-gutter-sm">
+          <div class="rounded-sm bg-dark-surface-container border border-dark-outline-variant/30 px-gutter-sm py-gutter-xs flex flex-col gap-0.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Phase</span>
+            <span id="drawer-phase" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Opening</span>
+          </div>
+
+          <div class="rounded-sm bg-dark-surface-container border border-dark-outline-variant/30 px-gutter-sm py-gutter-xs flex flex-col gap-0.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Timestamp</span>
+            <span id="drawer-timestamp" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface tabular-nums mono-code">0:06</span>
+          </div>
+
+          <div class="rounded-sm bg-dark-surface-container border border-dark-outline-variant/30 px-gutter-sm py-gutter-xs flex flex-col gap-0.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Target Area</span>
+            <span id="drawer-target-area" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">B Main → Mid Doors</span>
+          </div>
+
+          <div class="rounded-sm bg-dark-surface-container border border-dark-outline-variant/30 px-gutter-sm py-gutter-xs flex flex-col gap-0.5">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Economy</span>
+            <span id="drawer-economy" data-design-text-token="title-md" class="font-title text-title-md text-dark-secondary">hero-drop</span>
+          </div>
+        </section>
+
+        <!-- Conditional Hero-Drop Block (Completely omitted when economy !== "hero-drop" or heroDrop missing) -->
+        <section id="drawer-hero-drop-block" aria-label="Hero-drop details" class="rounded bg-dark-surface-container-high/80 border border-dark-secondary/35 p-gutter-md flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-dark-secondary">Hero-Drop Teammate</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant mono-code">OP-SWAP</span>
+          </div>
+
+          <div class="flex items-center gap-gutter-md">
+            <img id="drawer-dropper-avatar" src="images/image_2.png" alt="Soren portrait" class="w-12 h-12 rounded-full object-cover object-top border-2 border-dark-primary/70 shrink-0">
+            <div class="flex-1 min-w-0 grid grid-cols-3 gap-gutter-xs">
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Dropper</span>
+                <span id="drawer-dropper-name" data-design-text-token="title-md" class="font-title text-title-md text-dark-on-surface">Soren</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Agent</span>
+                <span id="drawer-dropper-agent" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Brimstone</span>
+              </div>
+              <div class="flex flex-col gap-0.5">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Weapon</span>
+                <span id="drawer-dropper-weapon" data-design-text-token="body-md" class="font-body text-body-md text-dark-primary">Sheriff</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Normalized Angle Coordinate Readout -->
+        <section aria-label="Angle coordinates" class="rounded-sm bg-dark-surface-container border border-dark-outline-variant/30 px-gutter-md py-gutter-sm flex flex-col gap-1">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-dark-on-surface-variant">Normalized Angle Coordinates</span>
+          <div class="flex items-center gap-gutter-sm font-mono text-mono-sm text-dark-on-surface tabular-nums mono-code">
+            <span id="drawer-coord-pos" data-design-text-token="mono-sm">(28, 66)</span>
+            <span class="material-symbols-outlined text-[16px] text-dark-primary" aria-hidden="true">arrow_forward</span>
+            <span id="drawer-coord-end" data-design-text-token="mono-sm">(50, 55)</span>
+          </div>
+        </section>
+
+        <!-- Tactical Note Readout -->
+        <section aria-label="Tactical note" class="rounded-sm bg-dark-surface-container border border-dark-outline-variant/30 px-gutter-md py-gutter-sm flex flex-col gap-1.5">
+          <div class="flex items-center gap-1.5 text-dark-primary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lightbulb</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Tactical Note</span>
+          </div>
+          <p id="drawer-tactical-note" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface text-pretty">
+            Smoke B Main at 0:06, then re-peek Mid before rotating to A Link.
+          </p>
+        </section>
+      </div>
+
+      <!-- Sequential Navigation Footer -->
+      <footer class="px-gutter-lg py-gutter-md border-t border-dark-outline-variant/40 bg-dark-surface-container-lowest/40 flex flex-col gap-gutter-sm">
+        <p id="drawer-filter-position" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant text-center tabular-nums mono-code">
+          Round 1 of 6 matching current filters
+        </p>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <button type="button" id="drawer-prev-btn" class="inline-flex items-center justify-center gap-1.5 px-gutter-sm min-h-10 rounded-sm bg-dark-surface-container-high border border-dark-outline-variant/60 text-dark-on-surface font-label text-label-md hover:border-dark-primary/60 hover:text-dark-primary disabled:opacity-40 disabled:pointer-events-none transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
+            <span data-design-text-token="label-md">Previous Round</span>
+          </button>
+
+          <button type="button" id="drawer-next-btn" class="inline-flex items-center justify-center gap-1.5 px-gutter-sm min-h-10 rounded-sm bg-dark-primary-container text-dark-on-primary-container font-label text-label-md hover:opacity-90 disabled:opacity-40 disabled:pointer-events-none transition-opacity focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-dark-primary">
+            <span data-design-text-token="label-md">Next Round</span>
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
+          </button>
+        </div>
+      </footer>
+    </aside>
+  </div>
+
+  <script data-stitch-original-script="9d867841572f179e===../../images/agent_soren_portrait.jpg|||6720c23b69aa72cd===../../images/agent_vex_portrait.jpg|||2fb18219adaed76b===../../images/agent_lyra_portrait.jpg|||9cbd3ef4df3dd9ae===../../images/pearl_tactical_map.png|||58ca5729bb05b71d===../../images/ascent_tactical_map.png">
+    (function () {
+      'use strict';
+
+      var AGENT_PORTRAITS = {
+        Soren: 'https://lh3.googleusercontent.com/aida/ALJJyrCkyRoNc5l59w_GZpDMeqbHO-_l9QYKTA0Qw2uZdhUkRkW0mKzW4s11FR9mn_GHnEButcb4p46q2WZjfnOwWWz7pd_Lni0QcGD30a2idMZpYp3pqDdUzMeTC4CsrSo-9myor3f7esWZCieqbCTxweFR4ZB4O_eSHr1Gf8Fjja1GkWDNm6zeTO3I6fQKwz2fdNZJtfVqSFICV_Wc1riu69h6Pf8XTk6bbslEUuk8fRpTgXfW1VH9_71Ub1EmrdAq',
+        Vex: 'https://lh3.googleusercontent.com/aida/ALJJyrBLeHTHi6QAFs4xUIykQbBnKNW58cRVb4-7PRGDwEZJyPHcSIRN3ZLUQvagbYKPjLY0vx7_5c1nqUyp6liXbHQH_wIIwzPVdqV0chcCPVZ_TghafoISY27CFJVePdKlykm7CkxMfggIhJ2bnBvqTNwy0yNPDNvz8VR3M1Eu_-UC3qJDIui9gNvvHl1kQi0Ce1lIwjVjJcECBA5j6IrLT4S4pgL7Kt4O1CnRQY_evxVqvF5xaRdahVPx0p_XMA',
+        Lyra: 'https://lh3.googleusercontent.com/aida/ALJJyrCXRDZaUFSoyVzq5bA65L2VHVM6gAGRBDg07FpZ5MZNYiXnIIHJeHJTicHq3hK1CxSQZRZV5aD7rUXQxXCOYMucVOAoXo4gejim5hGGuIlU06qwxzALk3ixTeRyBzpbgOaBvLamz0OnZKOsEiOSp5tZeRLrMuXAMT-XmFdIDnLG9V09_GJGQgYdUkuOa_atQFHhMBPtFRaO-d4Rk1tgCs4mPNg8ZrlzUTLzMWwvrP4tUstqkTPEelfrDebv3vE'
+      };
+
+      var MAP_IMAGES = {
+        Pearl: 'https://lh3.googleusercontent.com/aida/ALJJyrCBd6Z0_KF_zaetrBOPgvFmnMUmnnaE59sLVQzRXV-th48HreWOlBt6S6IitLQOiBn8-76JggMzpTbJ4msG_c5W48DVxBgfMVODnI9jISQ71PJD-t7jp4I4Rizjyeq9aeC6BkIbJOxq4VQ8mx8o5yJ-sZ-WtBhUBjegKyLMVHFNVRHBVNuiJCKxMES5Msz4rNr4cKqYD8OIn3t-KwHbaQKLxyYlQsWZVYBGLxnOMf74Ekn53vSYMgRcQSaNvQ',
+        Ascent: 'https://lh3.googleusercontent.com/aida/ALJJyrDtIvVt9FDDO-K8QisZO8MF1YIxRLtXVlmpINOr_Dxd8NUZmEcQpCgLsFsVtKN9Ubsr6z9t13B81U6qhJXEpF-4QlQ-SMCCSv8orWwOjC_-bDK0_-8OE_b5MsGM_uDlCSMIdHGH2Q4jHd2CGtwDkIDApWB1zbA1euFS3GBdrtN9ge56gwckvl5dJaU0qm5EVGDnegiRb5D__u5i4Tq2eXYv4R15fNy3HtFU_wWIHk7RzA5yIwTghJ3XvFQ_Qw'
+      };
+
+      var MAP_CALLOUTS = {
+        Pearl: [
+          { x: 25, y: 24, text: 'B Site' },
+          { x: 52, y: 50, text: 'Mid' },
+          { x: 75, y: 24, text: 'A Site' }
+        ],
+        Ascent: [
+          { x: 24, y: 24, text: 'B Site' },
+          { x: 50, y: 48, text: 'Mid' },
+          { x: 76, y: 24, text: 'A Site' }
+        ]
+      };
+
+      var DEFAULT_SNIPERS = [
+        { playerId: 'p1', name: 'Kiro', agent: 'Jett' },
+        { playerId: 'p2', name: 'Mako', agent: 'Chamber' }
+      ];
+
+      var DEFAULT_FILTERED_ROUNDS = [
+        {
+          id: 'pearl-r4',
+          roundNumber: 4,
+          sniperId: 'p1',
+          map: 'Pearl',
+          side: 'attack',
+          phase: 'opening',
+          economy: 'hero-drop',
+          targetArea: 'B Main → Mid Doors',
+          position: { x: 28, y: 66 },
+          sightlineEnd: { x: 50, y: 55 },
+          outcome: 'kill',
+          timeSec: 6,
+          note: 'Smoke B Main at 0:06, then re-peek Mid before rotating to A Link.',
+          heroDrop: { dropperName: 'Soren', dropperAgent: 'Brimstone', dropperWeapon: 'Sheriff' }
+        },
+        {
+          id: 'pearl-r6',
+          roundNumber: 6,
+          sniperId: 'p1',
+          map: 'Pearl',
+          side: 'defense',
+          phase: 'opening',
+          economy: 'full-buy',
+          targetArea: 'A Art → Mid Plaza',
+          position: { x: 76, y: 30 },
+          sightlineEnd: { x: 56, y: 48 },
+          outcome: 'kill',
+          timeSec: 12,
+          note: 'Holds Art head-angle until Recon Dart lands on A Main.',
+          heroDrop: null
+        },
+        {
+          id: 'pearl-r8',
+          roundNumber: 8,
+          sniperId: 'p1',
+          map: 'Pearl',
+          side: 'defense',
+          phase: 'mid',
+          economy: 'full-buy',
+          targetArea: 'B Link → Mid Top',
+          position: { x: 32, y: 52 },
+          sightlineEnd: { x: 52, y: 46 },
+          outcome: 'death',
+          timeSec: 16,
+          note: '',
+          heroDrop: null
+        },
+        {
+          id: 'pearl-r10',
+          roundNumber: 10,
+          sniperId: 'p2',
+          map: 'Pearl',
+          side: 'defense',
+          phase: 'opening',
+          economy: 'hero-drop',
+          targetArea: 'A Site → A Main',
+          position: { x: 70, y: 34 },
+          sightlineEnd: { x: 67, y: 56 },
+          outcome: 'kill',
+          timeSec: 10,
+          note: 'Flash A Main and swing together to deny Chamber escape.',
+          heroDrop: { dropperName: 'Vex', dropperAgent: 'Killjoy', dropperWeapon: 'Stinger' }
+        },
+        {
+          id: 'pearl-r15',
+          roundNumber: 15,
+          sniperId: 'p1',
+          map: 'Pearl',
+          side: 'attack',
+          phase: 'post-plant',
+          economy: 'full-buy',
+          targetArea: 'Mid Connector → Plaza',
+          position: { x: 46, y: 76 },
+          sightlineEnd: { x: 48, y: 46 },
+          outcome: 'kill',
+          timeSec: 9,
+          note: 'Post-plant off-angle watching flank through Mid Connector.',
+          heroDrop: null
+        },
+        {
+          id: 'pearl-r17',
+          roundNumber: 17,
+          sniperId: 'p2',
+          map: 'Pearl',
+          side: 'attack',
+          phase: 'mid',
+          economy: 'hero-drop',
+          targetArea: 'Mid Doors → A Link',
+          position: { x: 62, y: 70 },
+          sightlineEnd: { x: 70, y: 38 },
+          outcome: 'death',
+          timeSec: 14,
+          note: 'Stun Mid Doors before scaling A Link.',
+          heroDrop: { dropperName: 'Soren', dropperAgent: 'Astra', dropperWeapon: 'Ghost' }
+        }
+      ];
+
+      function loadInspectorContext() {
+        var ctx = null;
+        if (window.__PARALLAX_INSPECTOR_STATE__ && Array.isArray(window.__PARALLAX_INSPECTOR_STATE__.filteredRounds)) {
+          ctx = window.__PARALLAX_INSPECTOR_STATE__;
+        } else {
+          try {
+            var raw = sessionStorage.getItem('parallax_inspector_state');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && Array.isArray(parsed.filteredRounds) && parsed.filteredRounds.length) {
+                ctx = parsed;
+              }
+            }
+          } catch (e) {}
+        }
+        return ctx || {
+          snipers: DEFAULT_SNIPERS,
+          filteredRounds: DEFAULT_FILTERED_ROUNDS,
+          activeIndex: 0
+        };
+      }
+
+      var ctx = loadInspectorContext();
+      var snipers = ctx.snipers || DEFAULT_SNIPERS;
+      var filteredRounds = ctx.filteredRounds || DEFAULT_FILTERED_ROUNDS;
+      var activeIndex = typeof ctx.activeIndex === 'number' ? Math.max(0, Math.min(ctx.activeIndex, filteredRounds.length - 1)) : 0;
+
+      function getSniper(id) {
+        for (var i = 0; i < snipers.length; i++) {
+          if (snipers[i].playerId === id) return snipers[i];
+        }
+        return { name: 'Kiro', agent: 'Jett' };
+      }
+
+      function formatTime(sec) {
+        var s = Math.max(0, Math.round(sec || 0));
+        return '0:' + (s < 10 ? '0' + s : String(s));
+      }
+
+      function formatPhase(phase) {
+        if (phase === 'mid' || phase === 'mid-round') return 'Mid';
+        if (phase === 'post-plant') return 'Post-Plant';
+        return 'Opening';
+      }
+
+      function syncBackdropMap(round) {
+        var mapImg = document.getElementById('backdrop-map-img');
+        mapImg.src = MAP_IMAGES[round.map] || MAP_IMAGES.Pearl;
+        mapImg.alt = round.map + ' tactical map';
+
+        var calloutsEl = document.getElementById('backdrop-callouts');
+        var callouts = MAP_CALLOUTS[round.map] || MAP_CALLOUTS.Pearl;
+        calloutsEl.innerHTML = '';
+        callouts.forEach(function (c) {
+          var t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          t.setAttribute('x', String(c.x));
+          t.setAttribute('y', String(c.y));
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('fill', '#D3E4F8');
+          t.setAttribute('fill-opacity', '0.82');
+          t.setAttribute('font-size', '3.1');
+          t.setAttribute('font-weight', '700');
+          t.setAttribute('font-family', 'Manrope, sans-serif');
+          t.textContent = c.text;
+          calloutsEl.appendChild(t);
+        });
+
+        var sightEl = document.getElementById('backdrop-sightline');
+        var holdEl = document.getElementById('backdrop-hold');
+        sightEl.innerHTML = '';
+        holdEl.innerHTML = '';
+
+        var p = round.position || { x: 50, y: 50 };
+        var e = round.sightlineEnd || { x: 50, y: 30 };
+        var dx = e.x - p.x;
+        var dy = e.y - p.y;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var px = (-dy / len) * 4.5;
+        var py = (dx / len) * 4.5;
+
+        var cone = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        cone.setAttribute('points', p.x + ',' + p.y + ' ' + (e.x + px).toFixed(1) + ',' + (e.y + py).toFixed(1) + ' ' + (e.x - px).toFixed(1) + ',' + (e.y - py).toFixed(1));
+        cone.setAttribute('fill', round.side === 'attack' ? 'url(#cone-attack)' : 'url(#cone-defense)');
+        sightEl.appendChild(cone);
+
+        var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', String(p.x));
+        line.setAttribute('y1', String(p.y));
+        line.setAttribute('x2', String(e.x));
+        line.setAttribute('y2', String(e.y));
+        line.setAttribute('stroke', round.side === 'attack' ? '#FFB4AB' : '#6FE6C8');
+        line.setAttribute('stroke-width', '0.55');
+        line.setAttribute('stroke-opacity', '0.85');
+        sightEl.appendChild(line);
+
+        var ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('cx', String(p.x));
+        ring.setAttribute('cy', String(p.y));
+        ring.setAttribute('r', '4.2');
+        ring.setAttribute('fill', '#0B1D2B');
+        ring.setAttribute('stroke', round.side === 'attack' ? '#FFB4AB' : '#6FE6C8');
+        ring.setAttribute('stroke-width', '0.9');
+        holdEl.appendChild(ring);
+
+        var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('cx', String(p.x));
+        dot.setAttribute('cy', String(p.y));
+        dot.setAttribute('r', '1.8');
+        dot.setAttribute('fill', round.side === 'attack' ? '#FFB4AB' : '#6FE6C8');
+        holdEl.appendChild(dot);
+
+        try {
+          window.dispatchEvent(new CustomEvent('parallax:inspector-sync', {
+            detail: { roundNumber: round.roundNumber, activeIndex: activeIndex }
+          }));
+        } catch (err) {}
+      }
+
+      function renderRound() {
+        var r = filteredRounds[activeIndex];
+        if (!r) return;
+
+        var sniper = getSniper(r.sniperId);
+        document.getElementById('drawer-round-title').textContent = 'Round ' + r.roundNumber;
+        document.getElementById('drawer-map-badge').textContent = r.map;
+
+        var isAttack = r.side === 'attack';
+        var sideBadge = document.getElementById('drawer-side-badge');
+        sideBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-label text-label-md ' + (
+          isAttack ? 'bg-dark-error-container/60 text-dark-error' : 'bg-dark-primary-container/20 text-dark-primary'
+        );
+        document.getElementById('drawer-side-icon').textContent = isAttack ? 'swords' : 'shield';
+        document.getElementById('drawer-side-text').textContent = isAttack ? 'Attack' : 'Defense';
+
+        document.getElementById('drawer-sniper-name').textContent = sniper.name;
+        document.getElementById('drawer-sniper-agent').textContent = sniper.agent;
+
+        var isKill = r.outcome === 'kill';
+        var outcomePill = document.getElementById('drawer-outcome-pill');
+        outcomePill.className = 'inline-flex items-center gap-1.5 px-gutter-sm py-1.5 rounded-sm border font-label text-label-md ' + (
+          isKill
+            ? 'bg-dark-primary-container/20 border-dark-primary/40 text-dark-primary'
+            : 'bg-dark-error-container/50 border-dark-error/40 text-dark-error'
+        );
+        document.getElementById('drawer-outcome-icon').textContent = isKill ? 'target' : 'close';
+        document.getElementById('drawer-outcome-text').textContent = isKill ? 'Kill' : 'Death';
+
+        document.getElementById('drawer-phase').textContent = formatPhase(r.phase);
+        document.getElementById('drawer-timestamp').textContent = formatTime(r.timeSec);
+        document.getElementById('drawer-target-area').textContent = r.targetArea || 'Mid';
+        document.getElementById('drawer-economy').textContent = r.economy;
+
+        // Conditional Hero-Drop block: completely omit on non-hero-drop rounds
+        var heroBlock = document.getElementById('drawer-hero-drop-block');
+        if (r.economy === 'hero-drop' && r.heroDrop) {
+          heroBlock.hidden = false;
+          var dName = r.heroDrop.dropperName || '';
+          var dAgent = r.heroDrop.dropperAgent || '';
+          var dWeapon = r.heroDrop.dropperWeapon || r.heroDrop.fallbackWeapon || '';
+          document.getElementById('drawer-dropper-name').textContent = dName;
+          document.getElementById('drawer-dropper-agent').textContent = dAgent;
+          document.getElementById('drawer-dropper-weapon').textContent = dWeapon;
+          var avatar = document.getElementById('drawer-dropper-avatar');
+          avatar.src = AGENT_PORTRAITS[dName] || AGENT_PORTRAITS.Soren;
+          avatar.alt = dName + ' portrait';
+        } else {
+          heroBlock.hidden = true;
+          document.getElementById('drawer-dropper-name').textContent = '';
+          document.getElementById('drawer-dropper-agent').textContent = '';
+          document.getElementById('drawer-dropper-weapon').textContent = '';
+        }
+
+        var pos = r.position || { x: 0, y: 0 };
+        var end = r.sightlineEnd || { x: 0, y: 0 };
+        document.getElementById('drawer-coord-pos').textContent = '(' + pos.x + ', ' + pos.y + ')';
+        document.getElementById('drawer-coord-end').textContent = '(' + end.x + ', ' + end.y + ')';
+
+        var noteText = (r.note || r.counterTip || '').trim();
+        document.getElementById('drawer-tactical-note').textContent = noteText || 'No tactical note recorded';
+
+        document.getElementById('drawer-filter-position').textContent =
+          'Round ' + (activeIndex + 1) + ' of ' + filteredRounds.length + ' matching current filters';
+
+        document.getElementById('drawer-prev-btn').disabled = activeIndex <= 0;
+        document.getElementById('drawer-next-btn').disabled = activeIndex >= filteredRounds.length - 1;
+
+        syncBackdropMap(r);
+      }
+
+      function goPrev() {
+        if (activeIndex > 0) {
+          activeIndex -= 1;
+          renderRound();
+        }
+      }
+
+      function goNext() {
+        if (activeIndex < filteredRounds.length - 1) {
+          activeIndex += 1;
+          renderRound();
+        }
+      }
+
+      function closeDrawer() {
+        if (typeof window.parallaxNavigate === 'function') {
+          window.parallaxNavigate('sniper-report-dashboard', { preserveState: true });
+          return;
+        }
+        document.getElementById('round-inspector-drawer').hidden = true;
+        document.getElementById('drawer-backdrop').hidden = true;
+        document.getElementById('reopen-drawer-btn').hidden = false;
+      }
+
+      function reopenDrawer() {
+        document.getElementById('round-inspector-drawer').hidden = false;
+        document.getElementById('drawer-backdrop').hidden = false;
+        document.getElementById('reopen-drawer-btn').hidden = true;
+      }
+
+      document.getElementById('drawer-prev-btn').addEventListener('click', goPrev);
+      document.getElementById('drawer-next-btn').addEventListener('click', goNext);
+      document.getElementById('drawer-close-btn').addEventListener('click', closeDrawer);
+      document.getElementById('drawer-backdrop').addEventListener('click', closeDrawer);
+      document.getElementById('reopen-drawer-btn').addEventListener('click', reopenDrawer);
+
+      document.addEventListener('keydown', function (e) {
+        if (document.getElementById('round-inspector-drawer').hidden) return;
+        if (e.key === 'Escape') {
+          closeDrawer();
+        } else if (e.key === 'ArrowLeft') {
+          goPrev();
+        } else if (e.key === 'ArrowRight') {
+          goNext();
+        }
+      });
+
+      renderRound();
+    })();
+  </script>
+
+
+</body></html>
