@@ -45,26 +45,29 @@
       "side": "defense",
       "phase": "opening",
       "economy": "hero-drop",
-      "targetArea": "B Long",
-      "position": { "x": 13.92, "y": 60.01 },
-      "sightlineEnd": { "x": 18.41, "y": 77.95 },
+      "targetArea": "B Main / B Screen",
+      "position": { "x": 13.42, "y": 60.01 },
+      "sightlineEnd": { "x": 9.04, "y": 42.77 },
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke B Ramp at 0:06, then re-peek B Pillar.",
+        "callout": "Avoid Kiro's B Main Operator angle; fast-hit A Site against Mako's Sheriff anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 6,
-        "utilityPos": { "x": 18.41, "y": 77.95 },
-        "repeekPos": { "x": 25.82, "y": 46.36 }
+        "utilityPos": { "x": 11.45, "y": 52.25 },
+        "repeekPos": { "x": 9.04, "y": 42.77 },
+        "strategyType": "exploit_weak_anchor"
       },
-      "note": "Jumped onto B Pillar early and took first contact down B Long before attackers smoked ramp.",
+      "note": "Held the B Main-to-B Screen angle from B Site before attackers crossed the choke.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
         "droppedWeapon": "Operator",
-        "keptWeapon": "Sheriff"
+        "keptWeapon": "Sheriff",
+        "dropperArea": "A Site",
+        "dropperPosition": { "x": 91.49, "y": 40.01 }
       }
     },
     {
@@ -74,21 +77,22 @@
       "side": "defense",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "B Long",
-      "position": { "x": 13.92, "y": 60.01 },
-      "sightlineEnd": { "x": 13.92, "y": 60.01 },
+      "targetArea": "B Main / B Screen",
+      "position": { "x": 13.42, "y": 60.01 },
+      "sightlineEnd": { "x": 9.04, "y": 42.77 },
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Flash B Long at 0:08, then re-peek from B Screen.",
+        "callout": "Flash B Screen at 0:08, then swing from B Screen to clear B Main.",
         "utilityType": "flash",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 13.92, "y": 60.01 },
-        "repeekPos": { "x": 9.04, "y": 42.77 }
+        "utilityPos": { "x": 10.35, "y": 47.94 },
+        "repeekPos": { "x": 9.04, "y": 42.77 },
+        "strategyType": "utility_deny"
       },
-      "note": "Held tight pixel from B Screen after attackers delayed default.",
+      "note": "Held a tight B Screen angle as attackers delayed their default.",
       "heroDrop": null
     },
     {
@@ -98,21 +102,22 @@
       "side": "defense",
       "phase": "mid",
       "economy": "full-buy",
-      "targetArea": "Mid Art",
-      "position": { "x": 74.62, "y": 56.02 },
-      "sightlineEnd": { "x": 74.62, "y": 56.02 },
+      "targetArea": "Mid Plaza / Mid Shops",
+      "position": { "x": 41.51, "y": 69.65 },
+      "sightlineEnd": { "x": 36.74, "y": 84.86 },
       "outcome": "death",
       "timeSec": 41,
       "killsInRound": 0,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Recon Mid Art at 0:31, then re-peek from B Link.",
+        "callout": "Recon Mid Shops at 0:31, then swing from Mid Plaza to clear the defensive Mid angle.",
         "utilityType": "recon",
         "utilityTimeSec": 31,
-        "utilityPos": { "x": 74.62, "y": 56.02 },
-        "repeekPos": { "x": 43.43, "y": 56.48 }
+        "utilityPos": { "x": 38.17, "y": 80.3 },
+        "repeekPos": { "x": 36.74, "y": 84.86 },
+        "strategyType": "utility_deny"
       },
-      "note": "Rotated through Art after B noise; caught off-angle by flash + double swing.",
+      "note": "Rotated into the Mid Plaza lane after B noise; caught by a flash and double swing.",
       "heroDrop": null
     },
     {
@@ -122,26 +127,29 @@
       "side": "defense",
       "phase": "opening",
       "economy": "hero-drop",
-      "targetArea": "A Main",
-      "position": { "x": 77.88, "y": 41.93 },
-      "sightlineEnd": { "x": 77.88, "y": 41.93 },
+      "targetArea": "A Site / A Main",
+      "position": { "x": 91.49, "y": 40.01 },
+      "sightlineEnd": { "x": 79.88, "y": 41.43 },
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke A Main at 0:09, then re-peek from A Link.",
+        "callout": "Avoid Soren's A Main Operator angle; fast-hit B Site against Vex's Classic anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 9,
-        "utilityPos": { "x": 77.88, "y": 41.93 },
-        "repeekPos": { "x": 77.55, "y": 44.37 }
+        "utilityPos": { "x": 86.27, "y": 40.65 },
+        "repeekPos": { "x": 79.88, "y": 41.43 },
+        "strategyType": "exploit_weak_anchor"
       },
-      "note": "Held A Main entrance with Rendezvous anchor tucked behind Dugout.",
+      "note": "Held the A Site-to-A Main sightline with Rendezvous tucked behind cover.",
       "heroDrop": {
         "dropperName": "Vex",
         "dropperAgent": "Fade",
         "droppedWeapon": "Operator",
-        "keptWeapon": "Classic"
+        "keptWeapon": "Classic",
+        "dropperArea": "B Site",
+        "dropperPosition": { "x": 25.82, "y": 46.36 }
       }
     },
     {
@@ -151,21 +159,22 @@
       "side": "attack",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "B Ramp",
-      "position": { "x": 18.41, "y": 77.95 },
-      "sightlineEnd": { "x": 18.41, "y": 77.95 },
+      "targetArea": "B Screen / B Main",
+      "position": { "x": 9.04, "y": 42.77 },
+      "sightlineEnd": { "x": 13.42, "y": 60.01 },
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Smoke B Ramp at 0:05, then re-peek B Long.",
+        "callout": "Smoke B Screen at 0:05, then re-peek from B Main.",
         "utilityType": "smoke",
         "utilityTimeSec": 5,
-        "utilityPos": { "x": 18.41, "y": 77.95 },
-        "repeekPos": { "x": 13.92, "y": 60.01 }
+        "utilityPos": { "x": 11.01, "y": 50.53 },
+        "repeekPos": { "x": 13.42, "y": 60.01 },
+        "strategyType": "utility_deny"
       },
-      "note": "Counter-peeking B Long defense from top of Ramp on barrier drop.",
+      "note": "Counter-peeked the B Screen-to-B Main lane as defenders contested the entry.",
       "heroDrop": null
     },
     {
@@ -175,26 +184,29 @@
       "side": "attack",
       "phase": "post-plant",
       "economy": "hero-drop",
-      "targetArea": "B Long Post-Plant",
-      "position": { "x": 13.92, "y": 60.01 },
-      "sightlineEnd": { "x": 13.92, "y": 60.01 },
+      "targetArea": "B Screen / B Main Post-Plant",
+      "position": { "x": 9.04, "y": 42.77 },
+      "sightlineEnd": { "x": 13.42, "y": 60.01 },
       "outcome": "kill",
       "timeSec": 74,
       "killsInRound": 2,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Molly B Long at 1:04, then re-peek from B Link.",
+        "callout": "Let Kiro hold B Screen with the Operator; stack A Site to punish Mako's Ghost lurk.",
         "utilityType": "molly",
         "utilityTimeSec": 64,
-        "utilityPos": { "x": 13.92, "y": 60.01 },
-        "repeekPos": { "x": 43.43, "y": 56.48 }
+        "utilityPos": { "x": 9.57, "y": 44.84 },
+        "repeekPos": { "x": 13.42, "y": 60.01 },
+        "strategyType": "exploit_weak_anchor"
       },
-      "note": "Played deep B Long spam line for default spike plant.",
+      "note": "Played the B Screen-to-B Main post-plant line through the default plant.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
         "droppedWeapon": "Operator",
-        "keptWeapon": "Ghost"
+        "keptWeapon": "Ghost",
+        "dropperArea": "A Site",
+        "dropperPosition": { "x": 91.49, "y": 40.01 }
       }
     },
     {
@@ -204,26 +216,29 @@
       "side": "defense",
       "phase": "opening",
       "economy": "hero-drop",
-      "targetArea": "Mid Catwalk",
+      "targetArea": "Mid Catwalk / Mid Courtyard",
       "position": { "x": 52.5, "y": 41.11 },
-      "sightlineEnd": { "x": 52.5, "y": 41.11 },
+      "sightlineEnd": { "x": 49.78, "y": 49.27 },
       "outcome": "kill",
       "timeSec": 8,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke Mid Catwalk at 0:04, then re-peek from Market.",
+        "callout": "Avoid Kiro's Mid Catwalk Operator; fast-hit B Site against Vex's Sheriff anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 4,
-        "utilityPos": { "x": 52.5, "y": 41.11 },
-        "repeekPos": { "x": 29.85, "y": 49.7 }
+        "utilityPos": { "x": 51.28, "y": 44.78 },
+        "repeekPos": { "x": 49.78, "y": 49.27 },
+        "strategyType": "exploit_weak_anchor"
       },
-      "note": "Immediate Mid Bottom peek from Catwalk cubby with dash ready.",
+      "note": "Took an immediate Mid Catwalk-to-Courtyard peek with dash ready.",
       "heroDrop": {
         "dropperName": "Vex",
         "dropperAgent": "Sova",
         "droppedWeapon": "Operator",
-        "keptWeapon": "Sheriff"
+        "keptWeapon": "Sheriff",
+        "dropperArea": "B Site",
+        "dropperPosition": { "x": 28.55, "y": 73.73 }
       }
     },
     {
@@ -233,21 +248,22 @@
       "side": "defense",
       "phase": "mid",
       "economy": "full-buy",
-      "targetArea": "A Main",
-      "position": { "x": 48.42, "y": 20.07 },
+      "targetArea": "A Wine / A Main",
+      "position": { "x": 48.56, "y": 5.81 },
       "sightlineEnd": { "x": 48.42, "y": 20.07 },
       "outcome": "death",
       "timeSec": 36,
       "killsInRound": 0,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Recon A Main at 0:27, then re-peek from Tree.",
+        "callout": "Recon A Main at 0:27, then swing from A Main to clear the A Wine angle.",
         "utilityType": "recon",
         "utilityTimeSec": 27,
-        "utilityPos": { "x": 48.42, "y": 20.07 },
-        "repeekPos": { "x": 39.82, "y": 29.46 }
+        "utilityPos": { "x": 48.46, "y": 15.79 },
+        "repeekPos": { "x": 48.42, "y": 20.07 },
+        "strategyType": "utility_deny"
       },
-      "note": "Pushed off A Heaven by recon dart and forced into close rifle duel.",
+      "note": "Was pushed off A Wine by recon and forced into a close rifle duel at A Main.",
       "heroDrop": null
     },
     {
@@ -257,21 +273,22 @@
       "side": "defense",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "B Main",
-      "position": { "x": 40.5, "y": 71.21 },
-      "sightlineEnd": { "x": 40.5, "y": 71.21 },
+      "targetArea": "B Site / B Boat House",
+      "position": { "x": 28.55, "y": 73.73 },
+      "sightlineEnd": { "x": 23.55, "y": 88.22 },
       "outcome": "kill",
       "timeSec": 10,
       "killsInRound": 1,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Flash B Main at 0:07, then re-peek from Logs.",
+        "callout": "Flash B Boat House at 0:07, then swing into B Site to clear the defensive B angle.",
         "utilityType": "flash",
         "utilityTimeSec": 7,
-        "utilityPos": { "x": 40.5, "y": 71.21 },
-        "repeekPos": { "x": 40.5, "y": 71.21 }
+        "utilityPos": { "x": 25.05, "y": 83.87 },
+        "repeekPos": { "x": 23.55, "y": 88.22 },
+        "strategyType": "utility_deny"
       },
-      "note": "Early B Main lane hold from Logs before retreating to Market.",
+      "note": "Held the B Site-to-Boat House lane before retreating from Market.",
       "heroDrop": null
     },
     {
@@ -281,50 +298,54 @@
       "side": "attack",
       "phase": "post-plant",
       "economy": "full-buy",
-      "targetArea": "A Main Post-Plant",
+      "targetArea": "A Main / A Wine Post-Plant",
       "position": { "x": 48.42, "y": 20.07 },
-      "sightlineEnd": { "x": 48.42, "y": 20.07 },
+      "sightlineEnd": { "x": 48.56, "y": 5.81 },
       "outcome": "death",
       "timeSec": 69,
       "killsInRound": 0,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke A Main at 1:02, then re-peek from A Site.",
+        "callout": "Smoke A Main at 1:02, then re-peek from A Wine.",
         "utilityType": "smoke",
         "utilityTimeSec": 62,
-        "utilityPos": { "x": 48.42, "y": 20.07 },
-        "repeekPos": { "x": 35.01, "y": 14.25 }
+        "utilityPos": { "x": 48.48, "y": 13.65 },
+        "repeekPos": { "x": 48.56, "y": 5.81 },
+        "strategyType": "utility_deny"
       },
-      "note": "Held A Main choke against retake; traded after first shot missed.",
+      "note": "Held the A Main-to-Wine lane against retake; traded after the first shot missed.",
       "heroDrop": null
     },
     {
-      "roundNumber": 1,
+      "roundNumber": 7,
       "sniperId": "p1",
       "map": "Pearl",
       "side": "defense",
       "phase": "opening",
       "economy": "hero-drop",
-      "targetArea": "B Long",
-      "position": { "x": 13.92, "y": 60.01 },
-      "sightlineEnd": { "x": 18.41, "y": 77.95 },
+      "targetArea": "B Main / B Screen",
+      "position": { "x": 13.42, "y": 60.01 },
+      "sightlineEnd": { "x": 9.04, "y": 42.77 },
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke B Ramp at 0:06, then re-peek B Pillar.",
+        "callout": "Avoid Kiro's B Main Operator angle; fast-hit A Site against Mako's Classic anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 6,
-        "utilityPos": { "x": 18.41, "y": 77.95 },
-        "repeekPos": { "x": 25.82, "y": 46.36 }
+        "utilityPos": { "x": 11.45, "y": 52.25 },
+        "repeekPos": { "x": 9.04, "y": 42.77 },
+        "strategyType": "exploit_weak_anchor"
       },
-      "note": "Took an immediate B Long angle with a teammate-dropped Operator.",
+      "note": "Took the B Main-to-B Screen angle with a teammate-dropped Operator.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
         "droppedWeapon": "Operator",
-        "keptWeapon": "Classic"
+        "keptWeapon": "Classic",
+        "dropperArea": "A Site",
+        "dropperPosition": { "x": 91.49, "y": 40.01 }
       }
     },
     {
@@ -334,21 +355,22 @@
       "side": "defense",
       "phase": "mid",
       "economy": "full-buy",
-      "targetArea": "Mid Art",
-      "position": { "x": 74.62, "y": 56.02 },
-      "sightlineEnd": { "x": 74.62, "y": 56.02 },
+      "targetArea": "Mid Plaza / Mid Shops",
+      "position": { "x": 41.51, "y": 69.65 },
+      "sightlineEnd": { "x": 36.74, "y": 84.86 },
       "outcome": "death",
       "timeSec": 39,
       "killsInRound": 0,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Flash Mid Art at 0:33, then re-peek from A Link.",
+        "callout": "Flash Mid Shops at 0:33, then swing from Mid Plaza to clear the defensive Mid angle.",
         "utilityType": "flash",
         "utilityTimeSec": 33,
-        "utilityPos": { "x": 74.62, "y": 56.02 },
-        "repeekPos": { "x": 77.55, "y": 44.37 }
+        "utilityPos": { "x": 38.17, "y": 80.3 },
+        "repeekPos": { "x": 36.74, "y": 84.86 },
+        "strategyType": "utility_deny"
       },
-      "note": "Lost the Art angle after the attackers layered a flash and swing.",
+      "note": "Lost the Mid Shops angle after the attackers layered a flash and swing.",
       "heroDrop": null
     },
     {
@@ -358,21 +380,22 @@
       "side": "attack",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "B Ramp",
-      "position": { "x": 18.41, "y": 77.95 },
-      "sightlineEnd": { "x": 18.41, "y": 77.95 },
+      "targetArea": "B Screen / B Main",
+      "position": { "x": 9.04, "y": 42.77 },
+      "sightlineEnd": { "x": 13.42, "y": 60.01 },
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Smoke B Ramp at 0:05, then re-peek B Main.",
+        "callout": "Smoke B Screen at 0:05, then re-peek from B Main.",
         "utilityType": "smoke",
         "utilityTimeSec": 5,
-        "utilityPos": { "x": 18.41, "y": 77.95 },
-        "repeekPos": { "x": 13.92, "y": 60.01 }
+        "utilityPos": { "x": 11.01, "y": 50.53 },
+        "repeekPos": { "x": 13.42, "y": 60.01 },
+        "strategyType": "utility_deny"
       },
-      "note": "Counter-peeked the B approach as the defenders contested ramp.",
+      "note": "Counter-peeked the B Screen-to-B Main lane as defenders contested the entry.",
       "heroDrop": null
     },
     {
@@ -382,21 +405,22 @@
       "side": "attack",
       "phase": "post-plant",
       "economy": "full-buy",
-      "targetArea": "A Link Post-Plant",
-      "position": { "x": 77.55, "y": 44.37 },
-      "sightlineEnd": { "x": 77.55, "y": 44.37 },
+      "targetArea": "A Main / A Site Post-Plant",
+      "position": { "x": 79.88, "y": 41.43 },
+      "sightlineEnd": { "x": 91.49, "y": 40.01 },
       "outcome": "death",
       "timeSec": 75,
       "killsInRound": 0,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Molly A Link at 1:06, then re-peek from A Main.",
+        "callout": "Molly A Main at 1:06, then re-peek from A Site.",
         "utilityType": "molly",
         "utilityTimeSec": 66,
-        "utilityPos": { "x": 77.55, "y": 44.37 },
-        "repeekPos": { "x": 77.88, "y": 41.93 }
+        "utilityPos": { "x": 81.27, "y": 41.26 },
+        "repeekPos": { "x": 91.49, "y": 40.01 },
+        "strategyType": "utility_deny"
       },
-      "note": "Was isolated at A Link when the retake utility cleared the post-plant hold.",
+      "note": "Was isolated at A Main when retake utility cleared the post-plant hold.",
       "heroDrop": null
     },
     {
@@ -406,21 +430,22 @@
       "side": "attack",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "B Ramp",
-      "position": { "x": 18.41, "y": 77.95 },
-      "sightlineEnd": { "x": 18.41, "y": 77.95 },
+      "targetArea": "B Screen / B Main",
+      "position": { "x": 9.04, "y": 42.77 },
+      "sightlineEnd": { "x": 13.42, "y": 60.01 },
       "outcome": "kill",
       "timeSec": 13,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Flash B Ramp at 0:08, then re-peek from B Long.",
+        "callout": "Flash B Screen at 0:08, then re-peek from B Main.",
         "utilityType": "flash",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 18.41, "y": 77.95 },
-        "repeekPos": { "x": 13.92, "y": 60.01 }
+        "utilityPos": { "x": 12.11, "y": 54.84 },
+        "repeekPos": { "x": 13.42, "y": 60.01 },
+        "strategyType": "utility_deny"
       },
-      "note": "Flexed into the B Ramp opening duel while the primary held the crossfire.",
+      "note": "Flexed into the B Screen-to-B Main opening duel while the primary held the crossfire.",
       "heroDrop": null
     },
     {
@@ -430,50 +455,54 @@
       "side": "attack",
       "phase": "mid",
       "economy": "hero-drop",
-      "targetArea": "B Long",
-      "position": { "x": 13.92, "y": 60.01 },
-      "sightlineEnd": { "x": 13.92, "y": 60.01 },
+      "targetArea": "B Screen / B Main",
+      "position": { "x": 9.04, "y": 42.77 },
+      "sightlineEnd": { "x": 13.42, "y": 60.01 },
       "outcome": "kill",
       "timeSec": 44,
       "killsInRound": 2,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Recon B Long at 0:36, then re-peek from B Link.",
+        "callout": "Avoid Soren's B Screen Operator; stack A Site to punish Mako's Ghost lurk.",
         "utilityType": "recon",
         "utilityTimeSec": 36,
-        "utilityPos": { "x": 13.92, "y": 60.01 },
-        "repeekPos": { "x": 43.43, "y": 56.48 }
+        "utilityPos": { "x": 12.11, "y": 54.84 },
+        "repeekPos": { "x": 13.42, "y": 60.01 },
+        "strategyType": "exploit_weak_anchor"
       },
-      "note": "Used Mako's fallback weapon to secure a mid-round pick before the plant.",
+      "note": "Used Mako's fallback weapon to secure a mid-round pick on the B lane before the plant.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
         "droppedWeapon": "Operator",
-        "keptWeapon": "Ghost"
+        "keptWeapon": "Ghost",
+        "dropperArea": "A Site",
+        "dropperPosition": { "x": 91.49, "y": 40.01 }
       }
     },
     {
-      "roundNumber": 1,
+      "roundNumber": 17,
       "sniperId": "p1",
       "map": "Ascent",
       "side": "attack",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "Mid Catwalk",
-      "position": { "x": 52.5, "y": 41.11 },
+      "targetArea": "Mid Courtyard / Mid Catwalk",
+      "position": { "x": 49.78, "y": 49.27 },
       "sightlineEnd": { "x": 52.5, "y": 41.11 },
       "outcome": "kill",
       "timeSec": 8,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke Mid Catwalk at 0:04, then re-peek from Market.",
+        "callout": "Smoke Mid Courtyard at 0:04, then re-peek from Mid Catwalk.",
         "utilityType": "smoke",
         "utilityTimeSec": 4,
-        "utilityPos": { "x": 52.5, "y": 41.11 },
-        "repeekPos": { "x": 29.85, "y": 49.7 }
+        "utilityPos": { "x": 51, "y": 45.6 },
+        "repeekPos": { "x": 52.5, "y": 41.11 },
+        "strategyType": "utility_deny"
       },
-      "note": "Claimed Catwalk on the barrier drop and denied the defender's early peek.",
+      "note": "Claimed the Mid Courtyard-to-Catwalk lane on the barrier drop and denied the defender’s early peek.",
       "heroDrop": null
     },
     {
@@ -483,21 +512,22 @@
       "side": "attack",
       "phase": "mid",
       "economy": "full-buy",
-      "targetArea": "A Main",
+      "targetArea": "A Main / A Wine",
       "position": { "x": 48.42, "y": 20.07 },
-      "sightlineEnd": { "x": 48.42, "y": 20.07 },
+      "sightlineEnd": { "x": 48.56, "y": 5.81 },
       "outcome": "death",
       "timeSec": 36,
       "killsInRound": 0,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Flash A Main at 0:29, then re-peek from Tree.",
+        "callout": "Flash A Main at 0:29, then re-peek from A Wine.",
         "utilityType": "flash",
         "utilityTimeSec": 29,
-        "utilityPos": { "x": 48.42, "y": 20.07 },
-        "repeekPos": { "x": 39.82, "y": 29.46 }
+        "utilityPos": { "x": 48.52, "y": 10.09 },
+        "repeekPos": { "x": 48.56, "y": 5.81 },
+        "strategyType": "utility_deny"
       },
-      "note": "Was caught re-peeking A Main after the defenders delayed their retake.",
+      "note": "Was caught re-peeking A Main into the Wine lane after defenders delayed their retake.",
       "heroDrop": null
     },
     {
@@ -507,45 +537,47 @@
       "side": "attack",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "B Main",
-      "position": { "x": 40.5, "y": 71.21 },
-      "sightlineEnd": { "x": 40.5, "y": 71.21 },
+      "targetArea": "B Boat House / B Site",
+      "position": { "x": 23.55, "y": 88.22 },
+      "sightlineEnd": { "x": 28.55, "y": 73.73 },
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
-        "callout": "Smoke B Main at 0:09, then re-peek from Market.",
+        "callout": "Smoke B Boat House at 0:09, then re-peek from B Site.",
         "utilityType": "smoke",
         "utilityTimeSec": 9,
-        "utilityPos": { "x": 40.5, "y": 71.21 },
-        "repeekPos": { "x": 29.85, "y": 49.7 }
+        "utilityPos": { "x": 25.8, "y": 81.7 },
+        "repeekPos": { "x": 28.55, "y": 73.73 },
+        "strategyType": "utility_deny"
       },
-      "note": "Held the B Main swing as the defense rotated toward Market.",
+      "note": "Held the B Boat House swing as the defense rotated toward B Site.",
       "heroDrop": null
     },
     {
-      "roundNumber": 14,
+      "roundNumber": 19,
       "sniperId": "p2",
       "map": "Ascent",
       "side": "defense",
       "phase": "opening",
       "economy": "full-buy",
-      "targetArea": "A Main",
-      "position": { "x": 48.42, "y": 20.07 },
+      "targetArea": "A Wine / A Main",
+      "position": { "x": 48.56, "y": 5.81 },
       "sightlineEnd": { "x": 48.42, "y": 20.07 },
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
       "opponentWonRound": false,
       "counterPlay": {
-        "callout": "Recon A Main at 0:07, then re-peek from Tree.",
+        "callout": "Recon A Main at 0:07, then swing from A Main to clear the A Wine angle.",
         "utilityType": "recon",
         "utilityTimeSec": 7,
-        "utilityPos": { "x": 48.42, "y": 20.07 },
-        "repeekPos": { "x": 39.82, "y": 29.46 }
+        "utilityPos": { "x": 48.46, "y": 15.79 },
+        "repeekPos": { "x": 48.42, "y": 20.07 },
+        "strategyType": "utility_deny"
       },
-      "note": "Flexed to the A Main lane and converted the first contact before rotating.",
+      "note": "Flexed into the A Wine-to-Main lane and converted first contact before rotating.",
       "heroDrop": null
     }
   ],
@@ -558,120 +590,151 @@
           "severity": "high"
         },
         {
-          "area": "A Main (Dugout)",
-          "frequencyPct": 25,
+          "area": "Mid Art",
+          "frequencyPct": 33,
           "severity": "medium"
         },
         {
-          "area": "Mid Art",
-          "frequencyPct": 25,
+          "area": "A Main (Dugout)",
+          "frequencyPct": 17,
           "severity": "medium"
         }
       ],
       "utilityCounters": [
         {
           "type": "Smoke",
-          "target": "B Ramp / B Pillar",
+          "target": "B Screen (deny the defensive Operator angle)",
           "timing": "0:04"
         },
         {
-          "type": "Drone / Prowler",
-          "target": "B Long Close",
-          "timing": "0:08"
+          "type": "Recon",
+          "target": "Mid Doors into Art",
+          "timing": "0:30"
         },
         {
           "type": "Flash",
-          "target": "Mid Art Arch",
-          "timing": "0:35"
+          "target": "A Main before the Site clear",
+          "timing": "0:07"
         }
       ],
       "ecoPunish": [
-        "When Mako (Astra) drops the Operator, pressure A Site anchor where Mako plays Spectre/Classic.",
-        "Force Kiro's dash early at B Long with a 0:04 smoke, then split Mid-to-A."
+        "Attackers: when Mako (Astra) drops Kiro an Operator, smoke B Screen and hit A Site before the defense rotates.",
+        "Attackers: force Kiro dash early with a B Long smoke, then split through Mid."
       ]
     },
     "Pearl_attack": {
       "highRiskAngles": [
         {
-          "area": "B Ramp Opening Peek",
+          "area": "B Ramp opening peek",
           "frequencyPct": 50,
           "severity": "high"
         },
         {
-          "area": "B Long Post-Plant",
-          "frequencyPct": 50,
+          "area": "B Long post-plant",
+          "frequencyPct": 33,
           "severity": "high"
+        },
+        {
+          "area": "A Link post-plant",
+          "frequencyPct": 17,
+          "severity": "medium"
         }
       ],
       "utilityCounters": [
         {
           "type": "Smoke",
-          "target": "B Ramp Top",
+          "target": "B Screen to deny the attacking Operator lane",
           "timing": "0:05"
         },
         {
           "type": "Molly",
-          "target": "B Long Cubby",
+          "target": "B Long post-plant hold",
           "timing": "Post-Plant"
+        },
+        {
+          "type": "Recon",
+          "target": "A Link before retaking A Site",
+          "timing": "Retake"
         }
       ],
       "ecoPunish": [
-        "Do not dry-peek B Long on barrier drop; cede Long and fight retake from B Link + Hall.",
-        "Punish Mako's low-buy flank watch on hero-drop rounds with a fast Mid crunch."
+        "Defenders: concede B Ramp rather than dry-peeking; retake through B Link with layered utility.",
+        "Defenders: punish the attacking Operator after a Mako hero-drop by holding the Mid crunch with a crossfire."
       ]
     },
     "Ascent_defense": {
       "highRiskAngles": [
         {
           "area": "Mid Catwalk",
-          "frequencyPct": 34,
+          "frequencyPct": 25,
           "severity": "high"
         },
         {
-          "area": "B Main Lane",
-          "frequencyPct": 33,
+          "area": "A Main",
+          "frequencyPct": 50,
           "severity": "high"
         },
         {
-          "area": "A Heaven / Main",
-          "frequencyPct": 33,
+          "area": "B Main",
+          "frequencyPct": 25,
           "severity": "medium"
         }
       ],
       "utilityCounters": [
         {
           "type": "Smoke",
-          "target": "Mid Top / Catwalk",
+          "target": "Mid Cubby before crossing Catwalk",
           "timing": "0:03"
         },
         {
-          "type": "Recon Dart",
-          "target": "A Heaven",
-          "timing": "0:30"
+          "type": "Recon",
+          "target": "A Wine and A Main",
+          "timing": "0:27"
+        },
+        {
+          "type": "Flash",
+          "target": "B Boat House before clearing B Main",
+          "timing": "0:07"
         }
       ],
       "ecoPunish": [
-        "When Vex (Sova) hero-drops for Kiro, exec B Site fast before Vex can rotate with a Sheriff.",
-        "Break Kiro's Mid Catwalk timing by smoking Top Mid on every buy round."
+        "Attackers: when Vex (Sova) hero-drops for Kiro, execute B Site quickly before Vex can rotate with a Sheriff.",
+        "Attackers: smoke Mid Top before crossing Catwalk to deny Kiro defensive Operator angle."
       ]
     },
     "Ascent_attack": {
       "highRiskAngles": [
         {
-          "area": "A Main Post-Plant Choke",
-          "frequencyPct": 100,
+          "area": "A Main post-plant",
+          "frequencyPct": 50,
+          "severity": "high"
+        },
+        {
+          "area": "Mid Catwalk",
+          "frequencyPct": 25,
+          "severity": "medium"
+        },
+        {
+          "area": "B Main",
+          "frequencyPct": 25,
           "severity": "medium"
         }
       ],
       "utilityCounters": [
         {
           "type": "Smoke",
-          "target": "A Main Entrance",
+          "target": "A Lobby / A Main during the defensive retake",
+          "timing": "Retake"
+        },
+        {
+          "type": "Recon",
+          "target": "B Main before retaking B Site",
           "timing": "Retake"
         }
       ],
       "ecoPunish": [
-        "Pinch A Site from Tree + Heaven simultaneously to isolate Soren's A Main post-plant angle."
+        "Defenders: pinch A Site from Tree and Heaven together to isolate Soren attacking post-plant angle.",
+        "Defenders: smoke B Main and clear the crossfire with recon before retaking B Site."
       ]
     }
   }

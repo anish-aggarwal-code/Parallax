@@ -233,7 +233,7 @@ function getMapRoundDenominator(matchData, filters = ALL_FILTERS) {
       ['attack', 'defense'].reduce((sideTotal, sideName) => {
         if (!matchesFilter(sideName, side)) return sideTotal
         const roundsPlayed = sideTotals[sideName]
-        return sideTotal + (Number.isFinite(roundsPlayed) && roundsPlayed > 0 ? roundsPlayed : 0)
+        return sideTotal + (Number.isInteger(roundsPlayed) && roundsPlayed > 0 ? roundsPlayed : 0)
       }, 0)
     )
   }, 0)
@@ -241,24 +241,83 @@ function getMapRoundDenominator(matchData, filters = ALL_FILTERS) {
 
 export function getPage3Kpis(matchData, filters = ALL_FILTERS) {
   const rounds = getFilteredRounds(matchData, filters)
-  const kills = countOutcome(rounds, 'kill')
-  const deaths = rounds.filter((round) => normalized(round?.outcome) === 'death')
+  const duelWins = countOutcome(rounds, 'kill')
+  const opDeathRounds = rounds.filter((round) =>
+    ['death', 'trade'].includes(normalized(round?.outcome)),
+  )
   const duelsFought = rounds.filter((round) =>
     ['kill', 'death', 'trade'].includes(normalized(round?.outcome)),
   ).length
-  const killsInRounds = rounds.reduce((total, round) => {
-    return total + (Number.isFinite(round?.killsInRound) ? round.killsInRound : 0)
+  const totalKills = rounds.reduce((total, round) => {
+    return total + (Number.isInteger(round?.killsInRound) ? round.killsInRound : 0)
   }, 0)
-  const wonDespiteOpDeath = deaths.filter((round) => round?.opponentWonRound === false).length
-  const roundDenominator = getMapRoundDenominator(matchData, filters)
+  const opDeathLosses = opDeathRounds.filter((round) => round?.opponentWonRound === false).length
+  const totalSideRounds = getMapRoundDenominator(matchData, filters)
 
   return {
-    buyRatePct: roundDenominator === 0 ? 0 : Math.round((rounds.length / roundDenominator) * 100),
-    duelWinPct: duelsFought === 0 ? 0 : Math.round((kills / duelsFought) * 100),
-    avgKills: rounds.length === 0 ? 0 : Number((killsInRounds / rounds.length).toFixed(2)),
-    opDeathLossPct: deaths.length === 0 ? 0 : Math.round((wonDespiteOpDeath / deaths.length) * 100),
+    buyRatePct: totalSideRounds === 0 ? 0 : Math.round((rounds.length / totalSideRounds) * 100),
+    duelWinPct: duelsFought === 0 ? 0 : Math.round((duelWins / duelsFought) * 100),
+    avgKills: rounds.length === 0 ? 0 : Number((totalKills / rounds.length).toFixed(2)),
+    opDeathLossPct:
+      opDeathRounds.length === 0 ? 0 : Math.round((opDeathLosses / opDeathRounds.length) * 100),
     totalOpRounds: rounds.length,
     duelsFought,
+    totalSideRounds,
+    duelWins,
+    totalKills,
+    opDeaths: opDeathRounds.length,
+    opDeathLosses,
+  }
+}
+
+export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
+  const rounds = getFilteredRounds(matchData, filters)
+  if (rounds.length === 0) {
+    return {
+      topAngles: [],
+      avgContactTimeSec: null,
+      aggressionProfile: null,
+      weakAnchorAreas: [],
+    }
+  }
+
+  const angleCounts = new Map()
+  const anchorCounts = new Map()
+  for (const round of rounds) {
+    const area = round?.targetArea
+    if (typeof area === 'string' && area.trim()) {
+      const currentCount = angleCounts.get(area) || 0
+      angleCounts.set(area, currentCount + 1)
+    }
+
+    const anchorArea = round?.heroDrop?.dropperArea
+    if (typeof anchorArea === 'string' && anchorArea.trim()) {
+      const currentCount = anchorCounts.get(anchorArea) || 0
+      anchorCounts.set(anchorArea, currentCount + 1)
+    }
+  }
+
+  const avgTime = average(rounds.map((round) => round?.timeSec))
+  const avgContactTimeSec = avgTime === null ? null : Math.round(avgTime)
+  const aggressionProfile =
+    avgContactTimeSec === null
+      ? null
+      : avgContactTimeSec <= 14
+        ? 'Early Peeker'
+        : avgContactTimeSec <= 35
+          ? 'Mid-Round Hold'
+          : 'Late / Retake'
+
+  return {
+    topAngles: [...angleCounts.entries()]
+      .map(([area, count]) => ({ area, count, pct: Math.round((count / rounds.length) * 100) }))
+      .sort((left, right) => right.count - left.count)
+      .slice(0, 3),
+    avgContactTimeSec,
+    aggressionProfile,
+    weakAnchorAreas: [...anchorCounts.entries()]
+      .map(([area, count]) => ({ area, count }))
+      .sort((left, right) => right.count - left.count),
   }
 }
 
