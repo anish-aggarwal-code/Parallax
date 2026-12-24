@@ -83,5 +83,6 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
 - Handle 0-match filter states explicitly in exports without `NaN` or blank fields.
 
 ## 5. Compliance & Content Guardrails
-- Use 100% synthetic team and player names (`Team Vesper`, `Kiro`, `Soren`, `Mako`, `Vex`) in all sample data and schema examples.
-- Do not include real esports team logos or official Riot game assets.
+- Keep all player and team names 100% synthetic (`Team Vesper`, `Kiro`, `Soren`, `Mako`, `Vex`); do not use real esports team names or logos.
+- Official VALORANT minimaps, agent portraits, and weapon icons may be synced locally from `valorant-api.com` for this unofficial fan project, subject to Riot's Legal Jibber Jabber policy and applicable Riot intellectual-property terms.
+- Serve synced game assets from local files so the app does not fetch them at runtime; player and team identities remain synthetic.

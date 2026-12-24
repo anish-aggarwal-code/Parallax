@@ -1,0 +1,11 @@
+{
+  "Operator": "/assets/weapons/operator.png",
+  "Sheriff": "/assets/weapons/sheriff.png",
+  "Classic": "/assets/weapons/classic.png",
+  "Ghost": "/assets/weapons/ghost.png",
+  "Frenzy": "/assets/weapons/frenzy.png",
+  "Shorty": "/assets/weapons/shorty.png",
+  "Spectre": "/assets/weapons/spectre.png",
+  "Marshal": "/assets/weapons/marshal.png",
+  "Outlaw": "/assets/weapons/outlaw.png"
+}
