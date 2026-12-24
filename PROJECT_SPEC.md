@@ -18,6 +18,7 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   - `matchLabel` (string)
   - `isSynthetic` (boolean)
   - `maps` (string array)
+  - `mapRoundTotals` (object keyed by map, each `{ attack, defense }` value is the number of rounds played on that map and side)
 - **`snipers`** *(array)*:
   - `{ playerId, name, agent, opRounds, buyRatePct, openingWinPct, avgKillsPerOpRound, opDeathRoundLossPct }`
 - **`rounds`** *(array)*:
@@ -30,10 +31,13 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   - `targetArea` (string)
   - `position` (`{ x, y }` numbers strictly within `0–100`)
   - `sightlineEnd` (`{ x, y }` numbers strictly within `0–100`)
-  - `outcome` (`"kill" | "death"`)
+  - `outcome` (`"kill" | "death" | "trade" | "no_contact"`)
   - `timeSec` (number)
+  - `killsInRound` (integer from `0` to `5`)
+  - `opponentWonRound` (boolean)
+  - `counterPlay`: `{ callout, utilityType, utilityTimeSec, utilityPos, repeekPos }`, where `utilityType` is `"smoke" | "flash" | "recon" | "molly"`, `utilityTimeSec` is a number, and both positions use `{ x, y }` coordinates strictly within `0–100`
   - `note` (string)
-  - `heroDrop`: `{ dropperName, dropperAgent, dropperWeapon }` on `hero-drop` rounds, or `null` on `full-buy` rounds
+  - `heroDrop`: `{ dropperName, dropperAgent, droppedWeapon: "Operator", keptWeapon: "Sheriff" | "Classic" | "Ghost" }` on `hero-drop` rounds, or `null` on `full-buy` rounds
 - **`counterPlan`** *(object)*:
   - Keyed by `[map]_[side]` (e.g., `Pearl_defense`), containing:
     - `highRiskAngles`: `[{ area, frequencyPct, severity }]`
@@ -64,6 +68,7 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   5. Economy (`Full Buy` vs. `Hero-Drop`) and Phase (`Opening`, `Mid-Round`, `Post-Plant`) counts
   6. Teammate Hero-Drop aggregation (`dropperName`, `dropperAgent`, drop count, fallback weapons, matching rounds)
   7. Scoped `counterPlan` lookup for the active `map` and `side` (or both Attack and Defense when `Both` is selected)
+  8. Page 3 tactical telemetry: Buy Rate uses `meta.mapRoundTotals`; per-round kills, opponent round results, and anti-Operator utility/re-peek events are derived from the corresponding `rounds` records.
 - Provide a single `Reset Filters` action restoring defaults (`All Snipers`, first map in `meta.maps`, `Both`, `All`, `All Buys`).
 
 ### Round Selection & Navigation

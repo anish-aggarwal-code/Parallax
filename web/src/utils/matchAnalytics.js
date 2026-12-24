@@ -219,3 +219,101 @@ export function getCoachTakeaways(matchData, filters = ALL_FILTERS) {
 
   return [sideCallout, contactCallout, heroDropCallout]
 }
+
+function getMapRoundDenominator(matchData, filters = ALL_FILTERS) {
+  const mapRoundTotals = matchData?.meta?.mapRoundTotals
+  if (!mapRoundTotals || typeof mapRoundTotals !== 'object' || Array.isArray(mapRoundTotals)) return 0
+
+  const { map = 'ALL', side = 'ALL' } = filters || ALL_FILTERS
+  return Object.entries(mapRoundTotals).reduce((total, [mapName, sideTotals]) => {
+    if (!matchesFilter(mapName, map) || !sideTotals || typeof sideTotals !== 'object') return total
+
+    return (
+      total +
+      ['attack', 'defense'].reduce((sideTotal, sideName) => {
+        if (!matchesFilter(sideName, side)) return sideTotal
+        const roundsPlayed = sideTotals[sideName]
+        return sideTotal + (Number.isFinite(roundsPlayed) && roundsPlayed > 0 ? roundsPlayed : 0)
+      }, 0)
+    )
+  }, 0)
+}
+
+export function getPage3Kpis(matchData, filters = ALL_FILTERS) {
+  const rounds = getFilteredRounds(matchData, filters)
+  const kills = countOutcome(rounds, 'kill')
+  const deaths = rounds.filter((round) => normalized(round?.outcome) === 'death')
+  const duelsFought = rounds.filter((round) =>
+    ['kill', 'death', 'trade'].includes(normalized(round?.outcome)),
+  ).length
+  const killsInRounds = rounds.reduce((total, round) => {
+    return total + (Number.isFinite(round?.killsInRound) ? round.killsInRound : 0)
+  }, 0)
+  const wonDespiteOpDeath = deaths.filter((round) => round?.opponentWonRound === false).length
+  const roundDenominator = getMapRoundDenominator(matchData, filters)
+
+  return {
+    buyRatePct: roundDenominator === 0 ? 0 : Math.round((rounds.length / roundDenominator) * 100),
+    duelWinPct: duelsFought === 0 ? 0 : Math.round((kills / duelsFought) * 100),
+    avgKills: rounds.length === 0 ? 0 : Number((killsInRounds / rounds.length).toFixed(2)),
+    opDeathLossPct: deaths.length === 0 ? 0 : Math.round((wonDespiteOpDeath / deaths.length) * 100),
+    totalOpRounds: rounds.length,
+    duelsFought,
+  }
+}
+
+export function getHeroDropRounds(matchData, filters = ALL_FILTERS) {
+  return getFilteredRounds(matchData, filters)
+    .filter((round) => round?.heroDrop !== null && round?.heroDrop !== undefined)
+    .sort((left, right) => left.roundNumber - right.roundNumber)
+}
+
+export function getRoundTimelineEvents(round) {
+  const contactTime = Number.isFinite(round?.timeSec) ? round.timeSec : 12
+  const events = [{ type: 'setup', timeSec: 0, position: round?.position }]
+
+  if (Number.isFinite(round?.counterPlay?.utilityTimeSec)) {
+    events.push({
+      type: 'utility',
+      timeSec: round.counterPlay.utilityTimeSec,
+      callout: round.counterPlay.callout,
+      utilityType: round.counterPlay.utilityType,
+      utilityPos: round.counterPlay.utilityPos,
+      repeekPos: round.counterPlay.repeekPos,
+    })
+  }
+
+  events.push({
+    type: 'contact',
+    timeSec: contactTime,
+    outcome: round?.outcome,
+    position: round?.position,
+  })
+  events.sort((left, right) => left.timeSec - right.timeSec)
+
+  return {
+    durationSec: Math.max(20, Math.ceil((round?.timeSec || 12) + 6)),
+    events,
+  }
+}
+
+export function getActiveCounterPlay(matchData, filters = ALL_FILTERS, selectedRound = null) {
+  if (selectedRound?.counterPlay) return selectedRound.counterPlay
+
+  const counterPlan = matchData?.counterPlan
+  if (!counterPlan || typeof counterPlan !== 'object' || Array.isArray(counterPlan)) return null
+
+  const { map = 'ALL', side = 'ALL' } = filters || ALL_FILTERS
+  const matchingPlans = Object.fromEntries(
+    Object.entries(counterPlan).filter(([key]) => {
+      const separatorIndex = key.lastIndexOf('_')
+      if (separatorIndex < 0) return false
+      return (
+        matchesFilter(key.slice(0, separatorIndex), map) &&
+        matchesFilter(key.slice(separatorIndex + 1), side)
+      )
+    }),
+  )
+
+  return Object.keys(matchingPlans).length > 0 ? matchingPlans : counterPlan
+}

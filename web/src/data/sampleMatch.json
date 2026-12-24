@@ -3,7 +3,11 @@
     "opponentTeam": "Team Vesper",
     "matchLabel": "Scrim Telemetry · Pearl & Ascent",
     "isSynthetic": true,
-    "maps": ["Pearl", "Ascent"]
+    "maps": ["Pearl", "Ascent"],
+    "mapRoundTotals": {
+      "Pearl": { "attack": 12, "defense": 12 },
+      "Ascent": { "attack": 12, "defense": 12 }
+    }
   },
   "snipers": [
     {
@@ -40,11 +44,21 @@
       "sightlineEnd": { "x": 18.0, "y": 64.5 },
       "outcome": "kill",
       "timeSec": 9,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke B Ramp at 0:06, then re-peek B Pillar.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 6,
+        "utilityPos": { "x": 23, "y": 35 },
+        "repeekPos": { "x": 20, "y": 42 }
+      },
       "note": "Jumped onto B Pillar early and took first contact down B Long before attackers smoked ramp.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
-        "dropperWeapon": "Spectre"
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Sheriff"
       }
     },
     {
@@ -59,6 +73,15 @@
       "sightlineEnd": { "x": 19.5, "y": 60.0 },
       "outcome": "kill",
       "timeSec": 12,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Flash B Long at 0:08, then re-peek from B Screen.",
+        "utilityType": "flash",
+        "utilityTimeSec": 8,
+        "utilityPos": { "x": 24, "y": 38 },
+        "repeekPos": { "x": 26, "y": 45 }
+      },
       "note": "Held tight pixel from B Screen after attackers delayed default.",
       "heroDrop": null
     },
@@ -74,6 +97,15 @@
       "sightlineEnd": { "x": 49.0, "y": 54.0 },
       "outcome": "death",
       "timeSec": 41,
+      "killsInRound": 0,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Recon Mid Art at 0:31, then re-peek from B Link.",
+        "utilityType": "recon",
+        "utilityTimeSec": 31,
+        "utilityPos": { "x": 52, "y": 39 },
+        "repeekPos": { "x": 58, "y": 49 }
+      },
       "note": "Rotated through Art after B noise; caught off-angle by flash + double swing.",
       "heroDrop": null
     },
@@ -89,11 +121,21 @@
       "sightlineEnd": { "x": 82.0, "y": 62.0 },
       "outcome": "kill",
       "timeSec": 14,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke A Main at 0:09, then re-peek from A Link.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 9,
+        "utilityPos": { "x": 75, "y": 38 },
+        "repeekPos": { "x": 70, "y": 44 }
+      },
       "note": "Held A Main entrance with Rendezvous anchor tucked behind Dugout.",
       "heroDrop": {
         "dropperName": "Vex",
         "dropperAgent": "Fade",
-        "dropperWeapon": "Sheriff"
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Classic"
       }
     },
     {
@@ -108,6 +150,15 @@
       "sightlineEnd": { "x": 23.0, "y": 34.0 },
       "outcome": "kill",
       "timeSec": 11,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke B Ramp at 0:05, then re-peek B Long.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 5,
+        "utilityPos": { "x": 21, "y": 54 },
+        "repeekPos": { "x": 25, "y": 46 }
+      },
       "note": "Counter-peeking B Long defense from top of Ramp on barrier drop.",
       "heroDrop": null
     },
@@ -123,11 +174,21 @@
       "sightlineEnd": { "x": 26.5, "y": 30.5 },
       "outcome": "kill",
       "timeSec": 74,
+      "killsInRound": 2,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Molly B Long at 1:04, then re-peek from B Link.",
+        "utilityType": "molly",
+        "utilityTimeSec": 64,
+        "utilityPos": { "x": 24, "y": 53 },
+        "repeekPos": { "x": 33, "y": 55 }
+      },
       "note": "Played deep B Long spam line for default spike plant.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
-        "dropperWeapon": "Classic"
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Ghost"
       }
     },
     {
@@ -142,11 +203,21 @@
       "sightlineEnd": { "x": 47.0, "y": 62.0 },
       "outcome": "kill",
       "timeSec": 8,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke Mid Catwalk at 0:04, then re-peek from Market.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 4,
+        "utilityPos": { "x": 50, "y": 40 },
+        "repeekPos": { "x": 45, "y": 51 }
+      },
       "note": "Immediate Mid Bottom peek from Catwalk cubby with dash ready.",
       "heroDrop": {
         "dropperName": "Vex",
         "dropperAgent": "Sova",
-        "dropperWeapon": "Sheriff"
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Sheriff"
       }
     },
     {
@@ -161,6 +232,15 @@
       "sightlineEnd": { "x": 79.0, "y": 56.0 },
       "outcome": "death",
       "timeSec": 36,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Recon A Main at 0:27, then re-peek from Tree.",
+        "utilityType": "recon",
+        "utilityTimeSec": 27,
+        "utilityPos": { "x": 76, "y": 40 },
+        "repeekPos": { "x": 70, "y": 47 }
+      },
       "note": "Pushed off A Heaven by recon dart and forced into close rifle duel.",
       "heroDrop": null
     },
@@ -176,6 +256,15 @@
       "sightlineEnd": { "x": 21.0, "y": 59.0 },
       "outcome": "kill",
       "timeSec": 10,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Flash B Main at 0:07, then re-peek from Logs.",
+        "utilityType": "flash",
+        "utilityTimeSec": 7,
+        "utilityPos": { "x": 27, "y": 42 },
+        "repeekPos": { "x": 32, "y": 50 }
+      },
       "note": "Early B Main lane hold from Logs before retreating to Market.",
       "heroDrop": null
     },
@@ -191,6 +280,15 @@
       "sightlineEnd": { "x": 74.0, "y": 30.0 },
       "outcome": "death",
       "timeSec": 69,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke A Main at 1:02, then re-peek from A Site.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 62,
+        "utilityPos": { "x": 77, "y": 51 },
+        "repeekPos": { "x": 70, "y": 54 }
+      },
       "note": "Held A Main choke against retake; traded after first shot missed.",
       "heroDrop": null
     },
@@ -206,11 +304,21 @@
       "sightlineEnd": { "x": 19.0, "y": 63.0 },
       "outcome": "kill",
       "timeSec": 9,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke B Ramp at 0:06, then re-peek B Pillar.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 6,
+        "utilityPos": { "x": 22, "y": 36 },
+        "repeekPos": { "x": 19, "y": 43 }
+      },
       "note": "Took an immediate B Long angle with a teammate-dropped Operator.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
-        "dropperWeapon": "Spectre"
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Classic"
       }
     },
     {
@@ -225,6 +333,15 @@
       "sightlineEnd": { "x": 48.0, "y": 55.0 },
       "outcome": "death",
       "timeSec": 39,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Flash Mid Art at 0:33, then re-peek from A Link.",
+        "utilityType": "flash",
+        "utilityTimeSec": 33,
+        "utilityPos": { "x": 54, "y": 41 },
+        "repeekPos": { "x": 61, "y": 46 }
+      },
       "note": "Lost the Art angle after the attackers layered a flash and swing.",
       "heroDrop": null
     },
@@ -240,6 +357,15 @@
       "sightlineEnd": { "x": 24.0, "y": 35.0 },
       "outcome": "kill",
       "timeSec": 12,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke B Ramp at 0:05, then re-peek B Main.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 5,
+        "utilityPos": { "x": 22, "y": 56 },
+        "repeekPos": { "x": 29, "y": 58 }
+      },
       "note": "Counter-peeked the B approach as the defenders contested ramp.",
       "heroDrop": null
     },
@@ -255,6 +381,15 @@
       "sightlineEnd": { "x": 76.0, "y": 33.0 },
       "outcome": "death",
       "timeSec": 75,
+      "killsInRound": 0,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Molly A Link at 1:06, then re-peek from A Main.",
+        "utilityType": "molly",
+        "utilityTimeSec": 66,
+        "utilityPos": { "x": 72, "y": 53 },
+        "repeekPos": { "x": 79, "y": 48 }
+      },
       "note": "Was isolated at A Link when the retake utility cleared the post-plant hold.",
       "heroDrop": null
     },
@@ -270,6 +405,15 @@
       "sightlineEnd": { "x": 25.0, "y": 36.0 },
       "outcome": "kill",
       "timeSec": 13,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Flash B Ramp at 0:08, then re-peek from B Long.",
+        "utilityType": "flash",
+        "utilityTimeSec": 8,
+        "utilityPos": { "x": 23, "y": 51 },
+        "repeekPos": { "x": 28, "y": 47 }
+      },
       "note": "Flexed into the B Ramp opening duel while the primary held the crossfire.",
       "heroDrop": null
     },
@@ -285,11 +429,21 @@
       "sightlineEnd": { "x": 27.0, "y": 32.0 },
       "outcome": "kill",
       "timeSec": 44,
+      "killsInRound": 2,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Recon B Long at 0:36, then re-peek from B Link.",
+        "utilityType": "recon",
+        "utilityTimeSec": 36,
+        "utilityPos": { "x": 24, "y": 47 },
+        "repeekPos": { "x": 31, "y": 54 }
+      },
       "note": "Used Mako's fallback weapon to secure a mid-round pick before the plant.",
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
-        "dropperWeapon": "Sheriff"
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Ghost"
       }
     },
     {
@@ -304,6 +458,15 @@
       "sightlineEnd": { "x": 46.0, "y": 61.0 },
       "outcome": "kill",
       "timeSec": 8,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke Mid Catwalk at 0:04, then re-peek from Market.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 4,
+        "utilityPos": { "x": 49, "y": 39 },
+        "repeekPos": { "x": 44, "y": 50 }
+      },
       "note": "Claimed Catwalk on the barrier drop and denied the defender's early peek.",
       "heroDrop": null
     },
@@ -319,6 +482,15 @@
       "sightlineEnd": { "x": 81.0, "y": 64.0 },
       "outcome": "death",
       "timeSec": 36,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Flash A Main at 0:29, then re-peek from Tree.",
+        "utilityType": "flash",
+        "utilityTimeSec": 29,
+        "utilityPos": { "x": 79, "y": 46 },
+        "repeekPos": { "x": 72, "y": 50 }
+      },
       "note": "Was caught re-peeking A Main after the defenders delayed their retake.",
       "heroDrop": null
     },
@@ -334,6 +506,15 @@
       "sightlineEnd": { "x": 23.0, "y": 60.0 },
       "outcome": "kill",
       "timeSec": 14,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke B Main at 0:09, then re-peek from Market.",
+        "utilityType": "smoke",
+        "utilityTimeSec": 9,
+        "utilityPos": { "x": 28, "y": 47 },
+        "repeekPos": { "x": 37, "y": 49 }
+      },
       "note": "Held the B Main swing as the defense rotated toward Market.",
       "heroDrop": null
     },
@@ -349,6 +530,15 @@
       "sightlineEnd": { "x": 80.0, "y": 58.0 },
       "outcome": "kill",
       "timeSec": 11,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Recon A Main at 0:07, then re-peek from Tree.",
+        "utilityType": "recon",
+        "utilityTimeSec": 7,
+        "utilityPos": { "x": 76, "y": 40 },
+        "repeekPos": { "x": 70, "y": 46 }
+      },
       "note": "Flexed to the A Main lane and converted the first contact before rotating.",
       "heroDrop": null
     }
