@@ -75,7 +75,7 @@ const EXAMPLE_SCHEMA_TEXT = JSON.stringify(
   2
 )
 
-export default function LandingPage({ onMatchLoaded }) {
+export default function LandingPage({ onMatchLoaded, onFileSelected }) {
   const canvasRef = useRef(null)
   const fileInputRef = useRef(null)
   const dropdownRef = useRef(null)
@@ -301,6 +301,11 @@ export default function LandingPage({ onMatchLoaded }) {
   const handleSelectedFile = useCallback(
     async (file) => {
       if (!file) return
+      if (typeof onFileSelected === 'function') {
+        setFeedback(null)
+        onFileSelected(file)
+        return
+      }
       const result = await importMatchFile(file)
       if (!result.ok) {
         setFeedback({ title: result.title, detail: result.detail })
@@ -308,7 +313,7 @@ export default function LandingPage({ onMatchLoaded }) {
       }
       completeImport(result.payload, true)
     },
-    [completeImport]
+    [completeImport, onFileSelected]
   )
 
   const handleTrySample = useCallback(() => {
