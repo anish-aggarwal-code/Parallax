@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { ArrowLeft, CheckCircle2, FileText, Layers, Shield, Sparkles } from 'lucide-react'
 import LandingPage from './components/LandingPage'
+import { getMatchSummary } from './utils/matchAnalytics'
 
 function PageTwoTransitionView({ payload, onReturnToImport }) {
   const { filename, isSample, data } = payload
-  const rounds = Array.isArray(data?.rounds) ? data.rounds : []
   const snipers = Array.isArray(data?.snipers) ? data.snipers : []
-  const heroDropsCount = rounds.filter((r) => r.economy === 'hero-drop' && r.heroDrop).length
+  const summary = getMatchSummary(data)
   const maps = Array.isArray(data?.meta?.maps) ? data.meta.maps : []
   const opponentTeam = data?.meta?.opponentTeam || 'Unknown Opponent'
 
@@ -129,7 +129,7 @@ function PageTwoTransitionView({ payload, onReturnToImport }) {
                   <Layers className="w-4 h-4 text-[#3CE5A6]" aria-hidden="true" />
                 </div>
                 <p className="font-display text-4xl font-bold text-white tabular-nums">
-                  {rounds.length}
+                  {summary.totalOpRounds}
                 </p>
               </div>
 
@@ -149,7 +149,7 @@ function PageTwoTransitionView({ payload, onReturnToImport }) {
                   <Sparkles className="w-4 h-4 text-[#FFC87B]" aria-hidden="true" />
                 </div>
                 <p className="font-display text-4xl font-bold text-white tabular-nums">
-                  {heroDropsCount}
+                  {summary.heroDropCount}
                 </p>
               </div>
             </div>
