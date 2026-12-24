@@ -157,17 +157,16 @@ function renderUtilitySvg(utilityType, cx, cy, showUtility) {
     )
   }
 
-  // Smoke: realistic choke-sized circle (r=30 in 0-1000 space = 3.0%), crisp 1px mint-teal ring + soft fill
+  // Smoke ground footprint: subtle dark contact shadow + whisper-faint hairline ring under the 3D mist orb
   return (
     <g style={{ opacity, transition: 'opacity 220ms ease-out' }}>
-      <circle cx={cx} cy={cy} r="30" fill="url(#parallax-smoke-fill)" />
+      <circle cx={cx} cy={cy} r="16" fill="rgba(2, 8, 16, 0.45)" />
       <circle
         cx={cx}
         cy={cy}
-        r="30"
+        r="16"
         fill="none"
-        stroke="#6BF0CC"
-        strokeOpacity="0.75"
+        stroke="rgba(107, 240, 204, 0.28)"
         strokeWidth="1"
         vectorEffect="non-scaling-stroke"
       />
@@ -184,6 +183,8 @@ export default function TacticalMapStage({
   timelineTime = 0,
   utilityTimeSec = null,
   contactTimeSec = 12,
+  mapViewMode = 'replay',
+  onChangeMapViewMode,
   is3D = true,
   onToggle3D,
   onResetView,
@@ -193,9 +194,11 @@ export default function TacticalMapStage({
 }) {
   const stageRef = useRef(null)
   const [pinHovered, setPinHovered] = useState(false)
+  const [dropperHovered, setDropperHovered] = useState(false)
   const [repeekHovered, setRepeekHovered] = useState(false)
   const [hoveredRoundKey, setHoveredRoundKey] = useState(null)
   const [hoveredClusterKey, setHoveredClusterKey] = useState(null)
+  const [hoveredDropperClusterKey, setHoveredDropperClusterKey] = useState(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
   useEffect(() => {
@@ -206,23 +209,28 @@ export default function TacticalMapStage({
     return () => document.removeEventListener('fullscreenchange', onFsChange)
   }, [])
 
+  const isAllHolds = mapViewMode === 'all'
   const selectedKey = getRoundKey(selectedRound)
 
-  // Always-on macro tendency layer: all non-selected rounds with valid positions
-  const nonSelectedRounds = useMemo(() => {
-    return filteredRounds.filter((round) => {
-      if (getRoundKey(round) === selectedKey) return false
-      return (
-        Number.isFinite(round?.position?.x) &&
-        Number.isFinite(round?.position?.y)
-      )
-    })
-  }, [filteredRounds, selectedKey])
+  // All valid filtered rounds (used directly in All Holds mode)
+  const allValidRounds = useMemo(() => {
+    return filteredRounds.filter(
+      (round) =>
+        Number.isFinite(round?.position?.x) && Number.isFinite(round?.position?.y),
+    )
+  }, [filteredRounds])
 
-  // Group non-selected rounds by exact rounded (x,y) coordinates so clicking stacked holds cycles smoothly
+  // Non-selected rounds (background tendency layer in Round Replay mode)
+  const nonSelectedRounds = useMemo(() => {
+    return allValidRounds.filter((round) => getRoundKey(round) !== selectedKey)
+  }, [allValidRounds, selectedKey])
+
+  const coneRounds = isAllHolds ? allValidRounds : nonSelectedRounds
+
+  // Group cone rounds by exact rounded (x,y) coordinates so clicking stacked holds cycles smoothly
   const inactiveClusters = useMemo(() => {
     const groups = new Map()
-    nonSelectedRounds.forEach((round) => {
+    coneRounds.forEach((round) => {
       const key = `${round.position.x.toFixed(2)}_${round.position.y.toFixed(2)}`
       const list = groups.get(key) || []
       list.push(round)
@@ -234,18 +242,42 @@ export default function TacticalMapStage({
       y: rounds[0].position.y,
       rounds,
     }))
-  }, [nonSelectedRounds])
+  }, [coneRounds])
+
+  // Group all Hero-Drop dropperPositions across filteredRounds for All Holds mode
+  const allDropperClusters = useMemo(() => {
+    const groups = new Map()
+    filteredRounds.forEach((round) => {
+      const pos = round?.heroDrop?.dropperPosition
+      if (!Number.isFinite(pos?.x) || !Number.isFinite(pos?.y)) return
+      const key = `${pos.x.toFixed(2)}_${pos.y.toFixed(2)}`
+      const list = groups.get(key) || []
+      list.push(round)
+      groups.set(key, list)
+    })
+    return [...groups.entries()].map(([key, rounds]) => ({
+      key,
+      x: rounds[0].heroDrop.dropperPosition.x,
+      y: rounds[0].heroDrop.dropperPosition.y,
+      rounds,
+    }))
+  }, [filteredRounds])
 
   const hoveredRound = useMemo(() => {
     if (!hoveredRoundKey) return null
-    return nonSelectedRounds.find((r) => getRoundKey(r) === hoveredRoundKey) || null
-  }, [nonSelectedRounds, hoveredRoundKey])
+    return coneRounds.find((r) => getRoundKey(r) === hoveredRoundKey) || null
+  }, [coneRounds, hoveredRoundKey])
 
   const hoveredRoundCountAtPos = useMemo(() => {
     if (!hoveredRound) return 0
     const hk = `${hoveredRound.position.x.toFixed(2)}_${hoveredRound.position.y.toFixed(2)}`
     return inactiveClusters.find((c) => c.key === hk)?.rounds.length || 1
   }, [hoveredRound, inactiveClusters])
+
+  const hoveredDropperCluster = useMemo(() => {
+    if (!hoveredDropperClusterKey) return null
+    return allDropperClusters.find((c) => c.key === hoveredDropperClusterKey) || null
+  }, [allDropperClusters, hoveredDropperClusterKey])
 
   const selectedSniper = selectedRound ? sniperMap[selectedRound.sniperId] : null
   const agentPortrait =
@@ -254,15 +286,41 @@ export default function TacticalMapStage({
       : null
 
   const counterPlay = selectedRound?.counterPlay || null
+  const isExploitWeakAnchor =
+    String(counterPlay?.strategyType || '').trim().toLowerCase() === 'exploit_weak_anchor'
   const utilityType = normalizeUtilityType(counterPlay?.utilityType)
   const utilityMeta = getUtilityMeta(utilityType)
   const UtilityIcon = utilityMeta.Icon
   const showUtility =
+    !isExploitWeakAnchor &&
     Boolean(counterPlay?.utilityPos) &&
     Number.isFinite(utilityTimeSec) &&
     timelineTime >= utilityTimeSec
+  const showWeakAnchorPulse =
+    isExploitWeakAnchor &&
+    Number.isFinite(utilityTimeSec) &&
+    timelineTime >= utilityTimeSec
+
+  const activeDropper = selectedRound?.heroDrop || null
+  const dropperPos = activeDropper?.dropperPosition || null
+  const hasDropperPin =
+    Boolean(dropperPos) &&
+    Number.isFinite(dropperPos.x) &&
+    Number.isFinite(dropperPos.y)
+  const dropperPortrait =
+    activeDropper?.dropperAgent && valorantAgents[activeDropper.dropperAgent]
+      ? valorantAgents[activeDropper.dropperAgent]
+      : null
+  const hasHeroDropsInView =
+    hasDropperPin ||
+    filteredRounds.some(
+      (r) =>
+        Number.isFinite(r?.heroDrop?.dropperPosition?.x) &&
+        Number.isFinite(r?.heroDrop?.dropperPosition?.y),
+    )
 
   const hasSmokeCutoff =
+    !isExploitWeakAnchor &&
     utilityType === 'smoke' &&
     showUtility &&
     Boolean(counterPlay?.utilityPos) &&
@@ -311,37 +369,45 @@ export default function TacticalMapStage({
   const siteLabels = Array.isArray(mapMeta?.siteLabels) ? mapMeta.siteLabels : []
   const mapImage = mapMeta?.image || '/assets/maps/pearl.png'
 
-  // Slight screen-space offset so site labels never collide with the active sniper pin or crosshair
-  const getSiteLabelOffset = (site) => {
-    let dx = 0
-    let dy = is3D ? -14 : -10
-    const pin = selectedRound?.position
-    const repeek = counterPlay?.repeekPos
-
-    if (pin && Number.isFinite(pin.x) && Number.isFinite(pin.y)) {
-      const distPin = Math.hypot(site.x - pin.x, site.y - pin.y)
-      if (distPin < 15) {
-        dx += site.x >= pin.x ? 22 : -22
-        dy -= 12
-      }
-    }
-
-    if (repeek && Number.isFinite(repeek.x) && Number.isFinite(repeek.y)) {
-      const distRepeek = Math.hypot(site.x - repeek.x, site.y - repeek.y)
-      if (distRepeek < 7) {
-        dy -= is3D ? 16 : 14
-      }
-    }
-
-    return { dx, dy }
-  }
-
   return (
     <div
       ref={stageRef}
       className="relative w-full min-h-[420px] sm:min-h-[480px] lg:min-h-[540px] flex items-center justify-center select-none overflow-visible"
       style={{ perspective: '1200px' }}
     >
+      {/* Top-Left 2-Mode Map View Toggle: All Holds | Round Replay */}
+      <div
+        role="tablist"
+        aria-label="Map view mode"
+        className="absolute top-2 left-2 z-30 inline-flex items-center p-0.5 rounded-lg bg-[#06182c]/85 backdrop-blur-md border border-cyan-500/20 shadow-lg"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={isAllHolds}
+          onClick={() => onChangeMapViewMode?.('all')}
+          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            isAllHolds
+              ? 'bg-[#123352] text-[#6BF0CC] shadow-sm'
+              : 'text-[#9FB2C5] hover:text-white'
+          }`}
+        >
+          All Holds
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!isAllHolds}
+          onClick={() => onChangeMapViewMode?.('replay')}
+          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            !isAllHolds
+              ? 'bg-[#123352] text-[#6BF0CC] shadow-sm'
+              : 'text-[#9FB2C5] hover:text-white'
+          }`}
+        >
+          Round Replay
+        </button>
+      </div>
       {/* Subtle underwater floor glow beneath the 3D slab */}
       <div
         aria-hidden="true"
@@ -412,23 +478,35 @@ export default function TacticalMapStage({
           }}
         />
 
-        {/* High-Resolution Coplanar Floor Telemetry SVG (0-1000 space, geometricPrecision, zero arrowheads) */}
+        {/* Flat Painted Site Stencil Labels (Z = 0.5px: above minimap PNG, below floor SVG/domes/pins/tooltips) */}
+        {siteLabels.map((site) => (
+          <div
+            key={site.label}
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute text-[11px] font-bold tracking-[0.22em] uppercase text-slate-200/45 whitespace-nowrap leading-none"
+            style={{
+              left: `${site.x}%`,
+              top: `${site.y}%`,
+              transform: `translate(-50%, -50%) translateZ(0.5px) rotateZ(${is3D ? 45 : 0}deg)`,
+              textShadow: '0 1px 2px rgba(2, 8, 16, 0.85)',
+              transition: 'transform 500ms ease',
+            }}
+          >
+            {site.label}
+          </div>
+        ))}
+
+        {/* High-Resolution Coplanar Floor Telemetry SVG (Safari-safe translateZ(1px)) */}
         <svg
           viewBox="0 0 1000 1000"
           shapeRendering="geometricPrecision"
           className="pointer-events-none absolute inset-0 w-full h-full overflow-visible"
-          style={{ transform: 'translateZ(1.5px)' }}
+          style={{ transform: 'translateZ(1px)' }}
           aria-hidden="true"
         >
           <defs>
-            <radialGradient id="parallax-smoke-fill" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#6BF0CC" stopOpacity="0.22" />
-              <stop offset="70%" stopColor="#6BF0CC" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#6BF0CC" stopOpacity="0.08" />
-            </radialGradient>
-
-            {/* Per-round 11° cone gradients fading strictly from sniper origin (1 -> 0.06, multiplied by g opacity 0.34 / 0.70) */}
-            {nonSelectedRounds.map((round, idx) => {
+            {/* Per-round 11° cone gradients fading strictly from sniper origin */}
+            {coneRounds.map((round, idx) => {
               const pos = round.position
               const end = round.sightlineEnd
               if (!end || !Number.isFinite(end.x) || !Number.isFinite(end.y)) return null
@@ -450,8 +528,8 @@ export default function TacticalMapStage({
               )
             })}
 
-            {/* Active 8° Scope Cone & Tapered Laser Core gradients */}
-            {hasSightline && selectedRound?.position && selectedRound?.sightlineEnd && (() => {
+            {/* Active 8° Scope Cone & Tapered Laser Core gradients (Round Replay only) */}
+            {!isAllHolds && hasSightline && selectedRound?.position && selectedRound?.sightlineEnd && (() => {
               const sx1 = selectedRound.position.x * 10
               const sy1 = selectedRound.position.y * 10
               const tx = hasSmokeCutoff
@@ -494,8 +572,8 @@ export default function TacticalMapStage({
             })()}
           </defs>
 
-          {/* All Side Holds Tendency Layer: tapered 11° FOV wedges + hairline 0.8 center axes */}
-          {nonSelectedRounds.map((round, idx) => {
+          {/* All Holds / Background Tendency Layer: tapered 11° FOV wedges + hairline 0.8 center axes */}
+          {coneRounds.map((round, idx) => {
             const key = getRoundKey(round)
             const pos = round.position
             const end = round.sightlineEnd
@@ -512,16 +590,20 @@ export default function TacticalMapStage({
             const color = isKill ? '#FF6B6B' : '#38BDF8'
             const clusterKey = `${pos.x.toFixed(2)}_${pos.y.toFixed(2)}`
             const isHovered = hoveredRoundKey === key || hoveredClusterKey === clusterKey
+            const baseConeOpacity = isAllHolds ? 0.55 : 0.28
+            const hoverConeOpacity = isAllHolds ? 0.9 : 0.7
+            const baseAxisOpacity = isAllHolds ? 0.62 : 0.45
+            const hoverAxisOpacity = isAllHolds ? 0.95 : 0.85
 
             return (
               <g key={key}>
-                {/* 11° FOV wedge (0.34 -> 0.02 at rest; brightens to 0.70 on hover) */}
+                {/* 11° FOV wedge */}
                 <polygon
                   points={cone.points}
                   fill={`url(#parallax-cone-grad-${idx})`}
                   className="pointer-events-auto cursor-pointer"
                   style={{
-                    opacity: isHovered ? 0.7 : 0.34,
+                    opacity: isHovered ? hoverConeOpacity : baseConeOpacity,
                     transition: 'opacity 160ms ease-out',
                   }}
                   onClick={() => onSelectRound?.(round)}
@@ -544,7 +626,7 @@ export default function TacticalMapStage({
                   strokeLinecap="round"
                   vectorEffect="non-scaling-stroke"
                   style={{
-                    opacity: isHovered ? 0.85 : 0.45,
+                    opacity: isHovered ? hoverAxisOpacity : baseAxisOpacity,
                     transition: 'opacity 160ms ease-out',
                   }}
                 />
@@ -572,8 +654,8 @@ export default function TacticalMapStage({
             )
           })}
 
-          {/* Broadcast-Grade Active Round 8° Scope Cone + Tapered Laser Core (clean mint stop-tick on smoke) */}
-          {hasSightline && selectedRound?.position && selectedRound?.sightlineEnd && (() => {
+          {/* Broadcast-Grade Active Round 8° Scope Cone + Tapered Laser Core (Round Replay only) */}
+          {!isAllHolds && hasSightline && selectedRound?.position && selectedRound?.sightlineEnd && (() => {
             const x1 = selectedRound.position.x * 10
             const y1 = selectedRound.position.y * 10
             const endX = selectedRound.sightlineEnd.x * 10
@@ -587,7 +669,7 @@ export default function TacticalMapStage({
 
               return (
                 <>
-                  {/* Whisper-faint post-smoke ghost line (0.14 opacity) */}
+                  {/* Ultra-faint post-smoke dashed line from utilityPos to sightlineEnd (0.18 opacity) */}
                   {hasSeg2 && (
                     <line
                       x1={sx}
@@ -596,14 +678,14 @@ export default function TacticalMapStage({
                       y2={endY}
                       stroke="#FF6B6B"
                       strokeWidth="1"
-                      strokeDasharray="3 3"
+                      strokeDasharray="4 4"
                       strokeLinecap="round"
-                      opacity="0.14"
+                      opacity="0.18"
                       vectorEffect="non-scaling-stroke"
                     />
                   )}
 
-                  {/* Active 8° scope cone & laser terminated cleanly at smoke */}
+                  {/* Active 8° scope cone & solid laser hard-stopped strictly AT utilityPos */}
                   {activeCone && (
                     <>
                       <polygon
@@ -617,17 +699,6 @@ export default function TacticalMapStage({
                         y2={sy}
                         stroke="url(#parallax-active-laser-grad)"
                         strokeWidth="1.4"
-                        strokeLinecap="round"
-                        vectorEffect="non-scaling-stroke"
-                      />
-                      {/* Crisp perpendicular mint stop-tick at smoke cut-off */}
-                      <line
-                        x1={sx - activeCone.nx * 22}
-                        y1={sy - activeCone.ny * 22}
-                        x2={sx + activeCone.nx * 22}
-                        y2={sy + activeCone.ny * 22}
-                        stroke="#6BF0CC"
-                        strokeWidth="1.75"
                         strokeLinecap="round"
                         vectorEffect="non-scaling-stroke"
                       />
@@ -660,49 +731,87 @@ export default function TacticalMapStage({
             )
           })()}
 
-          {/* Choke-sized utility region drawn strictly inside 0-1000 SVG space */}
-          {counterPlay?.utilityPos &&
+          {/* Choke-sized utility region drawn strictly inside 0-1000 SVG space (Round Replay only, skipped on exploit_weak_anchor) */}
+          {!isAllHolds &&
+            !isExploitWeakAnchor &&
+            counterPlay?.utilityPos &&
             renderUtilitySvg(
               utilityType,
               counterPlay.utilityPos.x * 10,
               counterPlay.utilityPos.y * 10,
               showUtility,
             )}
+
+          {/* Hero-drop weak-anchor dashed amber/gold floor ring (Round Replay only) */}
+          {!isAllHolds && hasDropperPin && (
+            <g>
+              <circle
+                cx={dropperPos.x * 10}
+                cy={dropperPos.y * 10}
+                r="24"
+                fill="rgba(251, 191, 36, 0.08)"
+                stroke="#FBBF24"
+                strokeOpacity="0.75"
+                strokeWidth="1"
+                strokeDasharray="4 3"
+                vectorEffect="non-scaling-stroke"
+              />
+              {showWeakAnchorPulse && (
+                <circle
+                  cx={dropperPos.x * 10}
+                  cy={dropperPos.y * 10}
+                  r="34"
+                  fill="rgba(251, 191, 36, 0.07)"
+                  stroke="#FBBF24"
+                  strokeOpacity="0.78"
+                  strokeWidth="1.25"
+                  vectorEffect="non-scaling-stroke"
+                  className="animate-pulse"
+                />
+              )}
+            </g>
+          )}
         </svg>
 
-        {/* 3D Counter-Utility Presentation: volumetric smoke dome or elevated 18px icon badge on 12px stem */}
-        {counterPlay?.utilityPos && (
+        {/* 3D Counter-Utility Presentation: translateZ(14px) clearance prevents Safari 3D floor slicing */}
+        {!isAllHolds && !isExploitWeakAnchor && counterPlay?.utilityPos && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute z-20 w-0 h-0"
             style={{
               left: `${counterPlay.utilityPos.x}%`,
               top: `${counterPlay.utilityPos.y}%`,
-              transform: 'translateZ(1.5px)',
+              transform: 'translateZ(14px)',
               transformStyle: 'preserve-3d',
             }}
           >
             {utilityType === 'smoke' ? (
               <div
-                className="absolute left-0 bottom-0 w-7 h-7 rounded-full"
+                className="w-5 h-5 rounded-full"
                 style={{
-                  transform: `translate(-50%, ${is3D ? '0%' : '50%'}) ${billboardTransform}`,
-                  transformOrigin: is3D ? 'center bottom' : 'center center',
+                  transformStyle: 'preserve-3d',
+                  transformOrigin: '0 0',
+                  transform: is3D
+                    ? 'rotateZ(45deg) rotateX(-54deg) translate(-50%, -50%)'
+                    : 'translate(-50%, -50%)',
                   background:
-                    'radial-gradient(circle at 35% 30%, rgba(167, 243, 208, 0.55), rgba(45, 212, 191, 0.28) 55%, rgba(15, 118, 110, 0.14) 100%)',
-                  border: '1.25px solid rgba(107, 240, 204, 0.8)',
+                    'radial-gradient(circle at 35% 30%, rgba(167, 243, 208, 0.92), rgba(45, 212, 191, 0.72) 55%, rgba(15, 118, 110, 0.55) 100%)',
+                  border: '1px solid rgba(167, 243, 208, 0.85)',
                   boxShadow:
-                    'inset 0 2px 6px rgba(167, 243, 208, 0.35), inset 0 -3px 8px rgba(15, 118, 110, 0.28), 0 4px 12px rgba(2, 10, 20, 0.42)',
+                    '0 0 10px rgba(107, 240, 204, 0.35), inset 0 1px 4px rgba(236, 253, 245, 0.45), inset 0 -2px 5px rgba(15, 118, 110, 0.35)',
                   opacity: showUtility ? 1 : 0,
                   transition: 'opacity 240ms ease-out, transform 500ms ease',
                 }}
               />
             ) : (
               <div
-                className="absolute left-0 bottom-0 flex flex-col items-center"
+                className="flex flex-col items-center"
                 style={{
-                  transform: `translate(-50%, ${is3D ? '0%' : '50%'}) ${billboardTransform}`,
-                  transformOrigin: is3D ? 'center bottom' : 'center center',
+                  transformStyle: 'preserve-3d',
+                  transformOrigin: '0 0',
+                  transform: is3D
+                    ? 'rotateZ(45deg) rotateX(-54deg) translate(-50%, -50%)'
+                    : 'translate(-50%, -50%)',
                   opacity: showUtility ? 1 : 0,
                   transition: 'opacity 220ms ease-out, transform 500ms ease',
                 }}
@@ -729,8 +838,159 @@ export default function TacticalMapStage({
           </div>
         )}
 
-        {/* Contact / Re-peek Reticle: 3px floor anchor dot + upright billboarded 16px hairline crosshair + hover tooltip */}
-        {counterPlay?.repeekPos && (() => {
+        {/* Hero-Drop Weak-Anchor Floating Billboarded Pin (Round Replay only, Safari-safe translateZ(5px)) */}
+        {!isAllHolds && hasDropperPin && (
+          <div
+            className="absolute z-30 w-0 h-0"
+            style={{
+              left: `${dropperPos.x}%`,
+              top: `${dropperPos.y}%`,
+              transform: 'translateZ(5px)',
+              transformStyle: 'preserve-3d',
+            }}
+            onMouseEnter={() => setDropperHovered(true)}
+            onMouseLeave={() => setDropperHovered(false)}
+          >
+            {/* Exact 3px amber floor pinpoint */}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 w-[3px] h-[3px] rounded-full bg-[#FBBF24]"
+              style={{ transform: 'translate(-50%, -50%)' }}
+            />
+
+            {/* Floating billboarded 24x24 dropper portrait + keptWeapon pill + 1px stem */}
+            <div
+              className="pointer-events-auto absolute left-0 bottom-0 flex flex-col items-center cursor-default"
+              style={{
+                transform: `translate(-50%, 0) ${billboardTransform}`,
+                transformOrigin: 'center bottom',
+                transition: 'transform 500ms ease',
+              }}
+            >
+              {dropperHovered && (
+                <div
+                  role="tooltip"
+                  className="pointer-events-none mb-1.5 px-2.5 py-1.5 rounded-lg bg-[#07182B]/95 border border-[#FBBF24]/35 shadow-2xl text-[11px] font-mono text-white whitespace-nowrap z-40"
+                >
+                  Weak Anchor: {activeDropper.dropperName || 'Dropper'} (
+                  {activeDropper.dropperAgent || 'Agent'}) ·{' '}
+                  {activeDropper.keptWeapon || 'Pistol'}
+                  {activeDropper.dropperArea ? ` · ${activeDropper.dropperArea}` : ''}
+                </div>
+              )}
+
+              <div className="w-6 h-6 rounded-full overflow-hidden bg-[#0B1F33] border-[1.5px] border-[#FBBF24] shadow-[0_4px_10px_rgba(2,10,20,0.82)]">
+                {dropperPortrait ? (
+                  <img
+                    src={dropperPortrait}
+                    alt={`${activeDropper.dropperName || 'Dropper'} (${activeDropper.dropperAgent || ''})`}
+                    className="w-full h-full object-cover object-top scale-110"
+                    draggable={false}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-[9px] font-bold text-amber-200">
+                    {(activeDropper.dropperName || 'HD').slice(0, 2).toUpperCase()}
+                  </div>
+                )}
+              </div>
+
+              <span className="mt-0.5 px-1.5 py-[1px] rounded-full bg-[#071320]/90 border border-[#FBBF24]/45 text-[9px] font-semibold tracking-wide text-amber-200 leading-tight whitespace-nowrap shadow-sm">
+                {activeDropper.keptWeapon || 'Pistol'}
+              </span>
+
+              <span
+                aria-hidden="true"
+                className={`w-px bg-gradient-to-b from-[#FBBF24]/90 to-[#FBBF24]/25 transition-all duration-500 ${
+                  is3D ? 'h-4' : 'h-1.5'
+                }`}
+              />
+            </div>
+          </div>
+        )}
+
+        {/* All Holds Mode: Clickable Amber Weak-Anchor Dots for Every Hero-Drop dropperPosition */}
+        {isAllHolds &&
+          allDropperClusters.map((cluster) => {
+            const firstRound = cluster.rounds[0]
+            const drop = firstRound.heroDrop
+            const isHovered = hoveredDropperClusterKey === cluster.key
+            const label = `Weak Anchor: ${drop.dropperName || 'Dropper'} (${drop.dropperAgent || 'Agent'}) · ${
+              drop.keptWeapon || 'Pistol'
+            }${drop.dropperArea ? ` · ${drop.dropperArea}` : ''} (R${firstRound.roundNumber})`
+            return (
+              <button
+                key={`drop-${cluster.key}`}
+                type="button"
+                onClick={() => onSelectRound?.(firstRound)}
+                onMouseEnter={() => {
+                  setHoveredDropperClusterKey(cluster.key)
+                  setHoveredRoundKey(null)
+                  setHoveredClusterKey(null)
+                }}
+                onMouseLeave={() => {
+                  setHoveredDropperClusterKey((prev) => (prev === cluster.key ? null : prev))
+                }}
+                aria-label={`Select ${label}`}
+                className="absolute z-20 w-4 h-4 rounded-full flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#FBBF24]"
+                style={{
+                  left: `${cluster.x}%`,
+                  top: `${cluster.y}%`,
+                  transform: 'translate(-50%, -50%) translateZ(1.5px)',
+                }}
+              >
+                <span
+                  className="box-content block w-[6px] h-[6px] rounded-full bg-[#FBBF24] border-[1.5px] border-[#06101B] transition-transform duration-150"
+                  style={{
+                    transform: isHovered ? 'scale(1.3)' : 'scale(1)',
+                    boxShadow: isHovered ? '0 0 0 2px rgba(251,191,36,0.45)' : 'none',
+                  }}
+                />
+                {cluster.rounds.length > 1 && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute w-[13px] h-[13px] rounded-full border border-[#FBBF24]/55"
+                  />
+                )}
+              </button>
+            )
+          })}
+
+        {/* Shared Upright Tooltip for Hovered Amber Weak-Anchor Dot in All Holds Mode */}
+        {isAllHolds && hoveredDropperCluster && (() => {
+          const r = hoveredDropperCluster.rounds[0]
+          const d = r.heroDrop
+          return (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-40 w-0 h-0"
+              style={{
+                left: `${hoveredDropperCluster.x}%`,
+                top: `${hoveredDropperCluster.y}%`,
+                transform: 'translateZ(2px)',
+                transformStyle: 'preserve-3d',
+              }}
+            >
+              <div
+                className="absolute left-0 bottom-3 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#FBBF24]/35 text-[11px] font-mono text-white whitespace-nowrap shadow-xl"
+                style={{
+                  transform: `translate(-50%, 0) ${billboardTransform}`,
+                  transformOrigin: 'center bottom',
+                  transition: 'transform 500ms ease',
+                }}
+              >
+                Weak Anchor: {d.dropperName || 'Dropper'} ({d.dropperAgent || 'Agent'}) ·{' '}
+                {d.keptWeapon || 'Pistol'}
+                {d.dropperArea ? ` · ${d.dropperArea}` : ''} (R{r.roundNumber})
+                {hoveredDropperCluster.rounds.length > 1
+                  ? ` (+${hoveredDropperCluster.rounds.length - 1})`
+                  : ''}
+              </div>
+            </div>
+          )
+        })()}
+
+        {/* Contact / Re-peek Reticle (Round Replay only, Safari-safe translateZ(3px)) */}
+        {!isAllHolds && counterPlay?.repeekPos && (() => {
           const contactLabelSec = Number.isFinite(selectedRound?.timeSec)
             ? selectedRound.timeSec
             : contactTimeSec
@@ -740,7 +1000,7 @@ export default function TacticalMapStage({
               style={{
                 left: `${counterPlay.repeekPos.x}%`,
                 top: `${counterPlay.repeekPos.y}%`,
-                transform: 'translateZ(1.5px)',
+                transform: 'translateZ(3px)',
                 transformStyle: 'preserve-3d',
               }}
             >
@@ -887,34 +1147,14 @@ export default function TacticalMapStage({
           </div>
         )}
 
-        {/* Upright Billboarded Site Callout Badges (frosted-navy pills so labels never clash with map walls) */}
-        {siteLabels.map((site) => {
-          const { dx, dy } = getSiteLabelOffset(site)
-          return (
-            <div
-              key={site.label}
-              aria-hidden="true"
-              className="pointer-events-none absolute z-20 bg-[#071320]/80 backdrop-blur-sm border border-white/15 px-1.5 py-0.5 rounded text-[10px] font-semibold tracking-wider uppercase text-slate-200 shadow-sm whitespace-nowrap leading-none"
-              style={{
-                left: `${site.x}%`,
-                top: `${site.y}%`,
-                transform: `translate(-50%, -50%) translateZ(10px) ${billboardTransform} translate(${dx}px, ${dy}px)`,
-                transition: 'transform 500ms ease',
-              }}
-            >
-              {site.label}
-            </div>
-          )
-        })}
-
-        {/* Active Selected Round Precision Ground Anchor + Hairline Tether + 28px Portrait Pin */}
-        {selectedRound?.position && (
+        {/* Active Selected Round Precision Ground Anchor + Hairline Tether + 28px Portrait Pin (Round Replay only, Safari-safe translateZ(5px)) */}
+        {!isAllHolds && selectedRound?.position && (
           <div
             className="absolute z-30 w-0 h-0"
             style={{
               left: `${selectedRound.position.x}%`,
               top: `${selectedRound.position.y}%`,
-              transform: 'translateZ(1.5px)',
+              transform: 'translateZ(5px)',
               transformStyle: 'preserve-3d',
             }}
             onMouseEnter={() => setPinHovered(true)}
@@ -1100,6 +1340,16 @@ export default function TacticalMapStage({
             </svg>
             <span>Contact / re-peek</span>
           </span>
+
+          {hasHeroDropsInView && (
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full bg-[#FBBF24] border border-[#06101B] shrink-0"
+              />
+              <span>Weak anchor</span>
+            </span>
+          )}
         </div>
       </div>
     </div>

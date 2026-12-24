@@ -19,19 +19,80 @@ function formatSec(sec) {
 function resolveDisplayKpis(kpis, filteredRounds) {
   const hasRounds = Array.isArray(filteredRounds) && filteredRounds.length > 0
   if (!hasRounds || !kpis) {
-    return { buyRate: '—', duelWin: '—', avgKills: '—', opDeathLoss: '—', lossHigh: false }
+    return {
+      buyRate: '—',
+      buyRateSub: kpis?.totalSideRounds > 0 ? `0/${kpis.totalSideRounds} rds` : '—',
+      duelWin: '—',
+      duelWinSub: '—',
+      avgKills: '—',
+      avgKillsSub: '—',
+      opDeathLoss: '—',
+      opDeathLossSub: '—',
+      lossHigh: false,
+    }
   }
-  const hasDeaths = filteredRounds.some(
-    (r) => typeof r?.outcome === 'string' && r.outcome.trim().toLowerCase() === 'death',
-  )
-  const buyRate = Number.isFinite(kpis.buyRatePct) ? `${kpis.buyRatePct}%` : '—'
+  const totalSideRounds = Number.isFinite(kpis.totalSideRounds) ? kpis.totalSideRounds : 0
+  const totalOpRounds = Number.isFinite(kpis.totalOpRounds) ? kpis.totalOpRounds : filteredRounds.length
+  const duelsFought = Number.isFinite(kpis.duelsFought) ? kpis.duelsFought : 0
+  const duelWins = Number.isFinite(kpis.duelWins) ? kpis.duelWins : 0
+  const totalKills = Number.isFinite(kpis.totalKills) ? kpis.totalKills : 0
+  const opDeaths = Number.isFinite(kpis.opDeaths) ? kpis.opDeaths : 0
+  const opDeathLosses = Number.isFinite(kpis.opDeathLosses) ? kpis.opDeathLosses : 0
+
+  const buyRate =
+    totalSideRounds > 0 && Number.isFinite(kpis.buyRatePct) ? `${kpis.buyRatePct}%` : '—'
+  const buyRateSub = totalSideRounds > 0 ? `${totalOpRounds}/${totalSideRounds} rds` : '—'
+
   const duelWin =
-    kpis.duelsFought > 0 && Number.isFinite(kpis.duelWinPct) ? `${kpis.duelWinPct}%` : '—'
-  const avgKills = Number.isFinite(kpis.avgKills) ? `${kpis.avgKills}` : '—'
+    duelsFought > 0 && Number.isFinite(kpis.duelWinPct) ? `${kpis.duelWinPct}%` : '—'
+  const duelWinSub = duelsFought > 0 ? `${duelWins}/${duelsFought} duels` : '—'
+
+  const avgKills =
+    totalOpRounds > 0 && Number.isFinite(kpis.avgKills) ? `${kpis.avgKills}` : '—'
+  const avgKillsSub = totalOpRounds > 0 ? `${totalKills}k / ${totalOpRounds} rds` : '—'
+
   const opDeathLoss =
-    hasDeaths && Number.isFinite(kpis.opDeathLossPct) ? `${kpis.opDeathLossPct}%` : '—'
-  const lossHigh = hasDeaths && Number.isFinite(kpis.opDeathLossPct) && kpis.opDeathLossPct >= 50
-  return { buyRate, duelWin, avgKills, opDeathLoss, lossHigh }
+    opDeaths > 0 && Number.isFinite(kpis.opDeathLossPct) ? `${kpis.opDeathLossPct}%` : '—'
+  const opDeathLossSub = opDeaths > 0 ? `${opDeathLosses}/${opDeaths} deaths` : '—'
+  const lossHigh = opDeaths > 0 && Number.isFinite(kpis.opDeathLossPct) && kpis.opDeathLossPct >= 50
+
+  return {
+    buyRate,
+    buyRateSub,
+    duelWin,
+    duelWinSub,
+    avgKills,
+    avgKillsSub,
+    opDeathLoss,
+    opDeathLossSub,
+    lossHigh,
+  }
+}
+
+function formatDropWeaponShort(weapon) {
+  if (!weapon || typeof weapon !== 'string') return 'Op'
+  return weapon.trim().toLowerCase() === 'operator' ? 'Op' : weapon.trim()
+}
+
+function formatHeroDropSentence(round) {
+  const drop = round?.heroDrop
+  if (!drop) return ''
+  const dropped = formatDropWeaponShort(drop.droppedWeapon)
+  const kept = drop.keptWeapon || 'Sidearm'
+  const areaSuffix = drop.dropperArea ? ` on ${drop.dropperArea}` : ''
+  return `${drop.dropperName} (${drop.dropperAgent}) dropped ${dropped}, kept ${kept}${areaSuffix}`
+}
+
+function formatTopAnglesLine(macroTendency) {
+  const angles = Array.isArray(macroTendency?.topAngles) ? macroTendency.topAngles : []
+  if (angles.length === 0) return '—'
+  return angles.map((item) => `${item.area} ${item.pct}%`).join(' · ')
+}
+
+function formatContactProfileLine(macroTendency) {
+  if (!Number.isFinite(macroTendency?.avgContactTimeSec)) return '—'
+  const profile = macroTendency?.aggressionProfile
+  return profile ? `${macroTendency.avgContactTimeSec}s · ${profile}` : `${macroTendency.avgContactTimeSec}s`
 }
 
 function resolveCounterPlayCallout(counterPlay) {
@@ -62,6 +123,7 @@ export function buildMarkdownBrief({
   matchData,
   filters,
   kpis,
+  macroTendency = null,
   heroDropRounds = [],
   activeCounterPlay = null,
   selectedRound = null,
@@ -85,6 +147,12 @@ export function buildMarkdownBrief({
       : 'All Snipers'
 
   const display = resolveDisplayKpis(kpis, filteredRounds)
+  const topAnglesLine = formatTopAnglesLine(macroTendency)
+  const contactLine = formatContactProfileLine(macroTendency)
+  const weakAnchors = Array.isArray(macroTendency?.weakAnchorAreas)
+    ? macroTendency.weakAnchorAreas
+    : []
+
   const lines = [
     `# Parallax — Operator Scouting Brief: ${opponent}`,
     '',
@@ -94,14 +162,25 @@ export function buildMarkdownBrief({
     '',
     '## Key Metrics',
     '',
-    '| Metric | Value |',
-    '| --- | --- |',
-    `| Buy Rate | ${display.buyRate} |`,
-    `| Duel Win | ${display.duelWin} |`,
-    `| Avg Kills | ${display.avgKills} |`,
-    `| Op-Death Loss | ${display.opDeathLoss} |`,
+    '| Metric | Value | Sample |',
+    '| --- | --- | --- |',
+    `| Buy Rate | ${display.buyRate} | ${display.buyRateSub} |`,
+    `| Duel Win | ${display.duelWin} | ${display.duelWinSub} |`,
+    `| Avg Kills | ${display.avgKills} | ${display.avgKillsSub} |`,
+    `| Op-Death Loss | ${display.opDeathLoss} | ${display.opDeathLossSub} |`,
     '',
+    '## Macro Tendency',
+    '',
+    `- **Top Hold Angles:** ${topAnglesLine}`,
+    `- **Avg Contact Time:** ${contactLine}`,
   ]
+
+  if (weakAnchors.length > 0) {
+    lines.push(
+      `- **Weak Anchor Sites:** ${weakAnchors.map((w) => `${w.area} (${w.count})`).join(', ')}`,
+    )
+  }
+  lines.push('')
 
   if (filteredRounds.length === 0) {
     lines.push('## Round Telemetry', '', 'No Operator rounds match the current filter selection.', '')
@@ -117,9 +196,7 @@ export function buildMarkdownBrief({
         `- **Area:** ${selectedRound.targetArea || '—'} · **Phase:** ${selectedRound.phase || '—'} · **Outcome:** ${selectedRound.outcome || '—'} (${formatSec(selectedRound.timeSec)})`,
       )
       if (selectedRound.heroDrop) {
-        lines.push(
-          `- **Hero-Drop:** ${selectedRound.heroDrop.dropperName} (${selectedRound.heroDrop.dropperAgent}) — Dropped ${selectedRound.heroDrop.droppedWeapon || 'Operator'} → Kept ${selectedRound.heroDrop.keptWeapon || 'Sidearm'}`,
-        )
+        lines.push(`- **Hero-Drop:** ${formatHeroDropSentence(selectedRound)}`)
       }
       if (selectedRound.note) {
         lines.push(`- **Note:** ${selectedRound.note}`)
@@ -127,15 +204,12 @@ export function buildMarkdownBrief({
       lines.push('')
     }
 
-    lines.push(`## Hero-Drop Rounds (${heroDropRounds.length})`, '')
+    lines.push(`## Hero-Drop Weak Anchors (${heroDropRounds.length})`, '')
     if (heroDropRounds.length === 0) {
       lines.push('No hero-drop rounds on this filter.', '')
     } else {
       heroDropRounds.forEach((round) => {
-        const drop = round.heroDrop
-        lines.push(
-          `- **R${round.roundNumber}:** ${drop.dropperName} (${drop.dropperAgent}) · Dropped ${drop.droppedWeapon || 'Operator'} → Kept ${drop.keptWeapon || 'Sidearm'}`,
-        )
+        lines.push(`- **R${round.roundNumber}:** ${formatHeroDropSentence(round)}`)
       })
       lines.push('')
     }
@@ -214,6 +288,7 @@ export async function downloadPngBrief(params) {
     matchData,
     filters,
     kpis,
+    macroTendency = null,
     heroDropRounds = [],
     activeCounterPlay = null,
     selectedRound = null,
@@ -319,15 +394,16 @@ export async function downloadPngBrief(params) {
   ctx.fillStyle = 'rgba(138, 184, 241, 0.18)'
   ctx.fillRect(60, 196, W - 120, 1)
 
-  // 4-Column KPI strip
+  // 4-Column KPI strip with exact sample-size denominators
   const display = resolveDisplayKpis(kpis, filteredRounds)
   const kpiItems = [
-    { label: 'Buy Rate', value: display.buyRate, color: '#FFFFFF' },
-    { label: 'Duel Win', value: display.duelWin, color: '#6BF0CC' },
-    { label: 'Avg Kills', value: display.avgKills, color: '#FFFFFF' },
+    { label: 'Buy Rate', value: display.buyRate, sub: display.buyRateSub, color: '#FFFFFF' },
+    { label: 'Duel Win', value: display.duelWin, sub: display.duelWinSub, color: '#6BF0CC' },
+    { label: 'Avg Kills', value: display.avgKills, sub: display.avgKillsSub, color: '#FFFFFF' },
     {
       label: 'Op-Death Loss',
       value: display.opDeathLoss,
+      sub: display.opDeathLossSub,
       color: display.lossHigh ? '#F87171' : '#FFFFFF',
     },
   ]
@@ -335,8 +411,8 @@ export async function downloadPngBrief(params) {
   const cardW = (W - 120 - 54) / 4
   kpiItems.forEach((item, idx) => {
     const x = 60 + idx * (cardW + 18)
-    const y = 224
-    drawRoundedRect(ctx, x, y, cardW, 118, 14)
+    const y = 216
+    drawRoundedRect(ctx, x, y, cardW, 114, 14)
     ctx.fillStyle = 'rgba(9, 28, 46, 0.85)'
     ctx.fill()
     ctx.strokeStyle = 'rgba(107, 240, 204, 0.14)'
@@ -344,80 +420,107 @@ export async function downloadPngBrief(params) {
     ctx.stroke()
 
     ctx.fillStyle = '#9FB2C5'
-    ctx.font = '500 15px Manrope, system-ui, -apple-system, sans-serif'
-    ctx.fillText(item.label, x + 22, y + 36)
+    ctx.font = '500 14px Manrope, system-ui, -apple-system, sans-serif'
+    ctx.fillText(item.label, x + 20, y + 30)
 
     ctx.fillStyle = item.color
-    ctx.font = '800 44px Outfit, system-ui, -apple-system, sans-serif'
-    ctx.fillText(item.value, x + 22, y + 92)
+    ctx.font = '800 40px Outfit, system-ui, -apple-system, sans-serif'
+    ctx.fillText(item.value, x + 20, y + 76)
+
+    ctx.fillStyle = 'rgba(159, 178, 197, 0.82)'
+    ctx.font = '500 13px "JetBrains Mono", ui-monospace, monospace'
+    ctx.fillText(item.sub, x + 20, y + 99)
   })
 
+  // Macro Tendency summary strip (Top Hold Angles + Avg Contact / Aggression Profile)
+  drawRoundedRect(ctx, 60, 344, W - 120, 44, 10)
+  ctx.fillStyle = 'rgba(9, 28, 46, 0.65)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(138, 184, 241, 0.14)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+
+  const topAnglesText = formatTopAnglesLine(macroTendency)
+  const contactText = formatContactProfileLine(macroTendency)
+  const clippedAngles =
+    topAnglesText.length > 68 ? `${topAnglesText.slice(0, 67)}…` : topAnglesText
+
+  ctx.fillStyle = '#6BF0CC'
+  ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
+  ctx.fillText('TOP ANGLES', 80, 370)
+
+  ctx.fillStyle = '#E7F2FF'
+  ctx.font = '500 14px Manrope, system-ui, -apple-system, sans-serif'
+  ctx.fillText(clippedAngles, 170, 371)
+
+  const contactLabel = `CONTACT: ${contactText}`
+  ctx.font = '600 12px "JetBrains Mono", ui-monospace, monospace'
+  const cWidth = ctx.measureText(contactLabel).width
+  ctx.fillStyle = '#FBBF24'
+  ctx.fillText(contactLabel, W - 80 - cWidth, 370)
+
   // Left lower panel: Counter-play + Active round note
-  drawRoundedRect(ctx, 60, 372, 570, 224, 14)
+  drawRoundedRect(ctx, 60, 404, 526, 212, 14)
   ctx.fillStyle = 'rgba(9, 28, 46, 0.72)'
   ctx.fill()
   ctx.strokeStyle = 'rgba(138, 184, 241, 0.18)'
   ctx.lineWidth = 1
   ctx.stroke()
 
-  ctx.fillStyle = '#6BF0CC'
-  ctx.font = '600 14px "JetBrains Mono", ui-monospace, monospace'
-  ctx.fillText('COUNTER-PLAY CALLOUT', 86, 408)
+  const isExploit =
+    typeof activeCounterPlay?.strategyType === 'string' &&
+    activeCounterPlay.strategyType.trim().toLowerCase() === 'exploit_weak_anchor'
+
+  ctx.fillStyle = isExploit ? '#FBBF24' : '#6BF0CC'
+  ctx.font = '600 13px "JetBrains Mono", ui-monospace, monospace'
+  ctx.fillText(
+    isExploit ? 'COUNTER-PLAY · EXPLOIT WEAK SITE' : 'COUNTER-PLAY CALLOUT',
+    84,
+    438,
+  )
 
   ctx.fillStyle = '#FFFFFF'
-  ctx.font = '600 22px Manrope, system-ui, -apple-system, sans-serif'
-  wrapCanvasText(ctx, resolveCounterPlayCallout(activeCounterPlay), 86, 446, 518, 32, 3)
+  ctx.font = '600 20px Manrope, system-ui, -apple-system, sans-serif'
+  wrapCanvasText(ctx, resolveCounterPlayCallout(activeCounterPlay), 84, 474, 478, 30, 3)
 
   if (selectedRound) {
     const sniper = sniperMap[selectedRound.sniperId]
     ctx.fillStyle = '#9FB2C5'
-    ctx.font = '500 15px Manrope, system-ui, -apple-system, sans-serif'
-    ctx.fillText(
-      `Active R${selectedRound.roundNumber} · ${sniper ? `${sniper.name} (${sniper.agent})` : 'Operator'} · ${selectedRound.targetArea || 'Hold'} · ${selectedRound.outcome || 'duel'}`,
-      86,
-      556,
-    )
+    ctx.font = '500 14px Manrope, system-ui, -apple-system, sans-serif'
+    const roundMeta = `Active R${selectedRound.roundNumber} · ${sniper ? `${sniper.name} (${sniper.agent})` : 'Operator'} · ${selectedRound.targetArea || 'Hold'} · ${selectedRound.outcome || 'duel'}`
+    wrapCanvasText(ctx, roundMeta, 84, 582, 478, 20, 1)
   } else if (filteredRounds.length === 0) {
     ctx.fillStyle = '#9FB2C5'
-    ctx.font = '500 15px Manrope, system-ui, -apple-system, sans-serif'
-    ctx.fillText('No matching Operator rounds on this filter combination.', 86, 556)
+    ctx.font = '500 14px Manrope, system-ui, -apple-system, sans-serif'
+    ctx.fillText('No matching Operator rounds on this filter combination.', 84, 582)
   }
 
-  // Right lower panel: Hero-Drops summary
-  drawRoundedRect(ctx, 654, 372, 486, 224, 14)
+  // Right lower panel: Hero-Drop Weak Anchors
+  drawRoundedRect(ctx, 608, 404, 532, 212, 14)
   ctx.fillStyle = 'rgba(9, 28, 46, 0.72)'
   ctx.fill()
   ctx.strokeStyle = 'rgba(138, 184, 241, 0.18)'
   ctx.lineWidth = 1
   ctx.stroke()
 
-  ctx.fillStyle = '#FF9B38'
-  ctx.font = '600 14px "JetBrains Mono", ui-monospace, monospace'
-  ctx.fillText(`HERO-DROPS (${heroDropRounds.length} ROUNDS)`, 680, 408)
+  ctx.fillStyle = '#FBBF24'
+  ctx.font = '600 13px "JetBrains Mono", ui-monospace, monospace'
+  ctx.fillText(`HERO-DROP WEAK ANCHORS (${heroDropRounds.length})`, 634, 438)
 
   if (heroDropRounds.length === 0) {
     ctx.fillStyle = '#8FA5BA'
-    ctx.font = '500 16px Manrope, system-ui, -apple-system, sans-serif'
-    ctx.fillText('No hero-drops recorded on this filter.', 680, 456)
+    ctx.font = '500 15px Manrope, system-ui, -apple-system, sans-serif'
+    ctx.fillText('No hero-drops recorded on this filter.', 634, 478)
   } else {
     heroDropRounds.slice(0, 4).forEach((round, idx) => {
-      const drop = round.heroDrop
-      const ry = 446 + idx * 36
+      const ry = 474 + idx * 36
       ctx.fillStyle = '#6BF0CC'
-      ctx.font = '700 15px "JetBrains Mono", ui-monospace, monospace'
-      ctx.fillText(`R${round.roundNumber}`, 680, ry)
+      ctx.font = '700 14px "JetBrains Mono", ui-monospace, monospace'
+      ctx.fillText(`R${round.roundNumber}:`, 634, ry)
 
-      ctx.fillStyle = '#FFFFFF'
-      ctx.font = '600 16px Manrope, system-ui, -apple-system, sans-serif'
-      ctx.fillText(`${drop.dropperName} (${drop.dropperAgent})`, 734, ry)
-
-      ctx.fillStyle = '#9FB2C5'
+      ctx.fillStyle = '#E7F2FF'
       ctx.font = '500 14px Manrope, system-ui, -apple-system, sans-serif'
-      ctx.fillText(
-        `${drop.droppedWeapon || 'Operator'} → ${drop.keptWeapon || 'Sidearm'}`,
-        940,
-        ry,
-      )
+      wrapCanvasText(ctx, formatHeroDropSentence(round), 676, ry, 444, 18, 1)
     })
   }
 

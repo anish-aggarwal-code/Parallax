@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Cloud,
   Copy,
+  Crosshair,
   FileText,
   Flame,
   ImageDown,
@@ -34,6 +35,7 @@ import {
 import {
   getActiveCounterPlay,
   getHeroDropRounds,
+  getMacroTendencySummary,
   getPage3Kpis,
   getRoundTimelineEvents,
 } from '../utils/matchAnalytics'
@@ -92,12 +94,14 @@ function resolveCounterPlayDisplay(counterPlay) {
   if (!counterPlay) {
     return {
       utilityType: 'smoke',
+      strategyType: 'utility_deny',
       callout: 'No counter-play callout recorded for this filter.',
     }
   }
   if (typeof counterPlay.callout === 'string' && counterPlay.callout.trim()) {
     return {
       utilityType: counterPlay.utilityType || 'smoke',
+      strategyType: norm(counterPlay.strategyType) || 'utility_deny',
       callout: counterPlay.callout.trim(),
     }
   }
@@ -109,12 +113,14 @@ function resolveCounterPlayDisplay(counterPlay) {
       const first = entries[0].utilityCounters[0]
       return {
         utilityType: norm(first.type),
+        strategyType: 'utility_deny',
         callout: `${first.type} ${first.target} at ${first.timing}.`,
       }
     }
   }
   return {
     utilityType: 'smoke',
+    strategyType: 'utility_deny',
     callout: 'No counter-play callout recorded for this filter.',
   }
 }
@@ -142,6 +148,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const [selectedPhase, setSelectedPhase] = useState('ALL')
   const [selectedEconomy, setSelectedEconomy] = useState('ALL')
   const [selectedRoundKey, setSelectedRoundKey] = useState(null)
+  const [mapViewMode, setMapViewMode] = useState('replay') // 'all' | 'replay'
   const [is3D, setIs3D] = useState(true)
 
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -211,6 +218,11 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
 
   const kpis = useMemo(
     () => getPage3Kpis(scopedMatchData, analyticsFilters),
+    [scopedMatchData, analyticsFilters],
+  )
+
+  const macroTendency = useMemo(
+    () => getMacroTendencySummary(scopedMatchData, analyticsFilters),
     [scopedMatchData, analyticsFilters],
   )
 
@@ -330,18 +342,30 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
 
   const mapMeta = valorantMaps[selectedMap] || valorantMaps.Pearl
   const hasZeroMatches = filteredRounds.length === 0
-  const hasDeaths = filteredRounds.some((r) => norm(r?.outcome) === 'death')
 
-  const kpiBuyRate = hasZeroMatches ? '—' : `${kpis.buyRatePct}%`
-  const kpiDuelWin = hasZeroMatches || kpis.duelsFought === 0 ? '—' : `${kpis.duelWinPct}%`
-  const kpiAvgKills = hasZeroMatches ? '—' : `${kpis.avgKills}`
-  const kpiOpDeathLoss = hasZeroMatches || !hasDeaths ? '—' : `${kpis.opDeathLossPct}%`
-  const opDeathLossHigh = !hasZeroMatches && hasDeaths && kpis.opDeathLossPct >= 50
+  const kpiBuyRate =
+    hasZeroMatches || kpis.totalSideRounds === 0 ? '—' : `${kpis.buyRatePct}%`
+  const kpiBuyRateSub =
+    kpis.totalSideRounds === 0 ? '—' : `${kpis.totalOpRounds}/${kpis.totalSideRounds} rds`
+
+  const kpiDuelWin = kpis.duelsFought === 0 ? '—' : `${kpis.duelWinPct}%`
+  const kpiDuelWinSub =
+    kpis.duelsFought === 0 ? '—' : `${kpis.duelWins}/${kpis.duelsFought} duels`
+
+  const kpiAvgKills = kpis.totalOpRounds === 0 ? '—' : `${kpis.avgKills}`
+  const kpiAvgKillsSub =
+    kpis.totalOpRounds === 0 ? '—' : `${kpis.totalKills}k / ${kpis.totalOpRounds} rds`
+
+  const kpiOpDeathLoss = kpis.opDeaths === 0 ? '—' : `${kpis.opDeathLossPct}%`
+  const kpiOpDeathLossSub =
+    kpis.opDeaths === 0 ? '—' : `${kpis.opDeathLosses}/${kpis.opDeaths} deaths`
+  const opDeathLossHigh = kpis.opDeaths > 0 && kpis.opDeathLossPct >= 50
 
   const handleSelectRound = useCallback((round, jumpToUtility = true) => {
     if (!round) return
     const key = getRoundKey(round)
     setSelectedRoundKey(key)
+    setMapViewMode('replay')
     setIsPlaying(false)
     if (jumpToUtility && Number.isFinite(round?.counterPlay?.utilityTimeSec)) {
       const roundTimeline = getRoundTimelineEvents(round)
@@ -425,6 +449,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
         economy: selectedEconomy,
       },
       kpis,
+      macroTendency,
       heroDropRounds,
       activeCounterPlay,
       selectedRound,
@@ -439,6 +464,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       selectedPhase,
       selectedEconomy,
       kpis,
+      macroTendency,
       heroDropRounds,
       activeCounterPlay,
       selectedRound,
@@ -904,6 +930,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
               timelineTime={currentTime}
               utilityTimeSec={utilityTimeSec}
               contactTimeSec={contactTimeSec}
+              mapViewMode={mapViewMode}
+              onChangeMapViewMode={setMapViewMode}
               is3D={is3D}
               onToggle3D={() => setIs3D((prev) => !prev)}
               onResetView={() => setIs3D(true)}
@@ -916,7 +944,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
           {/* Right Panel (~40.5%): Frameless Tactical Brief */}
           <section
             aria-label="Hero-drops and counter-play brief"
-            className="flex flex-col gap-7 lg:pl-2"
+            className="flex flex-col gap-6 lg:pl-2"
           >
             {/* Hero-drops Strip */}
             <div className="flex flex-col gap-3.5">
@@ -984,13 +1012,18 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
             {selectedRound ? (
               selectedRound.heroDrop ? (
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-baseline gap-2.5">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
                     <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                       {selectedRound.heroDrop.dropperName}
                     </h3>
                     <span className="text-sm font-medium text-[#8AB8F1]">
                       {selectedRound.heroDrop.dropperAgent}
                     </span>
+                    {selectedRound.heroDrop.dropperArea && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/10 border border-amber-400/25 text-[11px] font-medium text-amber-300/90 whitespace-nowrap leading-none">
+                        Anchors {selectedRound.heroDrop.dropperArea}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-4 pt-1">
@@ -1067,25 +1100,85 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
               </div>
             )}
 
-            {/* Counter-play Block */}
+            {/* Counter-play Block (strategy-aware) */}
             <div className="flex flex-col gap-2">
               <h3 className="font-display text-2xl font-bold text-white tracking-tight">
                 Counter-play
               </h3>
               <div className="flex items-start gap-2.5">
-                {renderUtilityIcon(counterPlayDisplay.utilityType)}
-                <p className="text-sm sm:text-[15px] text-[#DCE9F6] leading-snug">
-                  {counterPlayDisplay.callout}
-                </p>
+                {counterPlayDisplay.strategyType === 'exploit_weak_anchor' ? (
+                  <Crosshair
+                    className="w-5 h-5 text-[#FBBF24] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  renderUtilityIcon(counterPlayDisplay.utilityType)
+                )}
+                <div className="flex flex-col gap-0.5">
+                  {counterPlayDisplay.strategyType === 'exploit_weak_anchor' && (
+                    <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FBBF24]/90 leading-none">
+                      Exploit weak site
+                    </span>
+                  )}
+                  <p className="text-sm sm:text-[15px] text-[#DCE9F6] leading-snug">
+                    {counterPlayDisplay.callout}
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* 4-Column Frameless KPI Strip */}
+            {/* Compact Frameless Macro Tendency Read */}
+            <div className="flex flex-col gap-1.5 pt-3 border-t border-cyan-500/10">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7D94AB]">
+                Tendency
+              </span>
+              {macroTendency.topAngles.length > 0 ? (
+                <p className="text-xs sm:text-[13px] text-[#C8DAEC] leading-snug">
+                  {macroTendency.topAngles.map((item, idx) => (
+                    <span key={item.area}>
+                      {idx > 0 && <span className="mx-1.5 text-[#546F8A]">·</span>}
+                      <span>{item.area} </span>
+                      <span className="font-semibold text-white tabular-nums">{item.pct}%</span>
+                    </span>
+                  ))}
+                </p>
+              ) : (
+                <p className="text-xs sm:text-[13px] text-[#7D94AB]">—</p>
+              )}
+
+              {macroTendency.avgContactTimeSec !== null && (
+                <p className="text-xs text-[#9FB2C5] tabular-nums leading-snug">
+                  <span>Avg contact {macroTendency.avgContactTimeSec}s</span>
+                  {macroTendency.aggressionProfile && (
+                    <>
+                      <span className="mx-1.5 text-[#546F8A]">·</span>
+                      <span className="text-[#D3E4F8]">{macroTendency.aggressionProfile}</span>
+                    </>
+                  )}
+                  {macroTendency.weakAnchorAreas.length > 0 && (
+                    <>
+                      <span className="mx-1.5 text-[#546F8A]">·</span>
+                      <span>
+                        Weak anchor:{' '}
+                        <span className="font-medium text-amber-300/90">
+                          {macroTendency.weakAnchorAreas[0].area}
+                        </span>
+                      </span>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+
+            {/* 4-Column Frameless KPI Strip with Exact Sample Sizes */}
             <div className="pt-4 border-t border-cyan-500/15 grid grid-cols-4 gap-2 text-center">
               <div className="flex flex-col gap-0.5">
                 <span className="text-[11px] sm:text-xs text-[#8FA5BA]">Buy Rate</span>
                 <span className="font-display text-base sm:text-lg font-bold text-white tabular-nums">
                   {kpiBuyRate}
+                </span>
+                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
+                  {kpiBuyRateSub}
                 </span>
               </div>
 
@@ -1094,12 +1187,18 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                 <span className="font-display text-base sm:text-lg font-bold text-[#6BF0CC] tabular-nums">
                   {kpiDuelWin}
                 </span>
+                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
+                  {kpiDuelWinSub}
+                </span>
               </div>
 
               <div className="flex flex-col gap-0.5">
                 <span className="text-[11px] sm:text-xs text-[#8FA5BA]">Avg Kills</span>
                 <span className="font-display text-base sm:text-lg font-bold text-white tabular-nums">
                   {kpiAvgKills}
+                </span>
+                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
+                  {kpiAvgKillsSub}
                 </span>
               </div>
 
@@ -1111,6 +1210,9 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                   }`}
                 >
                   {kpiOpDeathLoss}
+                </span>
+                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
+                  {kpiOpDeathLossSub}
                 </span>
               </div>
             </div>
