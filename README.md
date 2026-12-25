@@ -1,7 +1,7 @@
 # Parallax — VALORANT Operator Tendency & Sniper Profiler
 
 **Live Demo:** [https://parallax-zeta-hazel.vercel.app](https://parallax-zeta-hazel.vercel.app)  
-**AI Workflow Story (\$1,000 Bonus Track):** [`WORKFLOW.md`](./WORKFLOW.md) · **Data Contract:** [`PROJECT_SPEC.md`](./PROJECT_SPEC.md) · **GRID Parser Docs:** [`parser/README.md`](./parser/README.md)
+**JetBrains AI Workflow:** [`WORKFLOW.md`](./WORKFLOW.md) · **Data Contract:** [`PROJECT_SPEC.md`](./PROJECT_SPEC.md) · **GRID Parser Docs:** [`parser/README.md`](./parser/README.md)
 
 Parallax transforms raw **VCT Americas GRID `.jsonl.zst` telemetry** into an interactive scouting board and shareable coaching briefs—mapping Operator hold tendencies, contact timings, weak-anchor **Hero-Drops**, and counter-utility plans directly in the browser with zero backend uploads.
 
