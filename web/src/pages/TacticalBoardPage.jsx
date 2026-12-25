@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Cloud,
-  Copy,
   Crosshair,
-  FileText,
   Flame,
-  ImageDown,
   Pause,
   Play,
   Radar,
@@ -22,16 +18,12 @@ import {
   Upload,
   Zap,
 } from 'lucide-react'
+import ExportBriefModal from '../components/ExportBriefModal'
 import FileGuideModal from '../components/FileGuideModal'
 import TacticalMapStage from '../components/TacticalMapStage'
 import valorantAgents from '../data/valorantAgents.json'
 import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
-import {
-  copyMarkdownBrief,
-  downloadMarkdownBrief,
-  downloadPngBrief,
-} from '../utils/exportBrief'
 import {
   getActiveCounterPlay,
   getHeroDropRounds,
@@ -154,9 +146,6 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
-  const [copiedMd, setCopiedMd] = useState(false)
-  const [exportError, setExportError] = useState(null)
-  const [exportBusy, setExportBusy] = useState(false)
 
   // Timeline playback state (keyed by active round so round switches start cleanly at utilityTimeSec)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -164,10 +153,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const [timelineState, setTimelineState] = useState({ roundKey: null, time: 0 })
 
   const filtersRef = useRef(null)
-  const exportRef = useRef(null)
   const scrubberRef = useRef(null)
   const draggingRef = useRef(false)
-  const copyTimerRef = useRef(null)
 
   const snipers = useMemo(
     () => (Array.isArray(matchData?.snipers) ? matchData.snipers : []),
@@ -301,20 +288,16 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     return () => cancelAnimationFrame(rafId)
   }, [isPlaying, speedIndex, selectedRound, activeRoundKey, defaultStartTime, timeline.durationSec])
 
-  // Close popovers on outside click / Escape
+  // Close filters popover on outside click / Escape
   useEffect(() => {
     const onDocClick = (e) => {
       if (filtersOpen && filtersRef.current && !filtersRef.current.contains(e.target)) {
         setFiltersOpen(false)
       }
-      if (exportOpen && exportRef.current && !exportRef.current.contains(e.target)) {
-        setExportOpen(false)
-      }
     }
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setFiltersOpen(false)
-        setExportOpen(false)
       }
     }
     document.addEventListener('click', onDocClick)
@@ -323,13 +306,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       document.removeEventListener('click', onDocClick)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [filtersOpen, exportOpen])
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
-    }
-  }, [])
+  }, [filtersOpen])
 
   const activeCounterPlay = useMemo(
     () => getActiveCounterPlay(scopedMatchData, analyticsFilters, selectedRound),
@@ -449,10 +426,6 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
         economy: selectedEconomy,
       },
       kpis,
-      macroTendency,
-      heroDropRounds,
-      activeCounterPlay,
-      selectedRound,
       filteredRounds,
       sniperMap,
     }),
@@ -464,45 +437,10 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       selectedPhase,
       selectedEconomy,
       kpis,
-      macroTendency,
-      heroDropRounds,
-      activeCounterPlay,
-      selectedRound,
       filteredRounds,
       sniperMap,
     ],
   )
-
-  const handleCopyMd = useCallback(async () => {
-    setExportError(null)
-    try {
-      await copyMarkdownBrief(exportParams)
-      setCopiedMd(true)
-      if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
-      copyTimerRef.current = window.setTimeout(() => setCopiedMd(false), 2000)
-    } catch {
-      setExportError('Clipboard access unavailable.')
-    }
-  }, [exportParams])
-
-  const handleDownloadMd = useCallback(() => {
-    setExportError(null)
-    downloadMarkdownBrief(exportParams)
-    setExportOpen(false)
-  }, [exportParams])
-
-  const handleDownloadPng = useCallback(async () => {
-    setExportError(null)
-    setExportBusy(true)
-    try {
-      await downloadPngBrief(exportParams)
-      setExportOpen(false)
-    } catch {
-      setExportError('Unable to export PNG brief.')
-    } finally {
-      setExportBusy(false)
-    }
-  }, [exportParams])
 
   const activeFiltersCount =
     (selectedPhase !== 'ALL' ? 1 : 0) +
@@ -629,65 +567,19 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                 File guide
               </button>
 
-              <div ref={exportRef} className="relative">
-                <button
-                  type="button"
-                  aria-haspopup="menu"
-                  aria-expanded={exportOpen}
-                  onClick={() => setExportOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium text-[#D3E4F8] hover:text-[#6BF0CC] transition-colors cursor-pointer"
-                >
-                  <span>Export</span>
-                  <Share className="w-4 h-4" aria-hidden="true" />
-                </button>
-
-                {exportOpen && (
-                  <div
-                    role="menu"
-                    aria-label="Export scouting brief"
-                    className="absolute right-0 top-full mt-1.5 w-56 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-cyan-500/20 shadow-2xl p-1.5 z-50 flex flex-col gap-1"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={handleCopyMd}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
-                    >
-                      {copiedMd ? (
-                        <Check className="w-4 h-4 text-[#6BF0CC] shrink-0" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-4 h-4 text-[#6BF0CC] shrink-0" aria-hidden="true" />
-                      )}
-                      <span>{copiedMd ? 'Copied!' : 'Copy Markdown Brief'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={handleDownloadMd}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
-                    >
-                      <FileText className="w-4 h-4 text-[#8AB8F1] shrink-0" aria-hidden="true" />
-                      <span>Download .md Brief</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={exportBusy}
-                      onClick={handleDownloadPng}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] disabled:opacity-60 transition-colors cursor-pointer"
-                    >
-                      <ImageDown className="w-4 h-4 text-[#FF9B38] shrink-0" aria-hidden="true" />
-                      <span>{exportBusy ? 'Rendering PNG…' : 'Download .png Brief'}</span>
-                    </button>
-
-                    {exportError && (
-                      <p className="px-3 py-1 text-[11px] text-[#FFB4AB]">{exportError}</p>
-                    )}
-                  </div>
-                )}
-              </div>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={exportOpen}
+                onClick={() => {
+                  setFiltersOpen(false)
+                  setExportOpen(true)
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium text-[#D3E4F8] hover:text-[#6BF0CC] transition-colors cursor-pointer"
+              >
+                <span>Export</span>
+                <Share className="w-4 h-4" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
@@ -1380,6 +1272,13 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
           </div>
         </footer>
       </div>
+
+      {/* Export Coach Brief Modal (Page 5 port) */}
+      <ExportBriefModal
+        isOpen={exportOpen}
+        onClose={() => setExportOpen(false)}
+        exportParams={exportParams}
+      />
 
       {/* File Guide Modal opened directly from Page 3 */}
       <FileGuideModal
