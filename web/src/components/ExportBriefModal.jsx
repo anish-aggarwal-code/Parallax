@@ -1,0 +1,500 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, Copy, Download, ImageDown, Loader2, X } from 'lucide-react'
+import {
+  buildBriefFilename,
+  buildFullSeriesFilename,
+  buildFullSeriesMarkdown,
+  buildMarkdownBrief,
+  downloadPngBrief,
+  renderPngBriefBlob,
+  triggerBlobDownload,
+} from '../utils/exportBrief'
+
+const EMPTY_FILTERS = {}
+const EMPTY_ROUNDS = []
+
+function formatScopeLabel(value, fallback) {
+  if (!value || String(value).trim().toLowerCase() === 'all') return fallback
+  const s = String(value).trim()
+  if (s.toLowerCase() === 'full-buy') return 'Full Buy'
+  if (s.toLowerCase() === 'hero-drop') return 'Hero-Drop'
+  if (s.toLowerCase() === 'post-plant') return 'Post-Plant'
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
+  const [format, setFormat] = useState('md') // 'md' | 'png'
+  const [mdScope, setMdScope] = useState('current') // 'current' | 'full'
+  const [copied, setCopied] = useState(false)
+  const [busyPng, setBusyPng] = useState(false)
+  const [status, setStatus] = useState({
+    text: 'Ready to export filtered coach brief.',
+    tone: 'muted', // 'muted' | 'ok' | 'error'
+  })
+  const [pngState, setPngState] = useState({
+    key: null,
+    url: null,
+    blob: null,
+    error: null,
+  })
+
+  const mdRef = useRef(null)
+  const statusTimerRef = useRef(null)
+  const activeUrlRef = useRef(null)
+
+  const matchData = exportParams?.matchData
+  const filters = exportParams?.filters ?? EMPTY_FILTERS
+  const filteredRounds = Array.isArray(exportParams?.filteredRounds)
+    ? exportParams.filteredRounds
+    : EMPTY_ROUNDS
+  const sniperMap = exportParams?.sniperMap ?? EMPTY_FILTERS
+
+  const opponentTeam = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
+  const mapLabel = formatScopeLabel(filters.map, 'All Maps')
+  const sideNorm = String(filters.side || 'all').trim().toLowerCase()
+  const sideLabel =
+    sideNorm === 'defense' ? 'Defense' : sideNorm === 'attack' ? 'Attack' : 'Both Sides'
+  const sideTextColor =
+    sideNorm === 'defense'
+      ? 'text-[#6FE6C8]'
+      : sideNorm === 'attack'
+        ? 'text-[#FFB4AB]'
+        : 'text-[#D3E4F8]'
+  const sniperLabel =
+    filters.sniperId && String(filters.sniperId).trim().toLowerCase() !== 'all'
+      ? sniperMap[filters.sniperId]?.name || filters.sniperId
+      : 'All Snipers'
+  const phaseLabel = formatScopeLabel(filters.phase, 'All Phases')
+  const economyLabel = formatScopeLabel(filters.economy, 'All Economy')
+
+  const isFullSeries = format === 'md' && mdScope === 'full'
+
+  const seriesOpRoundCount = useMemo(
+    () => (Array.isArray(matchData?.rounds) ? matchData.rounds.length : 0),
+    [matchData],
+  )
+
+  const mdFilename = useMemo(
+    () =>
+      mdScope === 'full'
+        ? buildFullSeriesFilename(matchData)
+        : buildBriefFilename(matchData, filters, 'md'),
+    [mdScope, matchData, filters],
+  )
+  const pngFilename = useMemo(
+    () => buildBriefFilename(matchData, filters, 'png'),
+    [matchData, filters],
+  )
+  const currentMarkdownText = useMemo(
+    () => (exportParams ? buildMarkdownBrief(exportParams) : ''),
+    [exportParams],
+  )
+  const markdownText = useMemo(() => {
+    if (mdScope === 'full') return matchData ? buildFullSeriesMarkdown(matchData) : ''
+    return currentMarkdownText
+  }, [mdScope, matchData, currentMarkdownText])
+
+  const renderKey = useMemo(() => {
+    if (!isOpen || format !== 'png' || !exportParams) return null
+    return `${pngFilename}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => r.roundNumber).join(',')}`
+  }, [
+    isOpen,
+    format,
+    exportParams,
+    pngFilename,
+    filteredRounds,
+    currentMarkdownText,
+    isSynthetic,
+    filters.sniperId,
+    filters.phase,
+    filters.economy,
+  ])
+
+  const resetStatusLater = useCallback((nextText, tone = 'ok', delayMs = 2400) => {
+    setStatus({ text: nextText, tone })
+    if (statusTimerRef.current) window.clearTimeout(statusTimerRef.current)
+    statusTimerRef.current = window.setTimeout(() => {
+      setStatus({ text: 'Ready to export filtered coach brief.', tone: 'muted' })
+      setCopied(false)
+    }, delayMs)
+  }, [])
+
+  // Close on Escape
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape' && typeof onClose === 'function') {
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, onClose])
+
+  // Reset Markdown scroll position to top when modal opens or scope switches
+  useEffect(() => {
+    if (isOpen && mdRef.current) {
+      mdRef.current.scrollTop = 0
+    }
+  }, [isOpen, format, mdScope])
+
+  // Generate live HiDPI PNG preview when PNG tab is active
+  useEffect(() => {
+    if (!isOpen || format !== 'png' || !exportParams || !renderKey) return undefined
+    let cancelled = false
+
+    renderPngBriefBlob(exportParams)
+      .then((blob) => {
+        if (cancelled) return
+        const nextUrl = URL.createObjectURL(blob)
+        if (activeUrlRef.current) {
+          URL.revokeObjectURL(activeUrlRef.current)
+        }
+        activeUrlRef.current = nextUrl
+        setPngState({ key: renderKey, url: nextUrl, blob, error: null })
+      })
+      .catch(() => {
+        if (cancelled) return
+        setPngState({
+          key: renderKey,
+          url: null,
+          blob: null,
+          error: 'Unable to render PNG scouting card preview.',
+        })
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [isOpen, format, exportParams, renderKey])
+
+  // Clean up object URLs and timers on unmount
+  useEffect(() => {
+    return () => {
+      if (statusTimerRef.current) window.clearTimeout(statusTimerRef.current)
+      if (activeUrlRef.current) {
+        URL.revokeObjectURL(activeUrlRef.current)
+        activeUrlRef.current = null
+      }
+    }
+  }, [])
+
+  const handleClose = useCallback(() => {
+    if (statusTimerRef.current) window.clearTimeout(statusTimerRef.current)
+    setCopied(false)
+    setStatus({ text: 'Ready to export filtered coach brief.', tone: 'muted' })
+    if (typeof onClose === 'function') onClose()
+  }, [onClose])
+
+  const handleCopyMarkdown = useCallback(async () => {
+    if (!exportParams) return
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(markdownText)
+        setCopied(true)
+        resetStatusLater('Copied Markdown to clipboard!', 'ok')
+        return
+      } catch {
+        // Fall through to selection feedback
+      }
+    }
+    mdRef.current?.select()
+    resetStatusLater(
+      'Clipboard unavailable — text selected for manual copy (Ctrl/Cmd+C).',
+      'error',
+      3500,
+    )
+  }, [exportParams, markdownText, resetStatusLater])
+
+  const handleDownloadMarkdown = useCallback(() => {
+    if (!exportParams) return
+    const blob = new Blob([markdownText], { type: 'text/markdown;charset=utf-8' })
+    triggerBlobDownload(blob, mdFilename)
+    resetStatusLater(`Downloaded ${mdFilename}`, 'ok')
+  }, [exportParams, markdownText, mdFilename, resetStatusLater])
+
+  const handleDownloadPng = useCallback(async () => {
+    if (!exportParams) return
+    setBusyPng(true)
+    setStatus({ text: 'Preparing 2x HiDPI PNG card…', tone: 'muted' })
+    try {
+      if (pngState.key === renderKey && pngState.blob) {
+        triggerBlobDownload(pngState.blob, pngFilename)
+      } else {
+        await downloadPngBrief(exportParams)
+      }
+      resetStatusLater(`Downloaded ${pngFilename}`, 'ok')
+    } catch {
+      resetStatusLater('Unable to export PNG scouting card.', 'error', 3500)
+    } finally {
+      setBusyPng(false)
+    }
+  }, [exportParams, pngState.key, pngState.blob, renderKey, pngFilename, resetStatusLater])
+
+  if (!isOpen) return null
+
+  const pngLoading = format === 'png' && pngState.key !== renderKey
+  const currentPngUrl = pngState.key === renderKey ? pngState.url : null
+  const currentPngError = pngState.key === renderKey ? pngState.error : null
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-[#000F1D]/72 backdrop-blur-[4px] flex items-center justify-center p-4 md:p-6"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose()
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-modal-title"
+        className="relative w-full max-w-5xl max-h-[88vh] rounded-lg bg-[#0B1D2B]/96 border border-[#3D4945]/60 shadow-2xl flex flex-col overflow-hidden"
+      >
+        {/* Modal Header */}
+        <header className="px-6 py-4 border-b border-[#3D4945]/45 flex flex-wrap items-center justify-between gap-4 shrink-0">
+          <div className="flex flex-wrap items-center gap-4">
+            <h2
+              id="export-modal-title"
+              className="font-display text-2xl font-bold text-[#D3E4F8] tracking-tight leading-none"
+            >
+              Export Coach Brief
+            </h2>
+
+            {/* Segmented Tab Switcher */}
+            <div
+              role="tablist"
+              aria-label="Export format"
+              className="inline-flex items-center rounded bg-[#10212F] p-1 border border-[#3D4945]/45"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={format === 'md'}
+                onClick={() => setFormat('md')}
+                className={`px-2.5 py-1.5 rounded-sm text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  format === 'md'
+                    ? 'bg-[#6FE6C8] text-[#00382D] font-semibold'
+                    : 'text-[#BCCAC4] hover:text-[#D3E4F8]'
+                }`}
+              >
+                Markdown (.md)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={format === 'png'}
+                onClick={() => setFormat('png')}
+                className={`px-2.5 py-1.5 rounded-sm text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  format === 'png'
+                    ? 'bg-[#6FE6C8] text-[#00382D] font-semibold'
+                    : 'text-[#BCCAC4] hover:text-[#D3E4F8]'
+                }`}
+              >
+                PNG Card (.png)
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-sm font-medium text-[#BCCAC4] hover:text-[#D3E4F8] hover:bg-[#1B2C3A] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#6FE6C8]"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+            <span>Close</span>
+          </button>
+        </header>
+
+        {/* Export Scope Summary Strip */}
+        <div
+          aria-label="Active export scope"
+          className="px-6 py-2.5 bg-[#10212F]/75 border-b border-[#3D4945]/35 flex flex-wrap items-center justify-between gap-2 shrink-0"
+        >
+          {isFullSeries ? (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span className="font-bold text-[#D3E4F8]">{opponentTeam}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#6FE6C8] font-medium">Full Series</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#BCCAC4]">All Maps</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#BCCAC4]">Both Sides</span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span className="font-bold text-[#D3E4F8]">{opponentTeam}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#D3E4F8]">{mapLabel}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className={`font-medium ${sideTextColor}`}>{sideLabel}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#BCCAC4]">{sniperLabel}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#BCCAC4]">{phaseLabel}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#BCCAC4]">{economyLabel}</span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <span className="font-mono text-xs text-[#A6FFE6] tabular-nums">
+              {isFullSeries
+                ? `${seriesOpRoundCount} ${seriesOpRoundCount === 1 ? 'round' : 'rounds'} total`
+                : `${filteredRounds.length} ${filteredRounds.length === 1 ? 'round' : 'rounds'} matched`}
+            </span>
+            {isSynthetic ? (
+              <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/60 border border-[#A0CAFF]/40 font-mono text-[11px] font-medium tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
+                SAMPLE DATA
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/45 font-mono text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
+                GRID VCT DATA
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Scrollable Modal Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-4">
+          {format === 'md' ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-[#BCCAC4] font-medium">
+                    Discord &amp; Notion-ready Markdown Brief
+                  </span>
+
+                  <div
+                    role="tablist"
+                    aria-label="Markdown scope"
+                    className="inline-flex items-center rounded bg-[#10212F] p-0.5 border border-[#3D4945]/45"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mdScope === 'current'}
+                      onClick={() => setMdScope('current')}
+                      className={`px-2 py-1 rounded-sm text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        mdScope === 'current'
+                          ? 'bg-[#1B2C3A] text-[#6FE6C8] font-semibold'
+                          : 'text-[#9FB2C5] hover:text-[#D3E4F8]'
+                      }`}
+                    >
+                      Current View
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={mdScope === 'full'}
+                      onClick={() => setMdScope('full')}
+                      className={`px-2 py-1 rounded-sm text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                        mdScope === 'full'
+                          ? 'bg-[#1B2C3A] text-[#6FE6C8] font-semibold'
+                          : 'text-[#9FB2C5] hover:text-[#D3E4F8]'
+                      }`}
+                    >
+                      Full Series
+                    </button>
+                  </div>
+                </div>
+
+                <span className="font-mono text-xs text-[#9FB2C5]">{mdFilename}</span>
+              </div>
+              <textarea
+                ref={mdRef}
+                readOnly
+                value={markdownText}
+                aria-label="Markdown coach brief output"
+                rows={16}
+                className="w-full min-h-[340px] max-h-[50vh] rounded-sm bg-[#000F1D] border border-[#3D4945]/55 p-4 font-mono text-[13px] text-[#D3E4F8] leading-relaxed focus-visible:outline-2 focus-visible:outline-[#6FE6C8] resize-none overflow-y-auto"
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+                <span className="text-[#BCCAC4] font-medium">
+                  HiDPI Scouting Card Preview (2x · 2400px export width)
+                </span>
+                <span className="font-mono text-xs text-[#9FB2C5]">{pngFilename}</span>
+              </div>
+
+              <div className="w-full max-h-[54vh] rounded-sm border border-[#3D4945]/45 bg-[#000F1D] p-2.5 md:p-3 flex items-center justify-center overflow-hidden">
+                {pngLoading ? (
+                  <div className="flex items-center gap-2.5 text-sm text-[#9FB2C5] py-20">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#6FE6C8]" aria-hidden="true" />
+                    <span>Rendering 2x HiDPI scouting card…</span>
+                  </div>
+                ) : currentPngError ? (
+                  <p className="text-sm text-[#FFB4AB] py-16">{currentPngError}</p>
+                ) : currentPngUrl ? (
+                  <img
+                    src={currentPngUrl}
+                    alt={`${opponentTeam} ${mapLabel} ${sideLabel} scouting brief card`}
+                    className="max-h-[50vh] w-full object-contain mx-auto rounded-sm border border-white/10 shadow-2xl"
+                  />
+                ) : null}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <footer className="px-6 py-3.5 border-t border-[#3D4945]/45 bg-[#000F1D]/45 flex flex-wrap items-center justify-between gap-4 shrink-0">
+          <p
+            role="status"
+            aria-live="polite"
+            className={`text-sm flex-1 min-w-[200px] ${
+              status.tone === 'ok'
+                ? 'text-[#6FE6C8]'
+                : status.tone === 'error'
+                  ? 'text-[#FFB4AB]'
+                  : 'text-[#BCCAC4]'
+            }`}
+          >
+            {status.text}
+          </p>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {format === 'md' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleCopyMarkdown}
+                  className="inline-flex items-center gap-1.5 px-4 min-h-10 rounded-sm bg-[#1B2C3A] border border-[#3D4945]/75 text-[#D3E4F8] text-sm font-semibold hover:border-[#6FE6C8]/60 hover:text-[#6FE6C8] transition-colors cursor-pointer"
+                >
+                  {copied ? (
+                    <Check className="w-4 h-4 text-[#6FE6C8]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>{copied ? 'Copied!' : 'Copy Markdown'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadMarkdown}
+                  className="inline-flex items-center gap-1.5 px-4 min-h-10 rounded-sm bg-[#6FE6C8] text-[#00382D] text-sm font-bold hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  <Download className="w-4 h-4" aria-hidden="true" />
+                  <span>Download .md</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                disabled={busyPng || pngLoading || Boolean(currentPngError)}
+                onClick={handleDownloadPng}
+                className="inline-flex items-center gap-1.5 px-4 min-h-10 rounded-sm bg-[#6FE6C8] text-[#00382D] text-sm font-bold hover:opacity-90 disabled:opacity-45 disabled:pointer-events-none transition-opacity cursor-pointer"
+              >
+                <ImageDown className="w-4 h-4" aria-hidden="true" />
+                <span>{busyPng ? 'Downloading…' : 'Download .png'}</span>
+              </button>
+            )}
+          </div>
+        </footer>
+      </section>
+    </div>
+  )
+}

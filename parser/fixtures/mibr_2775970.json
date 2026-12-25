@@ -1,0 +1,588 @@
+{
+  "meta": {
+    "opponentTeam": "MIBR (1)",
+    "matchLabel": "VCT Americas - Stage 1 2025 (Regular Season: Group B) · 2025-04-06",
+    "isSynthetic": false,
+    "maps": [
+      "Pearl",
+      "Lotus",
+      "Haven"
+    ],
+    "mapRoundTotals": {
+      "Pearl": {
+        "attack": 12,
+        "defense": 10
+      },
+      "Lotus": {
+        "attack": 14,
+        "defense": 14
+      },
+      "Haven": {
+        "attack": 12,
+        "defense": 12
+      }
+    }
+  },
+  "snipers": [
+    {
+      "playerId": "14",
+      "name": "aspas",
+      "agent": "Jett",
+      "opRounds": 9,
+      "buyRatePct": 12.2,
+      "openingWinPct": 66.7,
+      "avgKillsPerOpRound": 0.56,
+      "opDeathRoundLossPct": 100.0
+    },
+    {
+      "playerId": "2837",
+      "name": "artzin",
+      "agent": "Breach",
+      "opRounds": 2,
+      "buyRatePct": 2.7,
+      "openingWinPct": 50.0,
+      "avgKillsPerOpRound": 0.5,
+      "opDeathRoundLossPct": 100.0
+    }
+  ],
+  "rounds": [
+    {
+      "roundNumber": 15,
+      "sniperId": "14",
+      "map": "Pearl",
+      "side": "defense",
+      "phase": "mid",
+      "economy": "hero-drop",
+      "targetArea": "B Screen",
+      "position": {
+        "x": 7.8,
+        "y": 39.99
+      },
+      "sightlineEnd": {
+        "x": 5.8,
+        "y": 67.2
+      },
+      "outcome": "death",
+      "timeSec": 15.0,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke B Screen before crossing B Main; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 6.9,
+          "y": 52.23
+        },
+        "repeekPos": {
+          "x": 5.8,
+          "y": 67.2
+        }
+      },
+      "note": "aspas held B Screen on defender side.",
+      "heroDrop": {
+        "dropperName": "artzin",
+        "dropperAgent": "KAY/O",
+        "droppedWeapon": "Operator",
+        "keptWeapon": "Stinger",
+        "dropperArea": "B Site",
+        "dropperPosition": {
+          "x": 24.2,
+          "y": 38.73
+        }
+      }
+    },
+    {
+      "roundNumber": 18,
+      "sniperId": "14",
+      "map": "Pearl",
+      "side": "defense",
+      "phase": "mid",
+      "economy": "full-buy",
+      "targetArea": "A Site",
+      "position": {
+        "x": 89.41,
+        "y": 35.38
+      },
+      "sightlineEnd": {
+        "x": 80.23,
+        "y": 47.74
+      },
+      "outcome": "death",
+      "timeSec": 30.0,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke A Site before crossing A Link; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 85.28,
+          "y": 40.94
+        },
+        "repeekPos": {
+          "x": 80.23,
+          "y": 47.74
+        }
+      },
+      "note": "aspas held A Site on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 4,
+      "sniperId": "14",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "post-plant",
+      "economy": "full-buy",
+      "targetArea": "C Main",
+      "position": {
+        "x": 27.54,
+        "y": 54.81
+      },
+      "sightlineEnd": {
+        "x": 51.75,
+        "y": 60.68
+      },
+      "outcome": "kill",
+      "timeSec": 66.0,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke C Main before crossing B Pillars; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 38.43,
+          "y": 57.45
+        },
+        "repeekPos": {
+          "x": 51.75,
+          "y": 60.68
+        }
+      },
+      "note": "aspas held C Main on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 5,
+      "sniperId": "14",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "mid",
+      "economy": "full-buy",
+      "targetArea": "A Top",
+      "position": {
+        "x": 84.68,
+        "y": 22.08
+      },
+      "sightlineEnd": {
+        "x": 80.79,
+        "y": 27.73
+      },
+      "outcome": "kill",
+      "timeSec": 29.0,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke A Top before crossing A Top; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 82.93,
+          "y": 24.62
+        },
+        "repeekPos": {
+          "x": 80.79,
+          "y": 27.73
+        }
+      },
+      "note": "aspas held A Top on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 6,
+      "sniperId": "14",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "post-plant",
+      "economy": "full-buy",
+      "targetArea": "C Waterfall",
+      "position": {
+        "x": 31.0,
+        "y": 42.83
+      },
+      "sightlineEnd": {
+        "x": 42.72,
+        "y": 36.28
+      },
+      "outcome": "kill",
+      "timeSec": 59.0,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke C Waterfall before crossing C Link; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 36.27,
+          "y": 39.88
+        },
+        "repeekPos": {
+          "x": 42.72,
+          "y": 36.28
+        }
+      },
+      "note": "aspas held C Waterfall on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 7,
+      "sniperId": "14",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "opening",
+      "economy": "full-buy",
+      "targetArea": "A Main",
+      "position": {
+        "x": 73.32,
+        "y": 44.57
+      },
+      "sightlineEnd": {
+        "x": 73.97,
+        "y": 65.78
+      },
+      "outcome": "trade",
+      "timeSec": 6.0,
+      "killsInRound": 0,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke A Main before crossing A Root; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 6.0,
+        "utilityPos": {
+          "x": 73.61,
+          "y": 54.11
+        },
+        "repeekPos": {
+          "x": 73.97,
+          "y": 65.78
+        }
+      },
+      "note": "aspas held A Main on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 8,
+      "sniperId": "2837",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "opening",
+      "economy": "full-buy",
+      "targetArea": "A Tree",
+      "position": {
+        "x": 84.8,
+        "y": 48.99
+      },
+      "sightlineEnd": {
+        "x": 82.26,
+        "y": 61.7
+      },
+      "outcome": "trade",
+      "timeSec": 10.0,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke A Tree before crossing A Rubble; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 83.66,
+          "y": 54.71
+        },
+        "repeekPos": {
+          "x": 82.26,
+          "y": 61.7
+        }
+      },
+      "note": "artzin held A Tree on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 9,
+      "sniperId": "2837",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "opening",
+      "economy": "full-buy",
+      "targetArea": "A Tree",
+      "position": {
+        "x": 82.65,
+        "y": 48.26
+      },
+      "sightlineEnd": {
+        "x": 84.35,
+        "y": 57.86
+      },
+      "outcome": "death",
+      "timeSec": 8.0,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke A Tree before crossing A Rubble; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 83.42,
+          "y": 52.58
+        },
+        "repeekPos": {
+          "x": 84.35,
+          "y": 57.86
+        }
+      },
+      "note": "artzin held A Tree on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 10,
+      "sniperId": "14",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "post-plant",
+      "economy": "full-buy",
+      "targetArea": "A Site",
+      "position": {
+        "x": 78.48,
+        "y": 40.29
+      },
+      "sightlineEnd": {
+        "x": 86.07,
+        "y": 39.77
+      },
+      "outcome": "kill",
+      "timeSec": 60.0,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "counterPlay": {
+        "callout": "Smoke A Site before crossing A Site; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 81.9,
+          "y": 40.06
+        },
+        "repeekPos": {
+          "x": 86.07,
+          "y": 39.77
+        }
+      },
+      "note": "aspas held A Site on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 18,
+      "sniperId": "14",
+      "map": "Haven",
+      "side": "defense",
+      "phase": "opening",
+      "economy": "full-buy",
+      "targetArea": "C Site",
+      "position": {
+        "x": 42.8,
+        "y": 80.62
+      },
+      "sightlineEnd": {
+        "x": 67.47,
+        "y": 82.62
+      },
+      "outcome": "kill",
+      "timeSec": 6.0,
+      "killsInRound": 1,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke C Site before crossing C Lobby; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 6.0,
+        "utilityPos": {
+          "x": 53.9,
+          "y": 81.52
+        },
+        "repeekPos": {
+          "x": 67.47,
+          "y": 82.62
+        }
+      },
+      "note": "aspas held C Site on defender side.",
+      "heroDrop": null
+    },
+    {
+      "roundNumber": 19,
+      "sniperId": "14",
+      "map": "Haven",
+      "side": "defense",
+      "phase": "mid",
+      "economy": "full-buy",
+      "targetArea": "C Site",
+      "position": {
+        "x": 35.54,
+        "y": 79.71
+      },
+      "sightlineEnd": {
+        "x": 30.37,
+        "y": 69.02
+      },
+      "outcome": "death",
+      "timeSec": 20.0,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "counterPlay": {
+        "callout": "Smoke C Site before crossing C Link; deny the defensive Operator angle.",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8.0,
+        "utilityPos": {
+          "x": 33.21,
+          "y": 74.9
+        },
+        "repeekPos": {
+          "x": 30.37,
+          "y": 69.02
+        }
+      },
+      "note": "aspas held C Site on defender side.",
+      "heroDrop": null
+    }
+  ],
+  "counterPlan": {
+    "Pearl_attack": {
+      "highRiskAngles": [],
+      "utilityCounters": [],
+      "ecoPunish": []
+    },
+    "Pearl_defense": {
+      "highRiskAngles": [
+        {
+          "area": "A Site",
+          "frequencyPct": 50.0,
+          "severity": "high"
+        },
+        {
+          "area": "B Screen",
+          "frequencyPct": 50.0,
+          "severity": "high"
+        }
+      ],
+      "utilityCounters": [
+        {
+          "type": "Smoke",
+          "target": "A Site Operator angle",
+          "timing": "Before first contact"
+        },
+        {
+          "type": "Smoke",
+          "target": "B Screen Operator angle",
+          "timing": "Before first contact"
+        }
+      ],
+      "ecoPunish": [
+        "Pressure A Site when the Operator is isolated.",
+        "Pressure B Screen when the Operator is isolated."
+      ]
+    },
+    "Lotus_attack": {
+      "highRiskAngles": [],
+      "utilityCounters": [],
+      "ecoPunish": []
+    },
+    "Lotus_defense": {
+      "highRiskAngles": [
+        {
+          "area": "A Tree",
+          "frequencyPct": 28.6,
+          "severity": "medium"
+        },
+        {
+          "area": "A Main",
+          "frequencyPct": 14.3,
+          "severity": "medium"
+        },
+        {
+          "area": "A Site",
+          "frequencyPct": 14.3,
+          "severity": "medium"
+        },
+        {
+          "area": "A Top",
+          "frequencyPct": 14.3,
+          "severity": "medium"
+        },
+        {
+          "area": "C Main",
+          "frequencyPct": 14.3,
+          "severity": "medium"
+        },
+        {
+          "area": "C Waterfall",
+          "frequencyPct": 14.3,
+          "severity": "medium"
+        }
+      ],
+      "utilityCounters": [
+        {
+          "type": "Smoke",
+          "target": "A Tree Operator angle",
+          "timing": "Before first contact"
+        },
+        {
+          "type": "Smoke",
+          "target": "A Main Operator angle",
+          "timing": "Before first contact"
+        },
+        {
+          "type": "Smoke",
+          "target": "A Site Operator angle",
+          "timing": "Before first contact"
+        }
+      ],
+      "ecoPunish": [
+        "Pressure A Tree when the Operator is isolated.",
+        "Pressure A Main when the Operator is isolated."
+      ]
+    },
+    "Haven_attack": {
+      "highRiskAngles": [],
+      "utilityCounters": [],
+      "ecoPunish": []
+    },
+    "Haven_defense": {
+      "highRiskAngles": [
+        {
+          "area": "C Site",
+          "frequencyPct": 100.0,
+          "severity": "high"
+        }
+      ],
+      "utilityCounters": [
+        {
+          "type": "Smoke",
+          "target": "C Site Operator angle",
+          "timing": "Before first contact"
+        }
+      ],
+      "ecoPunish": [
+        "Pressure C Site when the Operator is isolated."
+      ]
+    }
+  }
+}
