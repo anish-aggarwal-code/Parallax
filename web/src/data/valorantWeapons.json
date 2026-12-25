@@ -7,5 +7,9 @@
   "Shorty": "/assets/weapons/shorty.png",
   "Spectre": "/assets/weapons/spectre.png",
   "Marshal": "/assets/weapons/marshal.png",
-  "Outlaw": "/assets/weapons/outlaw.png"
+  "Outlaw": "/assets/weapons/outlaw.png",
+  "Stinger": "/assets/weapons/stinger.png",
+  "Bucky": "/assets/weapons/bucky.png",
+  "Judge": "/assets/weapons/judge.png",
+  "Ares": "/assets/weapons/ares.png"
 }

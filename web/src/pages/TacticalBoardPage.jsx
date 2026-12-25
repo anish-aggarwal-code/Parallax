@@ -524,7 +524,16 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const keptWeaponName = selectedRound?.heroDrop?.keptWeapon || 'Sheriff'
   const keptWeaponIcon = valorantWeapons[keptWeaponName] || valorantWeapons.Sheriff
   const operatorIcon = valorantWeapons.Operator
-  const isLargerSecondary = ['Operator', 'Marshal', 'Outlaw', 'Spectre'].includes(keptWeaponName)
+  const isLargerSecondary = [
+    'Operator',
+    'Marshal',
+    'Outlaw',
+    'Spectre',
+    'Stinger',
+    'Bucky',
+    'Judge',
+    'Ares',
+  ].includes(keptWeaponName)
 
   return (
     <div className="relative min-h-screen flex bg-[#021022] text-[#D3E4F8] overflow-x-hidden">

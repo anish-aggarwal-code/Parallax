@@ -37,7 +37,7 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   - `opponentWonRound` (boolean)
   - `counterPlay`: `{ callout, strategyType, utilityType, utilityTimeSec, utilityPos, repeekPos }`, where `strategyType` is `"utility_deny" | "exploit_weak_anchor"`, `utilityType` is `"smoke" | "flash" | "recon" | "molly"`, `utilityTimeSec` is a number, and both positions use `{ x, y }` coordinates strictly within `0–100`
   - `note` (string)
-  - `heroDrop`: `{ dropperName, dropperAgent, dropperArea, dropperPosition, droppedWeapon: "Operator", keptWeapon: "Sheriff" | "Classic" | "Ghost" }` on `hero-drop` rounds, or `null` on `full-buy` rounds; `dropperArea` names the dropper's real map site/zone and `dropperPosition` is its matching callout coordinate (`{ x, y }`, strictly within `0–100`)
+  - `heroDrop`: `{ dropperName, dropperAgent, dropperArea, dropperPosition, droppedWeapon: "Operator", keptWeapon: "Judge" | "Spectre" | "Ares" | "Marshal" | "Stinger" | "Bucky" | "Sheriff" | "Ghost" | "Frenzy" | "Shorty" | "Classic" }` on `hero-drop` rounds, or `null` on `full-buy` rounds; only non-Tier-1 kept weapons qualify, `dropperArea` names the dropper's real map site/zone, and `dropperPosition` is its matching callout coordinate (`{ x, y }`, strictly within `0–100`)
 - **`counterPlan`** *(object)*:
   - Keyed by `[map]_[side]` (e.g., `Pearl_defense`), containing:
     - `highRiskAngles`: `[{ area, frequencyPct, severity }]`

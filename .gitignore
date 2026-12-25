@@ -4,3 +4,9 @@ web/dist/
 3d-prep/
 .DS_Store
 .env
+parser/.venv/
+parser/fixtures/*.zst
+parser/fixtures/*.jsonl
+parser/output/*.json
+__pycache__/
+*.pyc
