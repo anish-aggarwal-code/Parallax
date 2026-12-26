@@ -1,387 +1,151 @@
 import * as THREE from 'three'
 
-const GLSL_VORONOI_CAUSTICS = /* glsl */ `
-  float voronoiCaustic(vec2 p, float t) {
-    vec2 n = floor(p);
-    vec2 f = fract(p);
-    float minDist = 8.0;
-    for (int j = -1; j <= 1; j++) {
-      for (int i = -1; i <= 1; i++) {
-        vec2 g = vec2(float(i), float(j));
-        vec2 cell = n + g;
-        vec2 rnd = vec2(
-          fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453123),
-          fract(sin(dot(cell, vec2(269.5, 183.3))) * 43758.5453123)
-        );
-        rnd = 0.5 + 0.42 * sin(t + 6.2831853 * rnd);
-        vec2 diff = g + rnd - f;
-        minDist = min(minDist, dot(diff, diff));
-      }
-    }
-    return smoothstep(0.26, 0.94, sqrt(max(minDist, 0.0)));
+const GLSL_LIGHT_FIELD = /* glsl */ `
+  vec3 srgbToLinear(vec3 c) {
+    return pow(max(c, vec3(0.0)), vec3(2.2));
   }
 
-  float layeredCaustic(vec2 uv, float t) {
-    float c1 = voronoiCaustic(uv * 3.8 + vec2(t * 0.14, -t * 0.09), t * 0.85);
-    float c2 = voronoiCaustic(uv * 5.6 - vec2(t * 0.11, t * 0.15), t * 0.65 + 2.1);
-    return clamp(pow(c1 * 0.56 + c2 * 0.54, 1.5), 0.0, 1.0);
+  float hash12(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   }
 
-  float softNoise(vec2 p) {
+  float valueNoise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
     f = f * f * (3.0 - 2.0 * f);
-    float a = fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
-    float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);
-    float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
-    float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);
+    float a = hash12(i);
+    float b = hash12(i + vec2(1.0, 0.0));
+    float c = hash12(i + vec2(0.0, 1.0));
+    float d = hash12(i + vec2(1.0, 1.0));
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  float waveField(float angle, float t) {
+    float lowNoise = valueNoise(vec2(angle * 2.7 + t * 0.07, 1.4 + cos(angle * 2.1)));
+    float midNoise = valueNoise(vec2(angle * 6.3 - t * 0.11, 3.2 + sin(angle * 4.7)));
+    float lowWave = sin(angle * 8.4 + t * 0.22 + (lowNoise - 0.5) * 2.1);
+    float midWave = sin(angle * 17.8 - t * 0.31 + (midNoise - 0.5) * 2.6);
+    float fineWave = sin(angle * 31.2 + t * 0.18 + lowWave * 0.82);
+    return clamp(0.5 + lowWave * 0.21 + midWave * 0.14 + fineWave * 0.07 + (lowNoise - 0.5) * 0.16, 0.0, 1.0);
+  }
+
+  float lightAngle(vec2 uv, vec2 resolution, vec2 lightSrc) {
+    vec2 delta = (uv - lightSrc) * vec2(resolution.x / max(resolution.y, 1.0), 1.0);
+    return atan(delta.y, delta.x);
+  }
+
+  float gaussian(float value, float width) {
+    float scaled = value / width;
+    return exp(-0.5 * scaled * scaled);
+  }
+
+  float rayShaftPattern(float angle, float t) {
+    float waveA = sin(angle * 23.0 + t * 0.17);
+    float waveB = sin(angle * 37.0 - t * 0.22 + waveA * 0.24);
+    float waveC = sin(angle * 53.0 + t * 0.27 + waveB * 0.18);
+    float combined = waveA * 0.46 + waveB * 0.34 + waveC * 0.20;
+    return smoothstep(-0.72, 0.72, combined * 1.18);
+  }
+
+  float rayIntensityAtThisAngle(vec2 uv, vec2 resolution, vec2 lightSrc, float t) {
+    vec2 aspect = vec2(resolution.x / max(resolution.y, 1.0), 1.0);
+    vec2 delta = (uv - lightSrc) * aspect;
+    float angle = lightAngle(uv, resolution, lightSrc);
+    float baseAngle = -2.44346;
+    float angleOffset = atan(sin(angle - baseAngle), cos(angle - baseAngle));
+    float wave = waveField(angle, t);
+    float drift = (wave - 0.5) * 0.035 + sin(t * 0.16 + angle * 1.4) * 0.014;
+    float fan = gaussian(angleOffset - drift, 0.36);
+    float shafts = mix(0.28, 1.0, rayShaftPattern(angle, t));
+    float distanceFromSource = length(delta);
+    float radialFade = smoothstep(0.03, 0.18, distanceFromSource)
+                     * (1.0 - smoothstep(0.72, 1.10, distanceFromSource));
+    float topRightMask = smoothstep(0.46, 0.62, uv.x)
+                       * smoothstep(0.43, 0.62, uv.y);
+    return fan * radialFade * topRightMask * shafts * (0.94 + 0.06 * wave);
   }
 `
 
-/**
- * Deep abyssal midnight ocean background (#021022 -> #05223d -> #1ca7d4 top-right 30%),
- * focused Voronoi water-surface caustics in top-right corner, 5 crisp volumetric god rays,
- * 2 subtle distant dark-navy fish schools, and 75 soft-edged glowing underwater dust motes.
- */
-export function createUnderwaterBackdropSystem() {
-  const group = new THREE.Group()
-  const sharedTime = { value: 0 }
-  const sharedPointer = { value: new THREE.Vector2(0, 0) }
+export function createSharedLightField() {
+  return {
+    uTime: { value: 0 },
+    uResolution: { value: new THREE.Vector2(1, 1) },
+    uLightSrc: { value: new THREE.Vector2(1.12, 1.18) },
+  }
+}
 
-  // 1. Deep midnight ocean background plane
+/**
+ * Fullscreen abyssal backdrop and refracted ray field with no particle or bubble layers.
+ */
+export function createUnderwaterBackdropSystem(lightField) {
+  const group = new THREE.Group()
   const bgMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: sharedTime,
-      uMouse: sharedPointer,
-    },
+    uniforms: lightField,
     depthWrite: false,
+    depthTest: false,
     vertexShader: /* glsl */ `
       varying vec2 vUv;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        gl_Position = vec4(position.xy, 1.0, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
-      uniform vec2 uMouse;
+      uniform vec2 uResolution;
+      uniform vec2 uLightSrc;
       varying vec2 vUv;
+      ${GLSL_LIGHT_FIELD}
 
       void main() {
-        vec3 abyssNavy    = vec3(0.008, 0.063, 0.133); // #021022
-        vec3 midRightNavy = vec3(0.020, 0.133, 0.239); // #05223d
-        vec3 aquaSunlit   = vec3(0.110, 0.655, 0.831); // #1ca7d4
+        vec3 bottomLeft = srgbToLinear(vec3(3.0, 18.0, 38.0) / 255.0);
+        vec3 upperLeft = srgbToLinear(vec3(4.0, 22.0, 46.0) / 255.0);
+        vec3 midOcean = srgbToLinear(vec3(6.0, 30.0, 59.0) / 255.0);
+        vec3 deepOcean = srgbToLinear(vec3(10.0, 44.0, 82.0) / 255.0);
+        vec3 topRightOcean = srgbToLinear(vec3(15.0, 58.0, 102.0) / 255.0);
+        vec3 bottomRight = srgbToLinear(vec3(4.0, 21.0, 43.0) / 255.0);
+        vec2 aspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
+        vec2 glowDelta = (vUv - vec2(0.85, 0.88)) * aspect;
+        float bottomRightFade = smoothstep(0.34, 0.96, vUv.x)
+                              * (1.0 - smoothstep(0.02, 0.42, vUv.y));
+        vec3 col = mix(bottomLeft, upperLeft, smoothstep(0.0, 1.0, vUv.y));
+        col = mix(col, bottomRight, bottomRightFade);
 
-        // Keep entire left half & bottom edge deep abyssal #021022
-        float midMask = smoothstep(0.38, 0.90, vUv.x) * smoothstep(0.16, 0.80, vUv.y);
-        vec3 col = mix(abyssNavy, midRightNavy, midMask * 0.90);
+        float broadGlow = (1.0 - smoothstep(0.08, 1.78, length(glowDelta)))
+                        * smoothstep(0.0, 0.30, vUv.y);
+        col = mix(col, midOcean, broadGlow * 0.94);
 
-        // Concentrate sunlit aqua-cyan strictly in top-right ~30% corner
-        vec2 sunOrigin = vec2(0.95 + uMouse.x * 0.02, 0.97 + uMouse.y * 0.015);
-        float d = length((vUv - sunOrigin) * vec2(1.45, 1.95));
-        float cornerGlow = exp(-d * 3.1) * smoothstep(0.54, 0.92, vUv.x) * smoothstep(0.56, 0.94, vUv.y);
-        float breathe = 0.95 + 0.05 * sin(uTime * 0.55);
+        float deepGlow = (1.0 - smoothstep(0.06, 1.04, length(glowDelta)))
+                       * smoothstep(0.40, 0.64, vUv.x)
+                       * smoothstep(0.36, 0.60, vUv.y);
+        col = mix(col, deepOcean, deepGlow * 0.56);
 
-        col = mix(col, aquaSunlit, clamp(cornerGlow * 0.92 * breathe, 0.0, 0.92));
+        float cornerGlow = smoothstep(0.52, 0.99, vUv.x)
+                         * smoothstep(0.58, 0.98, vUv.y);
+        col = mix(col, topRightOcean, cornerGlow);
+        col += vec3((hash12(gl_FragCoord.xy) - 0.5) / 255.0);
+
+        float rayIntensity = rayIntensityAtThisAngle(vUv, uResolution, uLightSrc, uTime);
+        float rayAlpha = clamp(rayIntensity * 0.22, 0.0, 0.22);
+        vec3 rayColor = mix(
+          srgbToLinear(vec3(124.0, 196.0, 248.0) / 255.0),
+          srgbToLinear(vec3(200.0, 232.0, 255.0) / 255.0),
+          rayShaftPattern(lightAngle(vUv, uResolution, uLightSrc), uTime)
+        );
+        col = mix(max(col, vec3(0.0)), rayColor, rayAlpha);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
   })
-  const bgPlane = new THREE.Mesh(new THREE.PlaneGeometry(80, 48), bgMat)
-  bgPlane.position.set(0, 0, -18)
+  const bgPlane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bgMat)
+  bgPlane.frustumCulled = false
   bgPlane.renderOrder = -20
   group.add(bgPlane)
 
-  // 2. Sharp Voronoi water-surface caustics concentrated in top-right 30% corner
-  const surfaceMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: sharedTime,
-      uMouse: sharedPointer,
-    },
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform vec2 uMouse;
-      varying vec2 vUv;
-      ${GLSL_VORONOI_CAUSTICS}
-
-      void main() {
-        float t = uTime * 0.5;
-        vec2 cUv = vUv * vec2(3.4, 2.0) + uMouse * 0.04;
-        float caustic = pow(layeredCaustic(cUv, t), 1.85);
-
-        float edgeFade = smoothstep(0.18, 0.52, vUv.x) * smoothstep(1.0, 0.86, vUv.x)
-                       * smoothstep(0.20, 0.58, vUv.y) * smoothstep(1.0, 0.82, vUv.y);
-        float cornerFocus = smoothstep(0.32, 0.94, vUv.x * 0.62 + vUv.y * 0.55);
-
-        vec3 col = mix(vec3(0.09, 0.56, 0.78), vec3(0.45, 0.90, 1.0), caustic);
-        float alpha = caustic * edgeFade * cornerFocus * 0.52;
-        gl_FragColor = vec4(col, alpha);
-      }
-    `,
-  })
-  const waterSurface = new THREE.Mesh(new THREE.PlaneGeometry(10.6, 5.2), surfaceMat)
-  waterSurface.position.set(5.55, 3.85, -8.2)
-  waterSurface.rotation.set(1.08, -0.14, 0.14)
-  waterSurface.renderOrder = -12
-  group.add(waterSurface)
-
-  // 3. 5 crisp volumetric god-ray light beams slanting down from top-right, avoiding dome apex pooling
-  const rayConfigs = [
-    { pos: [2.7, 2.35, -1.6], rotZ: 0.50, width: 1.35, height: 10.4, seed: 0.3, strength: 0.12 },
-    { pos: [3.8, 2.6, -0.7], rotZ: 0.46, width: 1.85, height: 11.0, seed: 1.9, strength: 0.18 },
-    { pos: [4.9, 2.7, 0.3], rotZ: 0.42, width: 1.75, height: 10.8, seed: 3.4, strength: 0.19 },
-    { pos: [6.0, 2.45, 1.0], rotZ: 0.39, width: 1.50, height: 10.2, seed: 4.8, strength: 0.16 },
-    { pos: [1.6, 2.15, -2.2], rotZ: 0.54, width: 1.15, height: 9.6, seed: 6.1, strength: 0.08 },
-  ]
-
-  const godRayMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: sharedTime,
-      uMouse: sharedPointer,
-    },
-    transparent: true,
-    depthWrite: false,
-    depthTest: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    vertexShader: /* glsl */ `
-      attribute float aSeed;
-      attribute float aStrength;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying float vSeed;
-      varying float vStrength;
-      void main() {
-        vUv = uv;
-        vSeed = aSeed;
-        vStrength = aStrength;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform float uTime;
-      uniform vec2 uMouse;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying float vSeed;
-      varying float vStrength;
-      ${GLSL_VORONOI_CAUSTICS}
-
-      void main() {
-        float beamProfile = exp(-pow((vUv.x - 0.5) * 3.6, 2.0));
-        float verticalFade = smoothstep(0.24, 0.68, vUv.y) * smoothstep(1.0, 0.84, vUv.y);
-        // Fade completely to zero before reaching the left UI column
-        float leftClearance = smoothstep(-0.8, 2.1, vWorldPos.x);
-        float n = softNoise(vec2(vUv.x * 5.5 - uTime * 0.22 + vSeed, vUv.y * 2.5 + uTime * 0.12));
-        float breathe = 0.78 + 0.22 * sin(uTime * 0.65 + vSeed + uMouse.x * 0.8);
-
-        float alpha = beamProfile * verticalFade * leftClearance * (0.58 + 0.42 * n) * breathe * vStrength;
-        vec3 rayColor = mix(vec3(0.11, 0.56, 0.76), vec3(0.45, 0.88, 0.98), vUv.y * 0.75 + beamProfile * 0.25);
-        gl_FragColor = vec4(rayColor, alpha);
-      }
-    `,
-  })
-
-  rayConfigs.forEach((cfg) => {
-    const geo = new THREE.PlaneGeometry(cfg.width, cfg.height, 1, 1)
-    const count = geo.attributes.position.count
-    geo.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(count).fill(cfg.seed), 1))
-    geo.setAttribute(
-      'aStrength',
-      new THREE.BufferAttribute(new Float32Array(count).fill(cfg.strength), 1)
-    )
-    const mesh = new THREE.Mesh(geo, godRayMat)
-    mesh.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2])
-    mesh.rotation.z = cfg.rotZ
-    mesh.renderOrder = 10
-    group.add(mesh)
-  })
-
-  // 4. 2 subtle distant dark-navy swimming fish schools outside the dome (upper-left & upper-right)
-  const fishShape = new THREE.Shape()
-  fishShape.moveTo(0.12, 0.0)
-  fishShape.quadraticCurveTo(0.02, 0.038, -0.08, 0.012)
-  fishShape.lineTo(-0.14, 0.036)
-  fishShape.lineTo(-0.11, 0.0)
-  fishShape.lineTo(-0.14, -0.036)
-  fishShape.lineTo(-0.08, -0.012)
-  fishShape.quadraticCurveTo(0.02, -0.038, 0.12, 0.0)
-  const fishGeo = new THREE.ShapeGeometry(fishShape)
-
-  const fishMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: sharedTime,
-    },
-    transparent: true,
-    depthWrite: false,
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      void main() {
-        vec3 pos = position;
-        // Gentle tail swim undulation
-        float tailMask = smoothstep(0.04, -0.14, pos.x);
-        pos.y += sin(uTime * 3.4 + pos.x * 16.0) * 0.01 * tailMask;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      void main() {
-        gl_FragColor = vec4(0.008, 0.045, 0.105, 0.56);
-      }
-    `,
-  })
-
-  const schools = [
-    {
-      baseX: -1.15,
-      baseY: 2.55,
-      z: -6.0,
-      dir: 1,
-      speed: 0.055,
-      span: 2.2,
-      members: [
-        [0.0, 0.0, 0.85],
-        [-0.26, 0.11, 0.72],
-        [-0.31, -0.10, 0.78],
-        [-0.55, 0.04, 0.68],
-        [-0.62, 0.19, 0.6],
-        [-0.80, -0.06, 0.65],
-      ],
-    },
-    {
-      baseX: 5.55,
-      baseY: 1.75,
-      z: -5.4,
-      dir: -1,
-      speed: 0.048,
-      span: 2.4,
-      members: [
-        [0.0, 0.0, 0.92],
-        [0.25, 0.12, 0.78],
-        [0.30, -0.09, 0.82],
-        [0.54, 0.05, 0.72],
-        [0.64, -0.16, 0.66],
-        [0.82, 0.11, 0.62],
-      ],
-    },
-  ]
-
-  const schoolGroups = schools.map((cfg) => {
-    const sGroup = new THREE.Group()
-    sGroup.position.set(cfg.baseX, cfg.baseY, cfg.z)
-    cfg.members.forEach(([ox, oy, sc]) => {
-      const fish = new THREE.Mesh(fishGeo, fishMat)
-      fish.position.set(ox, oy, 0)
-      fish.scale.set(sc * cfg.dir, sc, 1)
-      fish.renderOrder = -9
-      sGroup.add(fish)
-    })
-    group.add(sGroup)
-    return { sGroup, cfg }
-  })
-
-  // 4. 75 subtle, soft-edged glowing underwater dust motes (no hard rings or bubbles)
-  const moteCount = 75
-  const positions = new Float32Array(moteCount * 3)
-  const phases = new Float32Array(moteCount)
-  const speeds = new Float32Array(moteCount)
-  const sizes = new Float32Array(moteCount)
-
-  for (let i = 0; i < moteCount; i += 1) {
-    positions[i * 3 + 0] = -3.8 + Math.random() * 11.6
-    positions[i * 3 + 1] = -4.2 + Math.random() * 8.4
-    positions[i * 3 + 2] = -4.0 + Math.random() * 7.0
-    phases[i] = Math.random() * Math.PI * 2
-    speeds[i] = 0.08 + Math.random() * 0.16
-    sizes[i] = 7.0 + Math.random() * 10.0
-  }
-
-  const moteGeo = new THREE.BufferGeometry()
-  moteGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
-  moteGeo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1))
-  moteGeo.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1))
-  moteGeo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
-
-  const moteUniforms = {
-    uTime: sharedTime,
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-    uMouse: sharedPointer,
-  }
-
-  const moteMat = new THREE.ShaderMaterial({
-    uniforms: moteUniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    vertexShader: /* glsl */ `
-      uniform float uTime;
-      uniform float uPixelRatio;
-      uniform vec2 uMouse;
-      attribute float aPhase;
-      attribute float aSpeed;
-      attribute float aSize;
-      varying float vAlpha;
-
-      void main() {
-        vec3 pos = position;
-        float span = 8.4;
-        pos.y = mod(pos.y + 4.2 + uTime * aSpeed, span) - 4.2;
-        pos.x += sin(uTime * 0.35 + aPhase) * 0.25 + uMouse.x * 0.18;
-        pos.z += cos(uTime * 0.28 + aPhase * 1.4) * 0.20;
-
-        float fadeV = smoothstep(-4.2, -2.5, pos.y) * smoothstep(4.2, 2.5, pos.y);
-        float pulse = 0.6 + 0.4 * sin(uTime * 1.1 + aPhase);
-        vAlpha = fadeV * pulse;
-
-        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
-        gl_PointSize = aSize * uPixelRatio * (10.0 / max(-mv.z, 2.0));
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      varying float vAlpha;
-
-      void main() {
-        float d = length(gl_PointCoord - 0.5) * 2.0;
-        if (d > 1.0) discard;
-        float soft = exp(-d * d * 4.8);
-        vec3 moteCol = vec3(0.28, 0.72, 0.85);
-        gl_FragColor = vec4(moteCol, soft * vAlpha * 0.42);
-      }
-    `,
-  })
-
-  const motes = new THREE.Points(moteGeo, moteMat)
-  motes.renderOrder = 15
-  group.add(motes)
-
   return {
     group,
-    update(elapsed, pointer, pixelRatio) {
-      sharedTime.value = elapsed
-      sharedPointer.value.copy(pointer)
-      moteUniforms.uPixelRatio.value = pixelRatio
-
-      schoolGroups.forEach(({ sGroup, cfg }, idx) => {
-        const offset = ((elapsed * cfg.speed) % cfg.span) - cfg.span * 0.5
-        sGroup.position.x = cfg.baseX + offset * cfg.dir
-        sGroup.position.y = cfg.baseY + Math.sin(elapsed * 0.45 + idx * 1.9) * 0.08
-      })
+    update(elapsed) {
+      lightField.uTime.value = elapsed
     },
   }
 }
@@ -410,11 +174,13 @@ export function createDepthParallaxCity({ onLoaded } = {}) {
     `,
     fragmentShader: /* glsl */ `
       varying vec2 vUv;
+      ${GLSL_LIGHT_FIELD}
       void main() {
         vec2 p = (vUv - 0.5) * 2.0;
         float r = length(p);
         float shadow = exp(-r * r * 2.15) * smoothstep(1.0, 0.34, r);
-        gl_FragColor = vec4(0.008, 0.063, 0.133, shadow * 0.90);
+        vec3 abyss = srgbToLinear(vec3(2.0, 13.0, 31.0) / 255.0); // #020D1F
+        gl_FragColor = vec4(abyss, shadow * 0.92);
       }
     `,
   })
@@ -472,7 +238,7 @@ export function createDepthParallaxCity({ onLoaded } = {}) {
       uniform float uTime;
       uniform vec2 uMouse;
       varying vec2 vUv;
-      ${GLSL_VORONOI_CAUSTICS}
+      ${GLSL_LIGHT_FIELD}
 
       void main() {
         float depth = texture2D(uDepthMap, vUv).r;
@@ -507,33 +273,18 @@ export function createDepthParallaxCity({ onLoaded } = {}) {
                        * (1.0 - smoothstep(0.47, 0.54, srgb.b))
                        * smoothstep(0.52, 0.66, lum);
 
-        // Surface slope estimate from depth map for subtle top-right underwater shadow contrast
-        float dR = texture2D(uDepthMap, clamp(clampedUv + vec2(0.003, 0.0), 0.0, 1.0)).r;
-        float dU = texture2D(uDepthMap, clamp(clampedUv + vec2(0.0, 0.003), 0.0, 1.0)).r;
-        vec3 approxNormal = normalize(vec3((depth - dR) * 32.0, (depth - dU) * 32.0, 1.0));
-        vec3 lightDir = normalize(vec3(0.62 + uMouse.x * 0.15, 0.68 + uMouse.y * 0.12, 0.42));
-        float topRightSunlit = clamp(dot(approxNormal, lightDir), 0.0, 1.0);
-        float upperZone = smoothstep(0.18, 0.88, clampedUv.x * 0.45 + clampedUv.y * 0.55);
+        // Preserve the baked stone, terracotta, plants and amber lighting without a milky cool overlay.
+        vec3 baseColor = max(cityLinear, vec3(0.0));
+        baseColor = clamp((baseColor - 0.5) * 1.035 + 0.5, 0.0, 1.0);
 
-        float caustic = layeredCaustic(clampedUv * vec2(3.6, 2.5), uTime * 0.5);
-
-        // Underwater twilight color grading (green Radianite crates stay untouched < 1.05)
-        vec3 baseColor = pow(max(cityLinear, vec3(0.0)), vec3(1.18));
-        float darkShadowMask = 1.0 - smoothstep(0.04, 0.42, dot(baseColor, vec3(0.2126, 0.7152, 0.0722)));
-        baseColor = mix(baseColor, vec3(0.04, 0.12, 0.22), darkShadowMask * 0.46);
-        baseColor = mix(baseColor, baseColor * vec3(0.84, 0.95, 1.06), 0.32);
-
-        // Subtle cyan caustic shimmer on upper-right surfaces
-        baseColor += vec3(0.04, 0.18, 0.26) * caustic * topRightSunlit * upperZone * 0.38;
-
-        // Soft dark bottom-rim contact vignette blending stone base into #021022 ocean floor
-        float bottomRimBlend = 1.0 - smoothstep(0.11, 0.26, clampedUv.y);
-        baseColor = mix(baseColor, vec3(0.008, 0.063, 0.133), bottomRimBlend * 0.54);
+        // Soft dark bottom-rim contact vignette blending stone base seamlessly into #020D1F.
+        float bottomRimBlend = 1.0 - smoothstep(0.11, 0.27, clampedUv.y);
+        baseColor = mix(baseColor, srgbToLinear(vec3(2.0, 13.0, 31.0) / 255.0), bottomRimBlend * 0.54);
         baseColor = min(baseColor, vec3(0.92));
 
-        // Subtle, tight warm amber-gold glow on lanterns & cafe doorway only
-        float flicker = 0.90 + 0.16 * sin(uTime * 5.0 + clampedUv.x * 30.0);
-        vec3 warmHdr = baseColor * 1.08 + vec3(1.55, 0.78, 0.16) * flicker;
+        // Keep small warm fixtures readable without bathing the entire city in bloom.
+        float flicker = 0.94 + 0.06 * sin(uTime * 2.4 + clampedUv.x * 30.0);
+        vec3 warmHdr = baseColor * 1.08 + vec3(0.56, 0.25, 0.055) * flicker;
 
         vec3 finalRgb = mix(baseColor, warmHdr, warmMask);
         gl_FragColor = vec4(finalRgb, alpha);
@@ -560,10 +311,10 @@ export function createDepthParallaxCity({ onLoaded } = {}) {
  * Single clean stereographic hexagonal glass dome hemisphere:
  * - Centered on the exact X center of the circular city island (+0.225), radius ~1.04x city perimeter
  * - Clipped cleanly at baseRimY in fragment shader with smooth bottom fade
- * - Unbroken stereographic 2D hex SDF lines with fwidth anti-aliasing (0.20 at rim -> 0.05 at center)
- * - Crystal-clear center (0.0 milky fill), crisp thin Fresnel rim (#4fc3f7) + upper-right glint (#c2f4ff)
+ * - Delicate stereographic hex lines with fwidth anti-aliasing, strongest at the rim
+ * - Crystal-clear center with synchronized upper-right caustics and glass reflections
  */
-export function createStationaryGeodesicDome() {
+export function createStationaryGeodesicDome(lightField) {
   const domeGroup = new THREE.Group()
   const radius = 3.34
   const baseRimY = 0.02
@@ -572,9 +323,9 @@ export function createStationaryGeodesicDome() {
   domeGroup.rotation.x = 0.42
 
   const uniforms = {
+    ...lightField,
     uRadius: { value: radius },
     uBaseRimY: { value: baseRimY },
-    uLightDir: { value: new THREE.Vector3(0.62, 0.68, 0.38).normalize() },
   }
 
   const glassGeo = new THREE.SphereGeometry(radius, 64, 48)
@@ -598,12 +349,31 @@ export function createStationaryGeodesicDome() {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec2 uResolution;
+      uniform vec2 uLightSrc;
       uniform float uRadius;
       uniform float uBaseRimY;
-      uniform vec3 uLightDir;
       varying vec3 vViewPos;
       varying vec3 vViewNormal;
       varying vec3 vLocalPos;
+      ${GLSL_LIGHT_FIELD}
+
+      float liquidCaustics(vec2 p, float t) {
+        vec2 warpUv = p * 2.0 + vec2(-t * 0.018, -t * 0.014);
+        float warpX = valueNoise(warpUv + vec2(1.7, 4.2));
+        float warpY = valueNoise(warpUv * 1.31 + vec2(5.1, 0.8));
+        vec2 q = p * 4.2 + (vec2(warpX, warpY) - 0.5) * 0.68
+               + vec2(-t * 0.032, -t * 0.025);
+        float waveA = sin(q.x * 2.0 + q.y * 1.35
+                        + sin(q.y * 1.28 + t * 0.15) * 0.46 + t * 0.16);
+        float waveB = sin(q.y * 2.15 - q.x * 1.12
+                        + sin(q.x * 1.58 - t * 0.12) * 0.38 - t * 0.13);
+        float interference = waveA * 0.58 + waveB * 0.42;
+        float softRidge = exp(-4.5 * abs(interference));
+        float crossingGlow = exp(-4.5 * abs(waveA)) * exp(-4.5 * abs(waveB)) * 0.58;
+        return clamp(max(softRidge, crossingGlow), 0.0, 1.0);
+      }
 
       float hexDist(vec2 p) {
         p = abs(p);
@@ -633,16 +403,31 @@ export function createStationaryGeodesicDome() {
 
         vec3 N = normalize(vViewNormal);
         vec3 V = normalize(-vViewPos);
-        vec3 L = normalize((viewMatrix * vec4(uLightDir, 0.0)).xyz);
-
+        vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
+        vec2 screenAspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
+        vec2 sourceDelta = (uLightSrc - screenUv) * screenAspect;
+        vec3 L = normalize(vec3(sourceDelta, 0.72));
         float ndotv = clamp(dot(N, V), 0.0, 1.0);
         float rimCoord = 1.0 - ndotv;
+        float lightFacing = pow(max(dot(N, L), 0.0), 2.2);
+        float fresnelRim = pow(rimCoord, 3.2);
 
-        // Sharp thin Fresnel rim (#4fc3f7) + bright cyan-white upper-right edge glint (#c2f4ff)
-        float fresnelRim = pow(rimCoord, 4.2);
-        float outerEdgeGlint = smoothstep(0.88, 0.992, rimCoord);
-        float lightFacing = smoothstep(-0.20, 0.85, dot(N, L));
-        float glintMask = 0.18 + 0.82 * lightFacing;
+        // The reflected ripples and the background rays share one wave phase and light source.
+        float lightFieldAngle = lightAngle(screenUv, uResolution, uLightSrc);
+        float lightWave = rayShaftPattern(lightFieldAngle, uTime);
+
+        // Spherical normal projection keeps the smooth fluid swells wrapped around the glass.
+        vec2 sphericalUv = N.xy / (0.48 + max(N.z, -0.25) * 0.82);
+        float upperArcMask = smoothstep(0.40, 0.68, screenUv.x)
+                           * smoothstep(0.48, 0.74, screenUv.y)
+                           * smoothstep(-0.08, 0.42, N.y);
+        float rimMask = smoothstep(0.12, 0.46, rimCoord);
+        float lowerFade = smoothstep(uBaseRimY, uBaseRimY + 0.30 * uRadius, vLocalPos.y);
+        float topCrestMask = upperArcMask * rimMask * lowerFade
+                           * smoothstep(0.10, 0.72, dot(N, L));
+        float ripplePattern = liquidCaustics(sphericalUv, uTime);
+        float rippleBrightness = ripplePattern * topCrestMask
+                               * mix(0.60, 1.35, lightWave) * 0.55;
 
         // Unbroken stereographic hexagonal grid with fwidth anti-aliasing
         vec3 p = normalize(vLocalPos);
@@ -650,19 +435,34 @@ export function createStationaryGeodesicDome() {
         float d = hexEdgeDist(hexUv);
         float fw = max(fwidth(d), 0.002);
         float hexLine = 1.0 - smoothstep(0.018 - fw, 0.018 + fw, d);
-        float hexOpacity = mix(0.20, 0.05, smoothstep(0.08, 0.82, ndotv));
+        float hexDensityFade = 1.0 - smoothstep(0.032, 0.09, fw);
+        float hexOpacity = mix(0.045, 0.004, smoothstep(0.08, 0.82, ndotv))
+                         * smoothstep(0.32, 0.62, screenUv.y)
+                         * smoothstep(0.10, 0.46, rimCoord)
+                         * hexDensityFade;
 
-        vec3 colFresnel = vec3(0.310, 0.765, 0.969); // #4fc3f7
-        vec3 colGlint   = vec3(0.761, 0.957, 1.000); // #c2f4ff
-        vec3 colHex     = vec3(0.384, 0.800, 0.969);
+        vec3 colRipple = srgbToLinear(vec3(203.0, 235.0, 255.0) / 255.0);
+        vec3 colFresnel = srgbToLinear(vec3(155.0, 216.0, 248.0) / 255.0);
+        vec3 colHex = srgbToLinear(vec3(94.0, 170.0, 205.0) / 255.0);
+        float rimBrightness = fresnelRim * lightFacing * upperArcMask * 0.08;
+        float outerGlint = smoothstep(0.88, 0.994, rimCoord) * lightFacing * upperArcMask * 0.30;
+        float lowerRim = fresnelRim * (1.0 - upperArcMask) * (1.0 - lowerFade) * 0.06;
+
+        vec3 halfVector = normalize(L + V);
+        float specularAngle = max(dot(N, halfVector), 0.0);
+        float shoulderMask = upperArcMask * smoothstep(0.16, 0.56, lightFacing);
+        float glossySpecular = (pow(specularAngle, 56.0) * 0.42
+                              + pow(specularAngle, 24.0) * 0.08)
+                              * shoulderMask * mix(0.76, 1.0, lightWave);
 
         vec3 additiveColor = (
-          colFresnel * (fresnelRim * 0.62)
-          + colGlint * (outerEdgeGlint * 0.52 * glintMask)
+          colRipple * rippleBrightness
+          + colFresnel * (rimBrightness + outerGlint + lowerRim)
+          + colFresnel * glossySpecular
           + colHex * (hexLine * hexOpacity)
         ) * bottomFade * frontGateFade;
 
-        gl_FragColor = vec4(min(additiveColor, vec3(0.95)), 1.0);
+        gl_FragColor = vec4(min(additiveColor, vec3(0.85)), 1.0);
       }
     `,
   })
@@ -673,9 +473,7 @@ export function createStationaryGeodesicDome() {
 
   return {
     domeGroup,
-    update(_elapsed, lightDir) {
-      uniforms.uLightDir.value.copy(lightDir)
-    },
+    update() {},
   }
 }
 

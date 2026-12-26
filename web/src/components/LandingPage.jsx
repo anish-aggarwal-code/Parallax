@@ -29,6 +29,7 @@ import {
 } from '../data/dataAdapter'
 import {
   createDepthParallaxCity,
+  createSharedLightField,
   createStationaryGeodesicDome,
   createUnderwaterBackdropSystem,
   disposeSceneResources,
@@ -96,7 +97,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     return cached ? { filename: cached.filename, team: cached.data?.meta?.opponentTeam } : null
   })
 
-  // 2.5D Depth-Parallax + Real-Time 3D Dome + HDR Bloom Three.js Scene
+  // 2.5D Depth-Parallax + Synchronized Volumetric Rays and Glass Caustics
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return undefined
@@ -117,10 +118,9 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     const initialHeight = Math.max(1, window.innerHeight)
     const initialPixelRatio = Math.min(window.devicePixelRatio || 1, 2)
 
-    renderer.setClearColor(0x021022, 1)
+    renderer.setClearColor(0x031226, 1)
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.05
+    renderer.toneMapping = THREE.NoToneMapping
     renderer.setPixelRatio(initialPixelRatio)
     renderer.setSize(initialWidth, initialHeight, false)
 
@@ -128,9 +128,10 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     const camera = new THREE.PerspectiveCamera(36, initialWidth / initialHeight, 0.1, 100)
     camera.position.set(0, 0, 12.0)
 
-    const underwater = createUnderwaterBackdropSystem()
+    const lightField = createSharedLightField()
+    const underwater = createUnderwaterBackdropSystem(lightField)
     const citySystem = createDepthParallaxCity()
-    const domeSystem = createStationaryGeodesicDome()
+    const domeSystem = createStationaryGeodesicDome(lightField)
 
     const cityAnchorGroup = new THREE.Group()
     cityAnchorGroup.add(citySystem.group)
@@ -171,8 +172,6 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     const pointerTarget = new THREE.Vector2(0, 0)
     const pointerCurrent = new THREE.Vector2(0, 0)
     const swayOffset = new THREE.Vector2(0, 0)
-    const lightDir = new THREE.Vector3(0.62, 0.68, 0.38).normalize()
-
     const updateViewportLayout = () => {
       const width = Math.max(1, window.innerWidth)
       const height = Math.max(1, window.innerHeight)
@@ -186,6 +185,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       renderer.setSize(width, height, false)
       composer.setPixelRatio(pixelRatio)
       composer.setSize(width, height)
+      renderer.getDrawingBufferSize(lightField.uResolution.value)
 
       // Shift city + biodome ~3-4% further right so dome left rim clears subtitle "...from a" cleanly
       const vH = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))
@@ -205,13 +205,12 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
         0
       )
 
-      return pixelRatio
     }
 
-    let activePixelRatio = updateViewportLayout()
+    updateViewportLayout()
 
     const handleResize = () => {
-      activePixelRatio = updateViewportLayout()
+      updateViewportLayout()
     }
 
     const handlePointerMove = (e) => {
@@ -228,6 +227,13 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     window.addEventListener('pointermove', handlePointerMove, { passive: true })
     window.addEventListener('pointerleave', handlePointerLeave)
 
+    const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reducedMotion = reducedMotionQuery.matches
+    const handleReducedMotionChange = (event) => {
+      reducedMotion = event.matches
+    }
+    reducedMotionQuery.addEventListener('change', handleReducedMotionChange)
+
     const clock = new THREE.Clock()
     let rafId = 0
 
@@ -235,7 +241,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       rafId = requestAnimationFrame(animate)
 
       const delta = Math.min(clock.getDelta(), 0.05)
-      const elapsed = clock.elapsedTime
+      const elapsed = reducedMotion ? 4.25 : clock.elapsedTime
 
       const smooth = 1 - Math.exp(-4.0 * delta)
       pointerCurrent.lerp(pointerTarget, smooth)
@@ -253,13 +259,9 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       camera.position.set(pointerCurrent.x * 0.16, pointerCurrent.y * 0.1, 12.0)
       camera.lookAt(0, 0, 0)
 
-      lightDir
-        .set(0.62 + pointerCurrent.x * 0.16, 0.68 + pointerCurrent.y * 0.12, 0.38)
-        .normalize()
-
-      underwater.update(elapsed, pointerCurrent, activePixelRatio)
+      underwater.update(elapsed)
       citySystem.update(elapsed, pointerCurrent, swayOffset)
-      domeSystem.update(elapsed, lightDir)
+      domeSystem.update()
 
       composer.render()
     }
@@ -271,6 +273,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerleave', handlePointerLeave)
+      reducedMotionQuery.removeEventListener('change', handleReducedMotionChange)
       bloomPass.dispose()
       outputPass.dispose()
       composer.dispose()
@@ -451,7 +454,13 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
   }, [lastCachedMeta])
 
   return (
-    <div className="relative min-h-screen flex bg-[#021022] text-[#D3E4F8] overflow-x-hidden">
+    <div
+      className="relative min-h-screen lg:h-screen flex text-[#D3E4F8] overflow-x-hidden lg:overflow-hidden"
+      style={{
+        background:
+          'radial-gradient(ellipse 96% 105% at 85% 12%, #0F3A66 0%, #0A2C52 24%, #061E3B 52%, rgba(6,30,59,0.82) 72%, rgba(6,30,59,0) 100%), radial-gradient(ellipse 62% 48% at 100% 100%, #04152B 0%, rgba(4,21,43,0) 100%), linear-gradient(165deg, #04162E 0%, #061E3B 54%, #031226 100%)',
+      }}
+    >
       {/* Full-Viewport 2.5D Depth-Parallax + 3D Dome WebGL Scene */}
       <canvas
         ref={canvasRef}
@@ -465,27 +474,27 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
         className="pointer-events-none fixed inset-0 z-[1]"
         style={{
           background:
-            'linear-gradient(90deg, rgba(2,16,34,0.72) 0%, rgba(2,16,34,0.32) 34%, rgba(2,16,34,0.0) 56%), radial-gradient(ellipse at 100% 0%, rgba(2,16,34,0.52) 0%, rgba(2,16,34,0) 24%)',
+            'linear-gradient(90deg, rgba(3,18,38,0.16) 0%, rgba(3,18,38,0.08) 30%, rgba(3,18,38,0) 52%)',
         }}
       />
 
-      {/* Fixed 36px Left Filigree Column (rich deep royal navy-blue matching abyss) */}
+      {/* Fixed 32px Portuguese azulejo column */}
       <aside
         aria-hidden="true"
-        className="fixed inset-y-0 left-0 z-20 w-[36px] border-r border-[#1F4C86]/45 bg-[#0A254D]"
+        className="fixed inset-y-0 left-0 z-20 w-8 border-r border-[#1F4C86]/45 bg-[#0A254D] shadow-[inset_-7px_0_12px_rgba(2,13,31,0.48)]"
         style={{
           backgroundImage: "url('/assets/filigree-border.png')",
           backgroundSize: '100% auto',
           backgroundRepeat: 'repeat-y',
           backgroundPosition: 'top center',
-          filter: 'brightness(0.68) contrast(1.18) saturate(1.25)',
+          filter: 'brightness(0.78) contrast(1.22) saturate(1.12)',
         }}
       />
 
-      {/* Main Content Shell (Offset cleanly from fixed 36px left strip) */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0 pl-[36px]">
+      {/* Main Content Shell (Offset cleanly from the fixed azulejo strip) */}
+      <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-screen pl-8">
         {/* Top Bar */}
-        <header className="w-full px-6 md:px-10 h-16 flex items-center justify-between">
+        <header className="absolute top-0 left-8 right-0 z-20 h-16 w-auto px-6 md:px-14 flex items-center justify-between">
           <a
             href="#top"
             onClick={(e) => e.preventDefault()}
@@ -505,13 +514,13 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
             >
               <path
                 d="M1.5 4.5C4.5 1.5 7.5 1.5 10.5 4.5C13.5 7.5 16.5 7.5 19.5 4.5C20.6 3.4 21.6 2.8 22.5 2.6"
-                stroke="currentColor"
+                stroke="#64F0BA"
                 strokeWidth="2"
                 strokeLinecap="round"
               />
               <path
                 d="M1.5 10.5C4.5 7.5 7.5 7.5 10.5 10.5C13.5 13.5 16.5 13.5 19.5 10.5C20.6 9.4 21.6 8.8 22.5 8.6"
-                stroke="#5EF0C8"
+                stroke="#64F0BA"
                 strokeWidth="2"
                 strokeLinecap="round"
               />
@@ -530,24 +539,24 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
         </header>
 
         {/* Left UI Overlay */}
-        <main className="flex-1 flex items-center px-6 md:px-10 py-8 md:py-12">
-          <div className="w-full max-w-[1220px] mx-auto grid grid-cols-1 lg:grid-cols-12 items-center">
+        <main className="flex-1 flex items-center px-6 md:px-14">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center">
             <section className="lg:col-span-5 flex flex-col items-start gap-6">
               <div className="flex flex-col gap-4">
                 <h1 className="font-display text-[46px] sm:text-[60px] lg:text-[72px] font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_4px_24px_rgba(2,16,34,0.78)]">
                   <span className="block lg:whitespace-nowrap">Find their</span>
                   <span className="block lg:whitespace-nowrap">
-                    favorite angle<span className="text-[#5EF0C8]">.</span>
+                    favorite angle<span className="text-[#64F0BA]">.</span>
                   </span>
                 </h1>
-                <p className="text-[17px] md:text-[19px] leading-[1.48] text-[#B4C6D8] max-w-md">
+                <p className="text-[17px] md:text-[19px] leading-[1.48] text-[#E0E7EF] max-w-md">
                   Explore Operator holds and opening duels from a single match file.
                 </p>
               </div>
 
               {/* Action Cluster */}
               <div className="flex flex-col items-start gap-4 w-full max-w-sm">
-                {/* Split CTA: #6BF0CC mint button seamlessly joined to #0A4182 navy chevron */}
+                {/* Split CTA: mint import button with a cobalt dropdown segment */}
                 <div ref={dropdownRef} className="relative inline-flex items-stretch shadow-[0_8px_28px_rgba(3,16,33,0.5)] rounded-md">
                   <button
                     type="button"
@@ -556,7 +565,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                       setMenuOpen(false)
                       fileInputRef.current?.click()
                     }}
-                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3 min-h-[48px] rounded-l-md bg-[#6BF0CC] hover:bg-[#82F5D6] active:bg-[#54E1BC] text-[#051B28] font-bold text-[16px] tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A6FFE6] cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3 min-h-[48px] rounded-l-md bg-[#6EF2C1] hover:bg-[#82F5D6] active:bg-[#54E1BC] text-[#051B28] font-bold text-[16px] tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A6FFE6] cursor-pointer"
                   >
                     <Upload className="w-[18px] h-[18px] text-[#051B28] stroke-[2.4]" aria-hidden="true" />
                     <span>Import match</span>
@@ -568,7 +577,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                     aria-expanded={menuOpen}
                     aria-label="More import options"
                     onClick={() => setMenuOpen((prev) => !prev)}
-                    className="inline-flex items-center justify-center px-3.5 min-h-[48px] rounded-r-md bg-[#0A4182] hover:bg-[#0F51A0] text-[#E7F2FF] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A6FFE6] cursor-pointer"
+                    className="inline-flex items-center justify-center px-3.5 min-h-[48px] rounded-r-md bg-[#1550A6] hover:bg-[#1D61C4] text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A6FFE6] cursor-pointer"
                   >
                     <ChevronDown
                       className={`w-[18px] h-[18px] transition-transform duration-150 ${
@@ -636,7 +645,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                 <button
                   type="button"
                   onClick={handleTrySample}
-                  className="inline-flex items-center gap-2 py-1.5 min-h-[40px] rounded text-[16px] font-bold text-[#E7F2FF] hover:text-[#6BF0CC] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6BF0CC] cursor-pointer"
+                  className="inline-flex items-center gap-2 py-1.5 min-h-[40px] rounded text-[16px] font-bold text-white hover:text-[#64F0BA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64F0BA] cursor-pointer"
                 >
                   <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
                   <span>Try a sample</span>
@@ -695,10 +704,10 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       {isDragging && (
         <div
           aria-live="polite"
-          className="fixed inset-0 z-40 bg-[#031021]/82 backdrop-blur-md flex items-center justify-center p-8 pointer-events-none"
+          className="fixed inset-0 z-40 bg-[#020D1F]/78 backdrop-blur-sm flex items-center justify-center p-8 pointer-events-none"
         >
-          <div className="w-full max-w-md rounded-2xl border-2 border-dashed border-[#6BF0CC] bg-[#072742]/90 p-10 flex flex-col items-center text-center gap-4 shadow-[0_0_50px_rgba(107,240,204,0.28)]">
-            <UploadCloud className="w-11 h-11 text-[#6BF0CC]" aria-hidden="true" />
+          <div className="w-full max-w-md rounded-2xl border-2 border-dashed border-[#64F0BA] bg-[#020D1F]/95 p-10 flex flex-col items-center text-center gap-4 shadow-[0_0_50px_rgba(100,240,186,0.18)]">
+            <UploadCloud className="w-11 h-11 text-[#64F0BA]" aria-hidden="true" />
             <p className="font-display text-2xl font-bold text-white">
               Drop match JSON to analyze
             </p>
