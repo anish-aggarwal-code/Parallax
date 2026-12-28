@@ -24,7 +24,7 @@
       "buyRatePct": 71.4,
       "openingWinPct": 100,
       "avgKillsPerOpRound": 0.64,
-      "opDeathRoundLossPct": 35.7
+      "opDeathRoundLossPct": 40
     },
     {
       "playerId": "p2",
@@ -34,7 +34,7 @@
       "buyRatePct": 66.7,
       "openingWinPct": 100,
       "avgKillsPerOpRound": 0.83,
-      "opDeathRoundLossPct": 16.7
+      "opDeathRoundLossPct": 0
     }
   ],
   "rounds": [
@@ -51,7 +51,7 @@
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Avoid Kiro's B Main Operator angle; fast-hit A Site against Mako's Sheriff anchor.",
         "utilityType": "smoke",
@@ -83,7 +83,7 @@
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Flash B Screen at 0:08, then swing from B Screen to clear B Main.",
         "utilityType": "flash",
@@ -108,7 +108,7 @@
       "outcome": "death",
       "timeSec": 41,
       "killsInRound": 0,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Recon Mid Shops at 0:31, then swing from Mid Plaza to clear the defensive Mid angle.",
         "utilityType": "recon",
@@ -133,7 +133,7 @@
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Avoid Soren's A Main Operator angle; fast-hit B Site against Vex's Classic anchor.",
         "utilityType": "smoke",
@@ -165,7 +165,7 @@
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Smoke B Screen at 0:05, then re-peek from B Main.",
         "utilityType": "smoke",
@@ -190,7 +190,7 @@
       "outcome": "kill",
       "timeSec": 74,
       "killsInRound": 2,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Let Kiro hold B Screen with the Operator; stack A Site to punish Mako's Ghost lurk.",
         "utilityType": "molly",
@@ -222,7 +222,7 @@
       "outcome": "kill",
       "timeSec": 8,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Avoid Kiro's Mid Catwalk Operator; fast-hit B Site against Vex's Sheriff anchor.",
         "utilityType": "smoke",
@@ -254,7 +254,7 @@
       "outcome": "death",
       "timeSec": 36,
       "killsInRound": 0,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Recon A Main at 0:27, then swing from A Main to clear the A Wine angle.",
         "utilityType": "recon",
@@ -279,7 +279,7 @@
       "outcome": "kill",
       "timeSec": 10,
       "killsInRound": 1,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Flash B Boat House at 0:07, then swing into B Site to clear the defensive B angle.",
         "utilityType": "flash",
@@ -304,7 +304,7 @@
       "outcome": "death",
       "timeSec": 69,
       "killsInRound": 0,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Smoke A Main at 1:02, then re-peek from A Wine.",
         "utilityType": "smoke",
@@ -329,7 +329,7 @@
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Avoid Kiro's B Main Operator angle; fast-hit A Site against Mako's Classic anchor.",
         "utilityType": "smoke",
@@ -361,7 +361,7 @@
       "outcome": "death",
       "timeSec": 39,
       "killsInRound": 0,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Flash Mid Shops at 0:33, then swing from Mid Plaza to clear the defensive Mid angle.",
         "utilityType": "flash",
@@ -386,7 +386,7 @@
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Smoke B Screen at 0:05, then re-peek from B Main.",
         "utilityType": "smoke",
@@ -411,7 +411,7 @@
       "outcome": "death",
       "timeSec": 75,
       "killsInRound": 0,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Molly A Main at 1:06, then re-peek from A Site.",
         "utilityType": "molly",
@@ -436,7 +436,7 @@
       "outcome": "kill",
       "timeSec": 13,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Flash B Screen at 0:08, then re-peek from B Main.",
         "utilityType": "flash",
@@ -461,7 +461,7 @@
       "outcome": "kill",
       "timeSec": 44,
       "killsInRound": 2,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Avoid Soren's B Screen Operator; stack A Site to punish Mako's Ghost lurk.",
         "utilityType": "recon",
@@ -493,7 +493,7 @@
       "outcome": "kill",
       "timeSec": 8,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Smoke Mid Courtyard at 0:04, then re-peek from Mid Catwalk.",
         "utilityType": "smoke",
@@ -518,7 +518,7 @@
       "outcome": "death",
       "timeSec": 36,
       "killsInRound": 0,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Flash A Main at 0:29, then re-peek from A Wine.",
         "utilityType": "flash",
@@ -543,7 +543,7 @@
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
-      "opponentWonRound": true,
+      "opponentWonRound": false,
       "counterPlay": {
         "callout": "Smoke B Boat House at 0:09, then re-peek from B Site.",
         "utilityType": "smoke",
@@ -568,7 +568,7 @@
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
-      "opponentWonRound": false,
+      "opponentWonRound": true,
       "counterPlay": {
         "callout": "Recon A Main at 0:07, then swing from A Main to clear the A Wine angle.",
         "utilityType": "recon",

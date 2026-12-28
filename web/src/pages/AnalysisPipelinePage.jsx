@@ -22,9 +22,12 @@ import {
 } from '../data/dataAdapter'
 import {
   getCoachTakeaways,
+  formatSample,
   getMapBreakdown,
   getMatchSummary,
+  getRoundCoverage,
   getSniperProfiles,
+  pluralize,
 } from '../utils/matchAnalytics'
 
 const STEP_DELAY_MS = 350
@@ -147,6 +150,8 @@ export default function AnalysisPipelinePage({
     uniqueSnipers: 0,
     heroDropRounds: 0,
   })
+  // Distinct-round counts behind the counter cards, filled in once the file is read
+  const [coverage, setCoverage] = useState(null)
   const [errorState, setErrorState] = useState(null)
   const [pipelineHeading, setPipelineHeading] = useState('Running indexing pipeline')
 
@@ -202,6 +207,7 @@ export default function AnalysisPipelinePage({
       setStepStates(['pending', 'pending', 'pending', 'pending', 'pending'])
       setProgress(0)
       setCounters({ totalRounds: 0, opRounds: 0, uniqueSnipers: 0, heroDropRounds: 0 })
+      setCoverage(null)
 
       let currentStepIndex = 0
 
@@ -305,7 +311,9 @@ export default function AnalysisPipelinePage({
         })
 
         await waitMs(STEP_DELAY_MS)
-        setCounters((prev) => ({ ...prev, totalRounds: parsedData.rounds.length }))
+        const roundCoverage = getRoundCoverage(parsedData)
+        setCounters((prev) => ({ ...prev, totalRounds: roundCoverage.playedRounds }))
+        setCoverage(roundCoverage)
         updateStep(0, 'complete')
         setProgress(20)
 
@@ -379,7 +387,7 @@ export default function AnalysisPipelinePage({
         await waitMs(STEP_DELAY_MS)
         setCounters((prev) => ({
           ...prev,
-          opRounds: summary.totalOpRounds,
+          opRounds: roundCoverage.opRounds,
           uniqueSnipers: sniperCount,
         }))
         updateStep(1, 'complete')
@@ -409,7 +417,7 @@ export default function AnalysisPipelinePage({
         }
 
         await waitMs(STEP_DELAY_MS)
-        setCounters((prev) => ({ ...prev, heroDropRounds: summary.heroDropCount }))
+        setCounters((prev) => ({ ...prev, heroDropRounds: roundCoverage.heroDropRounds }))
         updateStep(2, 'complete')
         setProgress(60)
 
@@ -564,8 +572,8 @@ export default function AnalysisPipelinePage({
         </header>
 
         {/* Centered Pipeline Task Flow */}
-        <main className="flex-1 flex items-center justify-center px-6 md:px-10 py-8">
-          <div className="w-full max-w-4xl flex flex-col gap-5">
+        <main className="flex-1 flex items-center justify-center px-6 md:px-10 py-5">
+          <div className="w-full max-w-4xl flex flex-col gap-4">
             {/* Header Row */}
             <section className="flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="flex flex-col gap-1.5">
@@ -597,7 +605,7 @@ export default function AnalysisPipelinePage({
                 <span className="text-xs font-medium text-[#8FA5BA]">Source file</span>
                 <div className="flex items-center gap-2 min-w-0">
                   <FileText className="w-4 h-4 text-[#6BF0CC] shrink-0" aria-hidden="true" />
-                  <span className="font-mono text-sm font-medium text-white truncate">
+                  <span className="text-sm font-medium text-white truncate">
                     {sourceMeta.filename}
                   </span>
                 </div>
@@ -620,13 +628,13 @@ export default function AnalysisPipelinePage({
                     sourceMeta.maps.map((mapName) => (
                       <span
                         key={mapName}
-                        className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#13293F] border border-[#8AB8F1]/25 font-mono text-xs text-[#E2EEF9]"
+                        className="inline-flex items-center px-2.5 py-0.5 rounded bg-[#13293F] border border-[#8AB8F1]/25 text-xs font-medium text-[#E2EEF9]"
                       >
                         {mapName}
                       </span>
                     ))
                   ) : (
-                    <span className="font-mono text-xs text-[#7D94AB]">—</span>
+                    <span className="text-xs text-[#7D94AB]">—</span>
                   )}
                 </div>
               </div>
@@ -689,7 +697,7 @@ export default function AnalysisPipelinePage({
                       <div className="flex items-center gap-3 min-w-0">
                         {renderStepIcon(status)}
                         <div className="flex items-baseline gap-2.5 min-w-0">
-                          <span className="font-mono text-xs text-[#7E95AC] tabular-nums shrink-0">
+                          <span className="text-xs font-semibold text-[#7E95AC] tabular-nums shrink-0">
                             {step.id}
                           </span>
                           <span className="text-sm sm:text-[15px] font-medium text-[#EAF3FF] truncate">
@@ -716,7 +724,7 @@ export default function AnalysisPipelinePage({
                     />
                     <div className="flex flex-col gap-1 min-w-0">
                       <h3 className="text-sm font-bold text-white">{errorState.title}</h3>
-                      <p className="font-mono text-xs text-[#FFDAD6]/90 leading-relaxed">
+                      <p className="text-xs text-[#FFDAD6]/90 leading-relaxed">
                         {errorState.detail}
                       </p>
                     </div>
@@ -742,11 +750,18 @@ export default function AnalysisPipelinePage({
             >
               <article className="rounded-xl bg-[#07192C]/75 backdrop-blur-md border border-[#8AB8F1]/18 p-5 flex flex-col justify-between gap-4">
                 <header className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-[#9FB2C5]">Total rounds read</span>
+                  <span className="text-xs font-medium text-[#9FB2C5]">Rounds played</span>
                   <ChevronsUpDown className="w-4 h-4 text-[#8EA4BA] shrink-0" aria-hidden="true" />
                 </header>
                 <p className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums">
-                  {counters.totalRounds}
+                  {counters.totalRounds || '—'}
+                </p>
+                <p className="text-[11px] text-[#9FB2C5] tabular-nums">
+                  {!coverage
+                    ? '—'
+                    : coverage.playedRounds > 0
+                      ? `across ${sourceMeta.maps.length} ${pluralize(sourceMeta.maps.length, 'map')}`
+                      : 'round totals not in file'}
                 </p>
               </article>
 
@@ -757,6 +772,13 @@ export default function AnalysisPipelinePage({
                 </header>
                 <p className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums">
                   {counters.opRounds}
+                </p>
+                <p className="text-[11px] text-[#9FB2C5] tabular-nums">
+                  {!coverage
+                    ? '—'
+                    : coverage.playedRounds > 0
+                      ? formatSample(coverage.opRounds, coverage.playedRounds, 'round')
+                      : 'round total unavailable'}
                 </p>
               </article>
 
@@ -770,6 +792,9 @@ export default function AnalysisPipelinePage({
                 <p className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums">
                   {counters.uniqueSnipers}
                 </p>
+                <p className="text-[11px] text-[#9FB2C5] tabular-nums">
+                  {coverage ? `across ${coverage.opRounds} Op ${pluralize(coverage.opRounds, 'round')}` : '—'}
+                </p>
               </article>
 
               <article className="rounded-xl bg-[#07192C]/75 backdrop-blur-md border border-[#8AB8F1]/18 p-5 flex flex-col justify-between gap-4">
@@ -781,6 +806,9 @@ export default function AnalysisPipelinePage({
                 </header>
                 <p className="font-display text-3xl sm:text-4xl font-bold text-white tabular-nums">
                   {counters.heroDropRounds}
+                </p>
+                <p className="text-[11px] text-[#9FB2C5] tabular-nums">
+                  {coverage ? formatSample(coverage.heroDropRounds, coverage.opRounds, 'Op round') : '—'}
                 </p>
               </article>
             </section>

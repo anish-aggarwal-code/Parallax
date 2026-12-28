@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import LandingPage from './components/LandingPage'
 import AnalysisPipelinePage from './pages/AnalysisPipelinePage'
 import TacticalBoardPage from './pages/TacticalBoardPage'
@@ -8,6 +8,54 @@ export default function App() {
   const [pendingFile, setPendingFile] = useState(null)
   const [pendingPayload, setPendingPayload] = useState(null)
   const [matchPayload, setMatchPayload] = useState(null)
+  const matchPayloadRef = useRef(null)
+
+  useEffect(() => {
+    matchPayloadRef.current = matchPayload
+  }, [matchPayload])
+
+  useEffect(() => {
+    const rootUrl = window.location.pathname + window.location.search
+    // Normalize initial load (including direct /#board visits with no loaded match) onto root landing state
+    window.history.replaceState({ view: 'landing' }, '', rootUrl)
+
+    const onPopState = (event) => {
+      const targetIsBoard =
+        event.state?.view === 'board' || window.location.hash === '#board'
+
+      if (targetIsBoard && matchPayloadRef.current) {
+        setPendingFile(null)
+        setPendingPayload(null)
+        setActivePage('page-3')
+        window.scrollTo(0, 0)
+        return
+      }
+
+      if (targetIsBoard && !matchPayloadRef.current) {
+        window.history.replaceState({ view: 'landing' }, '', rootUrl)
+      }
+
+      setPendingFile(null)
+      setPendingPayload(null)
+      setActivePage('page-1')
+      window.scrollTo(0, 0)
+    }
+
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  const enterBoard = useCallback((payload) => {
+    setPendingFile(null)
+    setPendingPayload(null)
+    setMatchPayload(payload)
+    matchPayloadRef.current = payload
+    setActivePage('page-3')
+    if (window.location.hash !== '#board') {
+      window.history.pushState({ view: 'board' }, '', '#board')
+    }
+    window.scrollTo(0, 0)
+  }, [])
 
   const handleFileSelected = useCallback((file) => {
     setPendingFile(file)
@@ -15,32 +63,44 @@ export default function App() {
     setActivePage('page-2')
   }, [])
 
-  const handleMatchLoaded = useCallback((payload) => {
-    // "Try a sample" bypasses Page 2 and routes directly to Page 3
-    if (payload?.isSample) {
+  const handleMatchLoaded = useCallback(
+    (payload) => {
+      // "Try a sample" bypasses Page 2 and routes directly to Page 3
+      if (payload?.isSample) {
+        enterBoard(payload)
+        return
+      }
+      // Other non-sample payloads (pasted JSON / cached match) route through Page 2 pipeline
       setPendingFile(null)
-      setPendingPayload(null)
-      setMatchPayload(payload)
-      setActivePage('page-3')
-      return
-    }
-    // Other non-sample payloads (pasted JSON / cached match) route through Page 2 pipeline
-    setPendingFile(null)
-    setPendingPayload(payload)
-    setActivePage('page-2')
-  }, [])
+      setPendingPayload(payload)
+      setActivePage('page-2')
+    },
+    [enterBoard],
+  )
 
-  const handlePipelineComplete = useCallback((completedPayload) => {
-    setPendingFile(null)
-    setPendingPayload(null)
-    setMatchPayload(completedPayload)
-    setActivePage('page-3')
-  }, [])
+  const handlePipelineComplete = useCallback(
+    (completedPayload) => {
+      enterBoard(completedPayload)
+    },
+    [enterBoard],
+  )
 
   const handleReturnToLanding = useCallback(() => {
     setPendingFile(null)
     setPendingPayload(null)
+    if (window.history.state?.view === 'board') {
+      window.history.back()
+      return
+    }
+    if (window.location.hash === '#board') {
+      window.history.replaceState(
+        { view: 'landing' },
+        '',
+        window.location.pathname + window.location.search,
+      )
+    }
     setActivePage('page-1')
+    window.scrollTo(0, 0)
   }, [])
 
   if (activePage === 'page-2') {

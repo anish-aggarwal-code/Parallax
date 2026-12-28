@@ -11,8 +11,8 @@ import {
   Copy,
   Download,
   FileCode2,
-  FolderOpen,
   History,
+  Loader2,
   Play,
   Terminal,
   Upload,
@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react'
 import {
+  MAX_FILE_BYTES,
   downloadSampleMatchJson,
   getSampleMatchPayload,
   importMatchFile,
@@ -34,6 +35,68 @@ import {
   createUnderwaterBackdropSystem,
   disposeSceneResources,
 } from './pearlDepthScene'
+
+const MAX_FILE_MB = MAX_FILE_BYTES / (1024 * 1024)
+const PARSER_COMMAND =
+  'python parser/parse_grid.py match.jsonl --team "Team Name" --output match_profile.json'
+
+// Mirrors the round checks in the analysis pipeline so failures surface here first
+const ROUND_ENUMS = {
+  side: ['attack', 'defense'],
+  phase: ['opening', 'mid', 'post-plant'],
+  economy: ['full-buy', 'hero-drop'],
+}
+
+function findRoundFieldError(rounds) {
+  for (let i = 0; i < rounds.length; i += 1) {
+    const round = rounds[i]
+    const label = `Round ${round.roundNumber ?? i + 1}`
+    if (typeof round.map !== 'string' || !round.map.trim()) {
+      return { title: 'Missing round map', detail: `${label} is missing a map name.` }
+    }
+    for (const [field, allowed] of Object.entries(ROUND_ENUMS)) {
+      const value = round[field]
+      if (field !== 'side' && !value) continue
+      const token = typeof value === 'string' ? value.trim().toLowerCase() : ''
+      if (!allowed.includes(token)) {
+        return {
+          title: `Invalid round ${field}`,
+          detail: `${label} has ${field} "${value ?? ''}". Expected one of: ${allowed.join(', ')}.`,
+        }
+      }
+    }
+  }
+  return null
+}
+
+async function checkMatchFile(file) {
+  if (/\.jsonl(\.zst)?$/i.test(file.name)) {
+    return {
+      ok: false,
+      title: 'Wrong file type: raw GRID log',
+      detail: `"${file.name}" is unparsed. Parallax needs the parsed GRID .json file. Convert it with: ${PARSER_COMMAND}`,
+    }
+  }
+  if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
+    return {
+      ok: false,
+      title: 'Wrong file type',
+      detail: `"${file.name}" isn't supported. Parallax needs a parsed GRID match file in .json format.`,
+    }
+  }
+  if (file.size > MAX_FILE_BYTES) {
+    return {
+      ok: false,
+      title: `Over the ${MAX_FILE_MB} MB browser limit`,
+      detail: `"${file.name}" is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Import the compact .json written by the parser CLI. See Supported files.`,
+    }
+  }
+
+  const result = await importMatchFile(file)
+  if (!result.ok) return result
+  const roundError = findRoundFieldError(result.payload.data.rounds)
+  return roundError ? { ok: false, ...roundError } : result
+}
 
 const EXAMPLE_SCHEMA_TEXT = JSON.stringify(
   {
@@ -83,12 +146,19 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
   const schemaCodeRef = useRef(null)
   const copyTimerRef = useRef(null)
   const dragDepthRef = useRef(0)
+  const menuRef = useRef(null)
+  const menuButtonRef = useRef(null)
+  const menuStartRef = useRef('first')
+  const modalRef = useRef(null)
+  const returnFocusRef = useRef(null)
+  const importRequestRef = useRef(0)
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [parsingName, setParsingName] = useState(null)
   const [pasteText, setPasteText] = useState('')
   const [pasteError, setPasteError] = useState(null)
   const [copiedSchema, setCopiedSchema] = useState(false)
@@ -304,14 +374,26 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
   const handleSelectedFile = useCallback(
     async (file) => {
       if (!file) return
-      if (typeof onFileSelected === 'function') {
-        setFeedback(null)
-        onFileSelected(file)
-        return
-      }
-      const result = await importMatchFile(file)
+      importRequestRef.current += 1
+      const requestId = importRequestRef.current
+      setMenuOpen(false)
+      setGuideOpen(false)
+      setPasteOpen(false)
+      setFeedback(null)
+      setParsingName(file.name)
+
+      // Let the loading indicator paint before JSON.parse blocks the main thread
+      await new Promise((resolve) => requestAnimationFrame(() => window.setTimeout(resolve, 0)))
+      const result = await checkMatchFile(file)
+      if (requestId !== importRequestRef.current) return
+      setParsingName(null)
+
       if (!result.ok) {
         setFeedback({ title: result.title, detail: result.detail })
+        return
+      }
+      if (typeof onFileSelected === 'function') {
+        onFileSelected(file)
         return
       }
       completeImport(result.payload, true)
@@ -319,7 +401,54 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     [completeImport, onFileSelected]
   )
 
+  const openFilePicker = useCallback(() => {
+    setFeedback(null)
+    setMenuOpen(false)
+    fileInputRef.current?.click()
+  }, [])
+
+  const openGuide = useCallback(() => {
+    returnFocusRef.current = document.activeElement
+    setMenuOpen(false)
+    setGuideOpen(true)
+  }, [])
+
+  const openPaste = useCallback(() => {
+    returnFocusRef.current = menuButtonRef.current
+    setMenuOpen(false)
+    setPasteError(null)
+    setPasteOpen(true)
+  }, [])
+
+  const openMenu = useCallback((start = 'first') => {
+    menuStartRef.current = start
+    setMenuOpen(true)
+  }, [])
+
+  const handleMenuKeyDown = useCallback((e) => {
+    const items = Array.from(menuRef.current?.querySelectorAll('[role="menuitem"]') || [])
+    const index = items.indexOf(document.activeElement)
+    const nextByKey = {
+      ArrowDown: (index + 1) % items.length,
+      ArrowUp: (index - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }
+
+    if (e.key in nextByKey) {
+      e.preventDefault()
+      items[nextByKey[e.key]]?.focus()
+    } else if (e.key === 'Escape' || e.key === 'Tab') {
+      // Tab keeps its default action and moves on from the menu button
+      if (e.key === 'Escape') e.preventDefault()
+      menuButtonRef.current?.focus()
+      setMenuOpen(false)
+    }
+  }, [])
+
   const handleTrySample = useCallback(() => {
+    importRequestRef.current += 1
+    setParsingName(null)
     setMenuOpen(false)
     setGuideOpen(false)
     completeImport(getSampleMatchPayload(), false)
@@ -344,6 +473,11 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       const result = parseAndValidateMatchText(pasteText, 'pasted-match.json')
       if (!result.ok) {
         setPasteError({ title: result.title, detail: result.detail })
+        return
+      }
+      const roundError = findRoundFieldError(result.payload.data.rounds)
+      if (roundError) {
+        setPasteError(roundError)
         return
       }
       setPasteOpen(false)
@@ -378,11 +512,32 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
 
   useEffect(() => {
     return () => {
+      // Drop any import still in flight once the page is left
+      importRequestRef.current += 1
       if (copyTimerRef.current) {
         window.clearTimeout(copyTimerRef.current)
       }
     }
   }, [])
+
+  // Move focus into an opened menu
+  useEffect(() => {
+    if (!menuOpen) return
+    const items = menuRef.current?.querySelectorAll('[role="menuitem"]')
+    if (!items?.length) return
+    items[menuStartRef.current === 'last' ? items.length - 1 : 0].focus()
+  }, [menuOpen])
+
+  // Move focus into an opened dialog and hand it back to the trigger on close
+  const modalOpen = guideOpen || pasteOpen
+  useEffect(() => {
+    if (!modalOpen) return undefined
+    const trigger = returnFocusRef.current
+    modalRef.current?.querySelector('[data-autofocus]')?.focus()
+    return () => {
+      if (trigger?.isConnected) trigger.focus()
+    }
+  }, [modalOpen])
 
   // Close dropdown & modals on outside click / Escape
   useEffect(() => {
@@ -427,6 +582,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       if (dragDepthRef.current === 0) setIsDragging(false)
     }
     const onDrop = (e) => {
+      if (!hasFiles(e)) return
       e.preventDefault()
       dragDepthRef.current = 0
       setIsDragging(false)
@@ -455,7 +611,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
 
   return (
     <div
-      className="relative min-h-screen lg:h-screen flex text-[#D3E4F8] overflow-x-hidden lg:overflow-hidden"
+      className="landing-page relative min-h-[100dvh] flex text-[#D3E4F8] overflow-x-hidden"
       style={{
         background:
           'radial-gradient(ellipse 96% 105% at 85% 12%, #0F3A66 0%, #0A2C52 24%, #061E3B 52%, rgba(6,30,59,0.82) 72%, rgba(6,30,59,0) 100%), radial-gradient(ellipse 62% 48% at 100% 100%, #04152B 0%, rgba(4,21,43,0) 100%), linear-gradient(165deg, #04162E 0%, #061E3B 54%, #031226 100%)',
@@ -478,6 +634,16 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
         }}
       />
 
+      {/* Landscape phones have no room beside the dome, so back the text there */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1] hidden short:block"
+        style={{
+          background:
+            'linear-gradient(90deg, rgba(3,18,38,0.92) 0%, rgba(3,18,38,0.82) 46%, rgba(3,18,38,0) 72%)',
+        }}
+      />
+
       {/* Fixed 32px Portuguese azulejo column */}
       <aside
         aria-hidden="true"
@@ -492,7 +658,10 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       />
 
       {/* Main Content Shell (Offset cleanly from the fixed azulejo strip) */}
-      <div className="relative z-10 flex-1 flex flex-col min-w-0 min-h-screen pl-8">
+      <div
+        inert={modalOpen}
+        className="relative z-10 flex-1 flex flex-col min-w-0 min-h-[100dvh] pl-8"
+      >
         {/* Top Bar */}
         <header className="absolute top-0 left-8 right-0 z-20 h-16 w-auto px-6 md:px-14 flex items-center justify-between">
           <a
@@ -530,137 +699,163 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
           <nav aria-label="Primary utility navigation">
             <button
               type="button"
-              onClick={() => setGuideOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-md text-sm font-medium text-[#E2EEF9] hover:text-[#6BF0CC] hover:bg-[#072742]/60 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6BF0CC] cursor-pointer"
+              aria-haspopup="dialog"
+              onClick={openGuide}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-md bg-[#031226]/40 text-sm font-medium text-[#E2EEF9] hover:text-[#6BF0CC] hover:bg-[#072742]/80 transition-colors duration-150 cursor-pointer"
             >
-              File guide
+              Supported files
             </button>
           </nav>
         </header>
 
-        {/* Left UI Overlay */}
-        <main className="flex-1 flex items-center px-6 md:px-14">
-          <div className="w-full grid grid-cols-1 lg:grid-cols-12 items-center">
-            <section className="lg:col-span-5 flex flex-col items-start gap-6">
-              <div className="flex flex-col gap-4">
-                <h1 className="font-display text-[46px] sm:text-[60px] lg:text-[72px] font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_4px_24px_rgba(2,16,34,0.78)]">
+        {/* Left UI Overlay: below lg the copy sits above the dome and the actions below it */}
+        <main className="flex-1 flex px-6 md:px-14 pt-20 pb-6 lg:py-16 lg:items-center short:pt-16 short:pb-3">
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 lg:items-center">
+            <section className="lg:col-span-5 flex flex-col items-start justify-between lg:justify-center gap-6 short:justify-center short:gap-3">
+              <div className="flex flex-col gap-4 short:gap-2">
+                <h1 className="relative z-[1] font-display text-[min(46px,calc((100vw_-_80px)/6.75))] sm:text-[60px] lg:text-[72px] short:text-[36px] font-black leading-[1.03] tracking-tight text-white drop-shadow-[0_4px_24px_rgba(2,16,34,0.78)]">
                   <span className="block lg:whitespace-nowrap">Find their</span>
                   <span className="block lg:whitespace-nowrap">
                     favorite angle<span className="text-[#64F0BA]">.</span>
                   </span>
                 </h1>
-                <p className="text-[17px] md:text-[19px] leading-[1.48] text-[#E0E7EF] max-w-md">
-                  Explore Operator holds and opening duels from a single match file.
+                {/* Backed where it crosses the dome; an open error takes this space on small screens */}
+                <p
+                  className={`max-xl:w-fit max-xl:rounded-lg max-xl:bg-[#031226]/65 max-xl:shadow-[0_0_20px_14px_rgba(3,18,38,0.65)] text-[17px] md:text-[19px] short:text-[15px] leading-[1.48] text-[#D3DFEC] max-w-[46ch] text-pretty drop-shadow-[0_2px_10px_rgba(2,13,31,0.9)] ${
+                    feedback ? 'max-lg:hidden [@media(max-height:700px)]:hidden' : ''
+                  }`}
+                >
+                  Scout VALORANT Operator holds, opening duels, and Hero-Drops from one GRID match
+                  file—then export a coach brief.
                 </p>
               </div>
 
               {/* Action Cluster */}
-              <div className="flex flex-col items-start gap-4 w-full max-w-sm">
-                {/* Split CTA: mint import button with a cobalt dropdown segment */}
-                <div ref={dropdownRef} className="relative inline-flex items-stretch shadow-[0_8px_28px_rgba(3,16,33,0.5)] rounded-md">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFeedback(null)
-                      setMenuOpen(false)
-                      fileInputRef.current?.click()
-                    }}
-                    className="inline-flex items-center justify-center gap-2.5 px-6 py-3 min-h-[48px] rounded-l-md bg-[#6EF2C1] hover:bg-[#82F5D6] active:bg-[#54E1BC] text-[#051B28] font-bold text-[16px] tracking-[-0.01em] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A6FFE6] cursor-pointer"
-                  >
-                    <Upload className="w-[18px] h-[18px] text-[#051B28] stroke-[2.4]" aria-hidden="true" />
-                    <span>Import match</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={menuOpen}
-                    aria-label="More import options"
-                    onClick={() => setMenuOpen((prev) => !prev)}
-                    className="inline-flex items-center justify-center px-3.5 min-h-[48px] rounded-r-md bg-[#1550A6] hover:bg-[#1D61C4] text-white transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A6FFE6] cursor-pointer"
-                  >
-                    <ChevronDown
-                      className={`w-[18px] h-[18px] transition-transform duration-150 ${
-                        menuOpen ? 'rotate-180' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-
-                  {menuOpen && (
-                    <div
-                      role="menu"
-                      aria-label="Alternate import methods"
-                      className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-[#8AB8F1]/25 shadow-2xl p-1.5 z-30 flex flex-col gap-1"
+              <div className="flex flex-col items-start gap-4 short:gap-2 w-full max-w-md">
+                <div className="flex flex-col short:flex-row items-start gap-4 short:gap-3">
+                  {/* Split CTA: mint import button with a cobalt dropdown segment */}
+                  <div ref={dropdownRef} className="relative inline-flex items-stretch shadow-[0_8px_28px_rgba(3,16,33,0.5)] rounded-md">
+                    <button
+                      type="button"
+                      onClick={openFilePicker}
+                      className="inline-flex items-center justify-center gap-2.5 px-6 py-3 min-h-[48px] rounded-l-md bg-[#6EF2C1] hover:bg-[#82F5D6] active:bg-[#54E1BC] text-[#051B28] font-bold text-[16px] tracking-[-0.01em] transition-colors duration-150 cursor-pointer"
                     >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuOpen(false)
-                          fileInputRef.current?.click()
-                        }}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
-                      >
-                        <FolderOpen className="w-4 h-4 text-[#6BF0CC] shrink-0" aria-hidden="true" />
-                        <span>Select from device</span>
-                      </button>
+                      <Upload className="w-[18px] h-[18px] text-[#051B28] stroke-[2.4]" aria-hidden="true" />
+                      <span>Import match</span>
+                    </button>
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setMenuOpen(false)
-                          setPasteError(null)
-                          setPasteOpen(true)
-                        }}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
-                      >
-                        <FileCode2 className="w-4 h-4 text-[#8AB8F1] shrink-0" aria-hidden="true" />
-                        <span>Paste JSON text</span>
-                      </button>
+                    <button
+                      ref={menuButtonRef}
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={menuOpen}
+                      aria-controls={menuOpen ? 'import-menu' : undefined}
+                      aria-label="More import options"
+                      onClick={() => (menuOpen ? setMenuOpen(false) : openMenu())}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+                        e.preventDefault()
+                        openMenu(e.key === 'ArrowUp' ? 'last' : 'first')
+                      }}
+                      className="inline-flex items-center justify-center px-3.5 min-h-[48px] rounded-r-md bg-[#1550A6] hover:bg-[#1D61C4] text-white transition-colors duration-150 cursor-pointer"
+                    >
+                      <ChevronDown
+                        className={`w-[18px] h-[18px] transition-transform duration-150 motion-reduce:transition-none ${
+                          menuOpen ? 'rotate-180' : ''
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={handleLoadLastImported}
-                        className="w-full flex items-start gap-3 px-3 py-2.5 rounded-lg text-left text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
+                    {menuOpen && (
+                      <div
+                        ref={menuRef}
+                        id="import-menu"
+                        role="menu"
+                        aria-label="Alternate import methods"
+                        onKeyDown={handleMenuKeyDown}
+                        className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-[#8AB8F1]/25 shadow-2xl p-1.5 z-30 flex flex-col gap-1"
                       >
-                        <History
-                          className="w-4 h-4 text-[#FFC87B] shrink-0 mt-0.5"
-                          aria-hidden="true"
-                        />
-                        <span className="flex flex-col min-w-0">
-                          <span>Load last imported match</span>
-                          <span className="text-xs font-mono text-[#8FA5BA] truncate">
-                            {lastImportSubtitle}
+                        <button
+                          type="button"
+                          role="menuitem"
+                          tabIndex={-1}
+                          onClick={openPaste}
+                          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
+                        >
+                          <FileCode2 className="w-4 h-4 text-[#8AB8F1] shrink-0" aria-hidden="true" />
+                          <span>Paste JSON text</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          tabIndex={-1}
+                          onClick={handleLoadLastImported}
+                          className="w-full flex items-start gap-3 px-3 py-2.5 rounded-lg text-left text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
+                        >
+                          <History
+                            className="w-4 h-4 text-[#FFC87B] shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <span className="flex flex-col min-w-0">
+                            <span>Load last imported match</span>
+                            <span className="text-xs font-mono text-[#8FA5BA] truncate">
+                              {lastImportSubtitle}
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    </div>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Secondary Action: one-click synthetic dashboard */}
+                  <button
+                    type="button"
+                    onClick={handleTrySample}
+                    className="inline-flex items-center gap-2 px-5 min-h-[48px] rounded-md border border-[rgba(255,255,255,0.16)] max-lg:bg-[#020D1F]/45 text-[16px] font-bold text-white hover:bg-[#020D1F]/55 hover:border-white/30 transition-colors duration-150 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                    <span>Try sample match</span>
+                  </button>
+                </div>
+
+                {/* Loading indicator */}
+                <div role="status" className={parsingName ? 'max-w-full' : 'sr-only'}>
+                  {parsingName && (
+                    <p className="flex items-center gap-2 text-sm text-[#D3DFEC]">
+                      <Loader2
+                        className="w-4 h-4 shrink-0 text-[#6EF2C1] animate-spin motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">Checking {parsingName} on this device…</span>
+                    </p>
                   )}
                 </div>
 
-                {/* Secondary Action: Try a sample */}
-                <button
-                  type="button"
-                  onClick={handleTrySample}
-                  className="inline-flex items-center gap-2 py-1.5 min-h-[40px] rounded text-[16px] font-bold text-white hover:text-[#64F0BA] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#64F0BA] cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                  <span>Try a sample</span>
-                </button>
-
-                {/* Compliance caption */}
-                <p className="text-xs text-slate-400">
-                  JSON up to 25 MB · Stays on this device
-                </p>
+                {/* Privacy line */}
+                {!feedback && (
+                  <div className="flex flex-col items-start text-[13px] md:text-sm leading-relaxed text-[#9AB0C9]">
+                    <p>
+                      <span className="inline-block">Your match file never leaves this device ·</span>{' '}
+                      <span className="inline-block">JSON up to {MAX_FILE_MB} MB</span>
+                    </p>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={openGuide}
+                      className="min-h-[28px] rounded-sm underline underline-offset-4 hover:text-[#6EF2C1] transition-colors cursor-pointer"
+                    >
+                      Supported files
+                    </button>
+                  </div>
+                )}
 
                 {/* Inline validation / error feedback */}
                 {feedback && (
                   <div
                     role="alert"
-                    className="w-full rounded-xl bg-[#4A1219]/85 backdrop-blur-md border border-[#FFB4AB]/40 px-4 py-3 flex items-start gap-3 text-[#FFDAD6]"
+                    className="relative w-full rounded-xl bg-[#3A0F16]/95 border border-[#FFB4AB]/45 pl-4 pr-10 py-3 short:py-2 flex items-start gap-3 text-[#FFDAD6]"
                   >
                     <AlertCircle
                       className="w-[18px] h-[18px] text-[#FFB4AB] shrink-0 mt-0.5"
@@ -668,17 +863,38 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                     />
                     <div className="flex flex-col gap-1 min-w-0 items-start">
                       <span className="text-sm font-semibold text-white">{feedback.title}</span>
-                      <span className="font-mono text-xs text-[#FFDAD6]/90 leading-relaxed">
+                      <span className="text-[13px] leading-snug [overflow-wrap:anywhere]">
                         {feedback.detail}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setGuideOpen(true)}
-                        className="mt-1 text-xs font-semibold text-[#FFB4AB] underline underline-offset-4 hover:text-white cursor-pointer"
-                      >
-                        Open File guide
-                      </button>
+                      <div className="mt-1.5 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={handleTrySample}
+                          className="min-h-[32px] px-3 rounded-md bg-[#6EF2C1] hover:bg-[#82F5D6] text-[#051B28] text-[13px] font-bold transition-colors cursor-pointer"
+                        >
+                          Try sample match
+                        </button>
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={openGuide}
+                          className="min-h-[32px] px-3 rounded-md border border-[#FFDAD6]/40 hover:border-white text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                        >
+                          Supported files
+                        </button>
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      aria-label="Dismiss error"
+                      onClick={() => {
+                        setFeedback(null)
+                        menuButtonRef.current?.focus()
+                      }}
+                      className="absolute top-1.5 right-1.5 w-8 h-8 inline-flex items-center justify-center rounded-md text-[#FFDAD6] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   </div>
                 )}
               </div>
@@ -688,7 +904,8 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                 type="file"
                 accept=".json,.jsonl,application/json"
                 className="sr-only"
-                aria-label="Select match JSON file"
+                tabIndex={-1}
+                aria-hidden="true"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
                   if (file) handleSelectedFile(file)
@@ -704,15 +921,15 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       {isDragging && (
         <div
           aria-live="polite"
-          className="fixed inset-0 z-40 bg-[#020D1F]/78 backdrop-blur-sm flex items-center justify-center p-8 pointer-events-none"
+          className="fixed inset-0 z-[60] bg-[#020D1F]/85 backdrop-blur-sm p-3 pointer-events-none"
         >
-          <div className="w-full max-w-md rounded-2xl border-2 border-dashed border-[#64F0BA] bg-[#020D1F]/95 p-10 flex flex-col items-center text-center gap-4 shadow-[0_0_50px_rgba(100,240,186,0.18)]">
-            <UploadCloud className="w-11 h-11 text-[#64F0BA]" aria-hidden="true" />
-            <p className="font-display text-2xl font-bold text-white">
-              Drop match JSON to analyze
+          <div className="h-full w-full rounded-2xl border-2 border-dashed border-[#6EF2C1] shadow-[inset_0_0_60px_rgba(110,242,193,0.14)] flex flex-col items-center justify-center text-center gap-4 px-6">
+            <UploadCloud className="w-11 h-11 text-[#6EF2C1]" aria-hidden="true" />
+            <p className="font-display text-2xl md:text-3xl font-bold text-white text-balance">
+              Drop GRID match JSON to scout locally
             </p>
-            <p className="font-mono text-xs text-[#B4C6D8]">
-              Up to 25 MB · Processed locally in your browser
+            <p className="text-sm text-[#B4C6D8]">
+              Up to {MAX_FILE_MB} MB · Never leaves this device
             </p>
           </div>
         </div>
@@ -721,6 +938,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       {/* Paste JSON Modal */}
       {pasteOpen && (
         <div
+          ref={modalRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="paste-json-title"
@@ -753,6 +971,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                 payload (up to 25 MB).
               </label>
               <textarea
+                data-autofocus
                 id="paste-json-input"
                 rows={11}
                 value={pasteText}
@@ -813,6 +1032,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       {/* File Guide Modal */}
       {guideOpen && (
         <div
+          ref={modalRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="file-guide-title"
@@ -824,9 +1044,10 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
           <div className="w-full max-w-5xl max-h-[92vh] rounded-xl bg-[#0A1D31]/95 border border-[#8AB8F1]/25 shadow-2xl flex flex-col overflow-hidden">
             <div className="px-5 py-3 border-b border-[#3D4945]/60 flex items-center justify-between gap-4 shrink-0">
               <h2 id="file-guide-title" className="font-display text-xl font-bold text-white">
-                File guide
+                Supported files
               </h2>
               <button
+                data-autofocus
                 type="button"
                 onClick={() => setGuideOpen(false)}
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm text-[#A5B7C8] hover:text-white hover:bg-[#1B2C3A] transition-colors cursor-pointer"
@@ -861,8 +1082,8 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                 <p>
                   <strong className="font-semibold text-white">Have raw GRID .jsonl logs?</strong>{' '}
                   Run the companion Python parser first:{' '}
-                  <code className="inline-block bg-[#040E1A] border border-[#3D4945]/80 rounded px-2 py-0.5 font-mono text-xs text-[#6BF0CC]">
-                    python parser/parse_grid.py match.jsonl -o match_profile.json
+                  <code className="inline-block bg-[#040E1A] border border-[#3D4945]/80 rounded px-2 py-0.5 font-mono text-xs text-[#6BF0CC] [overflow-wrap:anywhere]">
+                    {PARSER_COMMAND}
                   </code>{' '}
                   to extract Operator holds, hero-drops, and sightlines.
                 </p>
@@ -939,6 +1160,8 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                   </div>
                   <pre
                     ref={schemaCodeRef}
+                    tabIndex={0}
+                    aria-label="Schema example"
                     className="max-h-[290px] overflow-y-auto p-3.5 font-mono text-xs text-[#C4D7EA] leading-relaxed"
                   >
                     {EXAMPLE_SCHEMA_TEXT}
@@ -963,7 +1186,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#6BF0CC] hover:bg-[#82F5D6] text-[#051B28] text-sm font-bold transition-colors cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" aria-hidden="true" />
-                <span>Try a sample now</span>
+                <span>Try sample match</span>
               </button>
             </div>
           </div>

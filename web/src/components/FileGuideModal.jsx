@@ -141,17 +141,17 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
           <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0 sm:divide-x sm:divide-[#3D4945]/60 pb-2.5 border-b border-[#3D4945]/60">
             <div className="sm:pr-4 flex flex-col gap-0.5">
               <span className="text-xs font-medium text-[#8EA2B6]">Accepted format</span>
-              <span className="font-mono text-xs sm:text-sm text-white">
+              <span className="text-xs sm:text-sm text-white tabular-nums">
                 .json (match_profile schema, UTF-8)
               </span>
             </div>
             <div className="sm:px-4 flex flex-col gap-0.5">
               <span className="text-xs font-medium text-[#8EA2B6]">File size limit</span>
-              <span className="font-mono text-xs sm:text-sm text-white">Up to 25 MB</span>
+              <span className="text-xs sm:text-sm text-white tabular-nums">Up to 25 MB</span>
             </div>
             <div className="sm:pl-4 flex flex-col gap-0.5">
               <span className="text-xs font-medium text-[#8EA2B6]">Processing</span>
-              <span className="font-mono text-xs sm:text-sm text-white">
+              <span className="text-xs sm:text-sm text-white tabular-nums">
                 100% client-side · No login
               </span>
             </div>
@@ -162,7 +162,7 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
             <p>
               <strong className="font-semibold text-white">Have raw GRID .jsonl logs?</strong> Run
               the companion Python parser first:{' '}
-              <code className="inline-block bg-[#040E1A] border border-[#3D4945]/80 rounded px-2 py-0.5 font-mono text-xs text-[#6BF0CC]">
+              <code className="inline-block bg-[#040E1A] border border-[#3D4945]/80 rounded px-2 py-0.5 font-sans text-xs text-[#6BF0CC]">
                 python parser/parse_grid.py match.jsonl -o match_profile.json
               </code>{' '}
               to extract Operator holds, hero-drops, and sightlines.
@@ -174,29 +174,29 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               <div className="flex flex-col gap-1.5">
                 <h3 className="text-sm sm:text-base font-bold text-white">Expected JSON schema</h3>
                 <p className="text-xs sm:text-sm text-[#9FB2C5]">
-                  Map coordinates use <code className="font-mono text-white">0–100</code> normalized
+                  Map coordinates use <code className="font-sans font-semibold text-white tabular-nums">0–100</code> normalized
                   bounds.
                 </p>
                 <dl className="divide-y divide-[#3D4945]/50 border-y border-[#3D4945]/50 text-xs sm:text-sm">
                   <div className="py-1.5 grid grid-cols-[96px_1fr] gap-2">
-                    <dt className="font-mono text-[#6BF0CC]">meta</dt>
+                    <dt className="font-semibold text-[#6BF0CC]">meta</dt>
                     <dd className="text-[#9FB2C5]">
                       object · opponentTeam, matchLabel, isSynthetic, maps, mapRoundTotals
                     </dd>
                   </div>
                   <div className="py-1.5 grid grid-cols-[96px_1fr] gap-2">
-                    <dt className="font-mono text-[#6BF0CC]">snipers</dt>
+                    <dt className="font-semibold text-[#6BF0CC]">snipers</dt>
                     <dd className="text-[#9FB2C5]">array · playerId, name, agent</dd>
                   </div>
                   <div className="py-1.5 grid grid-cols-[96px_1fr] gap-2">
-                    <dt className="font-mono text-[#6BF0CC]">rounds</dt>
+                    <dt className="font-semibold text-[#6BF0CC]">rounds</dt>
                     <dd className="text-[#9FB2C5]">
                       array · roundNumber, sniperId, map, side, phase, economy, position/sightlineEnd
                       (x, y), outcome, timeSec, counterPlay, heroDrop
                     </dd>
                   </div>
                   <div className="py-1.5 grid grid-cols-[96px_1fr] gap-2">
-                    <dt className="font-mono text-[#6BF0CC]">counterPlan</dt>
+                    <dt className="font-semibold text-[#6BF0CC]">counterPlan</dt>
                     <dd className="text-[#9FB2C5]">
                       object · keyed by [map]_[side]: highRiskAngles, utilityCounters, ecoPunish
                     </dd>
@@ -218,7 +218,7 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
 
             <div className="lg:col-span-6 flex flex-col rounded-lg bg-[#040E1A] border border-[#3D4945]/70 overflow-hidden">
               <div className="px-3.5 py-1.5 border-b border-[#3D4945]/60 flex items-center justify-between bg-[#071626] shrink-0">
-                <span className="font-mono text-xs text-[#9FB2C5]">Schema example (.json)</span>
+                <span className="text-xs text-[#9FB2C5]">Schema example (.json)</span>
                 <button
                   type="button"
                   onClick={handleCopySchema}
@@ -239,7 +239,7 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               </div>
               <pre
                 ref={schemaCodeRef}
-                className="max-h-[290px] overflow-y-auto p-3.5 font-mono text-xs text-[#C4D7EA] leading-relaxed"
+                className="max-h-[290px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
               >
                 {EXAMPLE_SCHEMA_TEXT}
               </pre>

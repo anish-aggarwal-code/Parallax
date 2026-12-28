@@ -9,6 +9,8 @@ import {
   renderPngBriefBlob,
   triggerBlobDownload,
 } from '../utils/exportBrief'
+import { countUniqueRounds, pluralize, sortRounds } from '../utils/matchAnalytics'
+import RoundPills from './RoundEvidence'
 
 const EMPTY_FILTERS = {}
 const EMPTY_ROUNDS = []
@@ -22,7 +24,20 @@ function formatScopeLabel(value, fallback) {
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
-export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
+// One group per map and side, since round numbers repeat across maps
+function groupByMapSide(rounds) {
+  const groups = new Map()
+  for (const round of sortRounds(rounds)) {
+    const side = String(round.side).toLowerCase() === 'attack' ? 'Attack' : 'Defense'
+    const label = `${round.map} ${side}`
+    groups.set(label, [...(groups.get(label) || []), round])
+  }
+  return [...groups.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([label, groupRounds]) => ({ label, rounds: groupRounds }))
+}
+
+export default function ExportBriefModal({ isOpen, onClose, exportParams, onInspectRound }) {
   const [format, setFormat] = useState('md') // 'md' | 'png'
   const [mdScope, setMdScope] = useState('current') // 'current' | 'full'
   const [copied, setCopied] = useState(false)
@@ -234,6 +249,14 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
 
   if (!isOpen) return null
 
+  const sourceGroups = groupByMapSide(
+    isFullSeries && Array.isArray(matchData?.rounds) ? matchData.rounds : filteredRounds,
+  )
+  const inspect = (round) => {
+    handleClose()
+    onInspectRound?.(round)
+  }
+
   const pngLoading = format === 'png' && pngState.key !== renderKey
   const currentPngUrl = pngState.key === renderKey ? pngState.url : null
   const currentPngError = pngState.key === renderKey ? pngState.error : null
@@ -339,17 +362,17 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
           )}
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <span className="font-mono text-xs text-[#A6FFE6] tabular-nums">
+            <span className="text-xs font-medium text-[#A6FFE6] tabular-nums">
               {isFullSeries
                 ? `${seriesOpRoundCount} ${seriesOpRoundCount === 1 ? 'round' : 'rounds'} total`
                 : `${filteredRounds.length} ${filteredRounds.length === 1 ? 'round' : 'rounds'} matched`}
             </span>
             {isSynthetic ? (
-              <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/60 border border-[#A0CAFF]/40 font-mono text-[11px] font-medium tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
+              <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/60 border border-[#A0CAFF]/40 text-[11px] font-semibold tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
                 SAMPLE DATA
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/45 font-mono text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
+              <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/45 text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
                 GRID VCT DATA
               </span>
             )}
@@ -358,6 +381,32 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
 
         {/* Scrollable Modal Body */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
+          <div
+            role="group"
+            aria-label="Source rounds for this brief"
+            className="flex flex-col gap-1.5 pb-3"
+          >
+            <span className="text-xs text-[#BCCAC4]">
+              Verify a claim: open its source round on the Tactical Board
+            </span>
+            {sourceGroups.length === 0 && (
+              <span className="text-xs text-[#9FB2C5]">0 source rounds in this filter</span>
+            )}
+            {sourceGroups.map((group) => (
+              <div key={group.label} className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-[#9FB2C5] tabular-nums">
+                  {group.label} · {countUniqueRounds(group.rounds)}{' '}
+                  {pluralize(countUniqueRounds(group.rounds), 'Op round')}
+                </span>
+                <RoundPills
+                  rounds={group.rounds}
+                  onInspect={inspect}
+                  context={`${group.label} from the coach brief`}
+                />
+              </div>
+            ))}
+          </div>
+
           {format === 'md' ? (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
@@ -400,7 +449,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
                   </div>
                 </div>
 
-                <span className="font-mono text-xs text-[#9FB2C5]">{mdFilename}</span>
+                <span className="text-xs text-[#9FB2C5] tabular-nums">{mdFilename}</span>
               </div>
               <textarea
                 ref={mdRef}
@@ -408,7 +457,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
                 value={markdownText}
                 aria-label="Markdown coach brief output"
                 rows={16}
-                className="w-full min-h-[340px] max-h-[50vh] rounded-sm bg-[#000F1D] border border-[#3D4945]/55 p-4 font-mono text-[13px] text-[#D3E4F8] leading-relaxed focus-visible:outline-2 focus-visible:outline-[#6FE6C8] resize-none overflow-y-auto"
+                className="w-full min-h-[340px] max-h-[50vh] rounded-sm bg-[#000F1D] border border-[#3D4945]/55 p-4 text-[13px] text-[#D3E4F8] leading-relaxed tabular-nums focus-visible:outline-2 focus-visible:outline-[#6FE6C8] resize-none overflow-y-auto subtle-scrollbar"
               />
             </div>
           ) : (
@@ -417,7 +466,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams }) {
                 <span className="text-[#BCCAC4] font-medium">
                   HiDPI Scouting Card Preview (2x · 2400px export width)
                 </span>
-                <span className="font-mono text-xs text-[#9FB2C5]">{pngFilename}</span>
+                <span className="text-xs text-[#9FB2C5] tabular-nums">{pngFilename}</span>
               </div>
 
               <div className="w-full max-h-[54vh] rounded-sm border border-[#3D4945]/45 bg-[#000F1D] p-2.5 md:p-3 flex items-center justify-center overflow-hidden">

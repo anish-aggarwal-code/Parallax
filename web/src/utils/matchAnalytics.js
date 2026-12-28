@@ -1,4 +1,9 @@
 const ALL_FILTERS = { map: 'ALL', side: 'ALL' }
+const DUEL_OUTCOMES = ['kill', 'death', 'trade']
+const OP_DEATH_OUTCOMES = ['death', 'trade']
+
+// Denominators below this are flagged so coaches can weigh the evidence
+export const SMALL_SAMPLE_SIZE = 4
 
 function normalized(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
@@ -239,23 +244,187 @@ function getMapRoundDenominator(matchData, filters = ALL_FILTERS) {
   }, 0)
 }
 
+function isDuel(round) {
+  return DUEL_OUTCOMES.includes(normalized(round?.outcome))
+}
+
+function isOpDeath(round) {
+  return OP_DEATH_OUTCOMES.includes(normalized(round?.outcome))
+}
+
+// Canonical parser rule: the scouted team's opponent won, so the scouted team lost
+export function isScoutedTeamLoss(round) {
+  return round?.opponentWonRound === true
+}
+
+function hasDropper(round) {
+  return round?.heroDrop !== null && typeof round?.heroDrop === 'object'
+}
+
+export function getRoundKey(round) {
+  if (!round) return ''
+  return `${round.map}-${round.side}-${round.roundNumber}-${round.sniperId}`
+}
+
+export function sortRounds(rounds) {
+  return [...rounds].sort(
+    (left, right) =>
+      (left.roundNumber || 0) - (right.roundNumber || 0) ||
+      String(left.sniperId).localeCompare(String(right.sniperId)),
+  )
+}
+
+// Two snipers can hold an Operator in the same round, which produces two records
+export function countUniqueRounds(rounds) {
+  return new Set(
+    rounds.map((round) => `${normalized(round?.map)}-${normalized(round?.side)}-${round?.roundNumber}`),
+  ).size
+}
+
+export function getOpRoundNoun(rounds) {
+  return countUniqueRounds(rounds) === rounds.length ? 'Op round' : 'Op hold'
+}
+
+export function pluralize(count, noun) {
+  return count === 1 ? noun : `${noun}s`
+}
+
+export function formatSample(count, total, noun) {
+  return `${count} of ${total} ${pluralize(total, noun)}`
+}
+
+export function formatKpiSamples(kpis, opNoun = 'Op round') {
+  return {
+    buyRate:
+      kpis.totalSideRounds > 0
+        ? formatSample(kpis.opBuyRounds, kpis.totalSideRounds, 'round')
+        : 'round total unavailable',
+    duelWin: formatSample(kpis.duelWins, kpis.duelsFought, 'duel'),
+    avgKills: `${kpis.totalKills} ${pluralize(kpis.totalKills, 'kill')} in ${kpis.totalOpRounds} ${pluralize(kpis.totalOpRounds, opNoun)}`,
+    opDeathLoss: formatSample(kpis.opDeathLosses, kpis.opDeaths, 'death'),
+  }
+}
+
+/** Records behind each Page 3 KPI, so every number can be traced to its rounds. */
+export function getKpiEvidence(matchData, filters = ALL_FILTERS) {
+  const rounds = sortRounds(getFilteredRounds(matchData, filters))
+  return {
+    buyRate: rounds,
+    duelWin: rounds.filter(isDuel),
+    avgKills: rounds,
+    opDeathLoss: rounds.filter(isOpDeath),
+  }
+}
+
+export function getOpeningDuelSummary(matchData, filters = ALL_FILTERS) {
+  const rounds = sortRounds(getFilteredRounds(matchData, filters).filter(isOpeningPhase).filter(isDuel))
+  const wins = countOutcome(rounds, 'kill')
+  return {
+    rounds,
+    wins,
+    total: rounds.length,
+    pct: rounds.length === 0 ? null : Math.round((wins / rounds.length) * 100),
+  }
+}
+
+export function getOperatorSplit(matchData, filters = ALL_FILTERS) {
+  const rounds = sortRounds(getFilteredRounds(matchData, filters))
+  const snipers = Array.isArray(matchData?.snipers) ? matchData.snipers : []
+  return snipers
+    .map((sniper) => {
+      const own = rounds.filter((round) => round?.sniperId === sniper?.playerId)
+      return {
+        sniperId: sniper?.playerId,
+        name: sniper?.name || sniper?.playerId,
+        count: own.length,
+        total: rounds.length,
+        rounds: own,
+      }
+    })
+    .filter((entry) => entry.count > 0)
+    .sort((left, right) => right.count - left.count)
+}
+
+export function getHoldAreas(rounds) {
+  const groups = new Map()
+  for (const round of sortRounds(rounds)) {
+    const area = round?.targetArea
+    if (typeof area !== 'string' || !area.trim()) continue
+    groups.set(area, [...(groups.get(area) || []), round])
+  }
+
+  return [...groups.entries()]
+    .map(([area, areaRounds]) => ({
+      area,
+      count: areaRounds.length,
+      pct: Math.round((areaRounds.length / rounds.length) * 100),
+      rounds: areaRounds,
+    }))
+    .sort((left, right) => right.count - left.count || left.area.localeCompare(right.area))
+}
+
+export function getContactProfile(rounds) {
+  const times = rounds.map((round) => round?.timeSec).filter(Number.isFinite)
+  const avgTime = average(times)
+  const avgSec = avgTime === null ? null : Math.round(avgTime)
+  return {
+    avgSec,
+    sampleSize: times.length,
+    profile:
+      avgSec === null
+        ? null
+        : avgSec <= 14
+          ? 'Early Peeker'
+          : avgSec <= 35
+            ? 'Mid-Round Hold'
+            : 'Late / Retake',
+  }
+}
+
+export function getCounterPlayGroups(rounds) {
+  const groups = new Map()
+  for (const round of sortRounds(rounds)) {
+    const counterPlay = round?.counterPlay
+    const callout = typeof counterPlay?.callout === 'string' ? counterPlay.callout.trim() : ''
+    if (!callout) continue
+
+    const strategyType = normalized(counterPlay.strategyType) || 'utility_deny'
+    const key = `${strategyType}:${callout.toLowerCase().replace(/\s+/g, ' ')}`
+    const group = groups.get(key) || { key, callout, strategyType, rounds: [] }
+    group.rounds.push(round)
+    groups.set(key, group)
+  }
+
+  return [...groups.values()].sort(
+    (left, right) => right.rounds.length - left.rounds.length || left.callout.localeCompare(right.callout),
+  )
+}
+
+/** Match-level counts for the import pipeline, all expressed in distinct rounds. */
+export function getRoundCoverage(matchData) {
+  const rounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
+  return {
+    playedRounds: getMapRoundDenominator(matchData),
+    opRounds: countUniqueRounds(rounds),
+    heroDropRounds: countUniqueRounds(rounds.filter(hasHeroDrop)),
+  }
+}
+
 export function getPage3Kpis(matchData, filters = ALL_FILTERS) {
   const rounds = getFilteredRounds(matchData, filters)
   const duelWins = countOutcome(rounds, 'kill')
-  const opDeathRounds = rounds.filter((round) =>
-    ['death', 'trade'].includes(normalized(round?.outcome)),
-  )
-  const duelsFought = rounds.filter((round) =>
-    ['kill', 'death', 'trade'].includes(normalized(round?.outcome)),
-  ).length
+  const opDeathRounds = rounds.filter(isOpDeath)
+  const duelsFought = rounds.filter(isDuel).length
+  const opBuyRounds = countUniqueRounds(rounds)
   const totalKills = rounds.reduce((total, round) => {
     return total + (Number.isInteger(round?.killsInRound) ? round.killsInRound : 0)
   }, 0)
-  const opDeathLosses = opDeathRounds.filter((round) => round?.opponentWonRound === false).length
+  const opDeathLosses = opDeathRounds.filter(isScoutedTeamLoss).length
   const totalSideRounds = getMapRoundDenominator(matchData, filters)
 
   return {
-    buyRatePct: totalSideRounds === 0 ? 0 : Math.round((rounds.length / totalSideRounds) * 100),
+    buyRatePct: totalSideRounds === 0 ? 0 : Math.round((opBuyRounds / totalSideRounds) * 100),
+    opBuyRounds,
     duelWinPct: duelsFought === 0 ? 0 : Math.round((duelWins / duelsFought) * 100),
     avgKills: rounds.length === 0 ? 0 : Number((totalKills / rounds.length).toFixed(2)),
     opDeathLossPct:
@@ -272,52 +441,27 @@ export function getPage3Kpis(matchData, filters = ALL_FILTERS) {
 
 export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
   const rounds = getFilteredRounds(matchData, filters)
-  if (rounds.length === 0) {
-    return {
-      topAngles: [],
-      avgContactTimeSec: null,
-      aggressionProfile: null,
-      weakAnchorAreas: [],
-    }
+  const areas = getHoldAreas(rounds)
+  const contact = getContactProfile(rounds)
+  const dropRounds = sortRounds(rounds.filter(hasDropper))
+  const anchors = new Map()
+  for (const round of dropRounds) {
+    const anchorArea = round.heroDrop.dropperArea
+    if (typeof anchorArea !== 'string' || !anchorArea.trim()) continue
+    anchors.set(anchorArea, [...(anchors.get(anchorArea) || []), round])
   }
-
-  const angleCounts = new Map()
-  const anchorCounts = new Map()
-  for (const round of rounds) {
-    const area = round?.targetArea
-    if (typeof area === 'string' && area.trim()) {
-      const currentCount = angleCounts.get(area) || 0
-      angleCounts.set(area, currentCount + 1)
-    }
-
-    const anchorArea = round?.heroDrop?.dropperArea
-    if (typeof anchorArea === 'string' && anchorArea.trim()) {
-      const currentCount = anchorCounts.get(anchorArea) || 0
-      anchorCounts.set(anchorArea, currentCount + 1)
-    }
-  }
-
-  const avgTime = average(rounds.map((round) => round?.timeSec))
-  const avgContactTimeSec = avgTime === null ? null : Math.round(avgTime)
-  const aggressionProfile =
-    avgContactTimeSec === null
-      ? null
-      : avgContactTimeSec <= 14
-        ? 'Early Peeker'
-        : avgContactTimeSec <= 35
-          ? 'Mid-Round Hold'
-          : 'Late / Retake'
 
   return {
-    topAngles: [...angleCounts.entries()]
-      .map(([area, count]) => ({ area, count, pct: Math.round((count / rounds.length) * 100) }))
-      .sort((left, right) => right.count - left.count)
-      .slice(0, 3),
-    avgContactTimeSec,
-    aggressionProfile,
-    weakAnchorAreas: [...anchorCounts.entries()]
-      .map(([area, count]) => ({ area, count }))
-      .sort((left, right) => right.count - left.count),
+    totalRounds: rounds.length,
+    topAngles: areas.slice(0, 3),
+    otherAreaCount: Math.max(0, areas.length - 3),
+    avgContactTimeSec: contact.avgSec,
+    contactSampleSize: contact.sampleSize,
+    aggressionProfile: contact.profile,
+    heroDropTotal: dropRounds.length,
+    weakAnchorAreas: [...anchors.entries()]
+      .map(([area, areaRounds]) => ({ area, count: areaRounds.length, rounds: areaRounds }))
+      .sort((left, right) => right.count - left.count || left.area.localeCompare(right.area)),
   }
 }
 

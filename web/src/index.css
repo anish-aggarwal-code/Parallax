@@ -1,10 +1,12 @@
 @import "tailwindcss";
 
+@custom-variant short (@media (max-height: 500px));
+
 @theme {
   --font-logo: "Syne", sans-serif;
   --font-display: "Outfit", sans-serif;
   --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-mono: "Manrope", system-ui, -apple-system, sans-serif;
 
   --color-abyss: #071120;
   --color-abyss-deep: #031523;
@@ -26,4 +28,34 @@
     font-family: var(--font-sans);
     overflow-x: hidden;
   }
+}
+
+/* Sleek subtle dark scrollbar for independently scrollable scouting panel */
+.subtle-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(138, 184, 241, 0.22) transparent;
+}
+
+.subtle-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.subtle-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.subtle-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(138, 184, 241, 0.22);
+  border-radius: 9999px;
+}
+
+.subtle-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(107, 240, 204, 0.4);
+}
+
+/* One visible keyboard focus ring for every control on the landing page */
+.landing-page :focus-visible {
+  outline: 2px solid #a6ffe6;
+  outline-offset: 2px;
 }

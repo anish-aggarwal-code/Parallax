@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  ArrowDown,
   ArrowRight,
   ChevronDown,
   ChevronLeft,
@@ -20,16 +21,26 @@ import {
 } from 'lucide-react'
 import ExportBriefModal from '../components/ExportBriefModal'
 import FileGuideModal from '../components/FileGuideModal'
+import KpiStrip from '../components/KpiStrip'
+import RoundPills, { SampleSize } from '../components/RoundEvidence'
+import ScoutingRead from '../components/ScoutingRead'
 import TacticalMapStage from '../components/TacticalMapStage'
 import valorantAgents from '../data/valorantAgents.json'
 import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
 import {
+  formatSample,
   getActiveCounterPlay,
+  getCounterPlayGroups,
   getHeroDropRounds,
   getMacroTendencySummary,
+  getOpRoundNoun,
+  getOpeningDuelSummary,
+  getOperatorSplit,
   getPage3Kpis,
+  getRoundKey,
   getRoundTimelineEvents,
+  pluralize,
 } from '../utils/matchAnalytics'
 
 const SPEEDS = [0.5, 1, 2]
@@ -37,11 +48,6 @@ const DEFAULT_SPEED_INDEX = 1 // 1x default
 
 function norm(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
-}
-
-function getRoundKey(round) {
-  if (!round) return ''
-  return `${round.map}-${round.side}-${round.roundNumber}-${round.sniperId}`
 }
 
 function formatClock(sec) {
@@ -82,32 +88,13 @@ function renderUtilityIcon(utilityType) {
   return <Cloud className="w-5 h-5 text-[#6BF0CC] shrink-0 mt-0.5" aria-hidden="true" />
 }
 
+// Only round-level callouts are shown, so every counter-play has a source round
 function resolveCounterPlayDisplay(counterPlay) {
-  if (!counterPlay) {
-    return {
-      utilityType: 'smoke',
-      strategyType: 'utility_deny',
-      callout: 'No counter-play callout recorded for this filter.',
-    }
-  }
-  if (typeof counterPlay.callout === 'string' && counterPlay.callout.trim()) {
+  if (typeof counterPlay?.callout === 'string' && counterPlay.callout.trim()) {
     return {
       utilityType: counterPlay.utilityType || 'smoke',
       strategyType: norm(counterPlay.strategyType) || 'utility_deny',
       callout: counterPlay.callout.trim(),
-    }
-  }
-  if (typeof counterPlay === 'object') {
-    const entries = Object.values(counterPlay).filter(
-      (entry) => entry && Array.isArray(entry.utilityCounters) && entry.utilityCounters.length > 0,
-    )
-    if (entries.length > 0) {
-      const first = entries[0].utilityCounters[0]
-      return {
-        utilityType: norm(first.type),
-        strategyType: 'utility_deny',
-        callout: `${first.type} ${first.target} at ${first.timing}.`,
-      }
     }
   }
   return {
@@ -170,7 +157,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   }, [snipers])
 
   // Apply Sniper, Phase, and Economy pre-filter before invoking matchAnalytics.js
-  // (matchAnalytics.js must remain unmodified and filters internally by map & side)
+  // (matchAnalytics.js filters internally by map & side)
   const scopedMatchData = useMemo(() => {
     const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
     const subset = allRounds.filter((round) => {
@@ -212,6 +199,15 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     () => getMacroTendencySummary(scopedMatchData, analyticsFilters),
     [scopedMatchData, analyticsFilters],
   )
+  const openingDuels = useMemo(
+    () => getOpeningDuelSummary(scopedMatchData, analyticsFilters),
+    [scopedMatchData, analyticsFilters],
+  )
+  const operatorSplit = useMemo(
+    () => getOperatorSplit(scopedMatchData, analyticsFilters),
+    [scopedMatchData, analyticsFilters],
+  )
+  const opNoun = getOpRoundNoun(filteredRounds)
 
   // Resolve active selected round cleanly inside filteredRounds
   const selectedRound = useMemo(() => {
@@ -320,24 +316,6 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const mapMeta = valorantMaps[selectedMap] || valorantMaps.Pearl
   const hasZeroMatches = filteredRounds.length === 0
 
-  const kpiBuyRate =
-    hasZeroMatches || kpis.totalSideRounds === 0 ? '—' : `${kpis.buyRatePct}%`
-  const kpiBuyRateSub =
-    kpis.totalSideRounds === 0 ? '—' : `${kpis.totalOpRounds}/${kpis.totalSideRounds} rds`
-
-  const kpiDuelWin = kpis.duelsFought === 0 ? '—' : `${kpis.duelWinPct}%`
-  const kpiDuelWinSub =
-    kpis.duelsFought === 0 ? '—' : `${kpis.duelWins}/${kpis.duelsFought} duels`
-
-  const kpiAvgKills = kpis.totalOpRounds === 0 ? '—' : `${kpis.avgKills}`
-  const kpiAvgKillsSub =
-    kpis.totalOpRounds === 0 ? '—' : `${kpis.totalKills}k / ${kpis.totalOpRounds} rds`
-
-  const kpiOpDeathLoss = kpis.opDeaths === 0 ? '—' : `${kpis.opDeathLossPct}%`
-  const kpiOpDeathLossSub =
-    kpis.opDeaths === 0 ? '—' : `${kpis.opDeathLosses}/${kpis.opDeaths} deaths`
-  const opDeathLossHigh = kpis.opDeaths > 0 && kpis.opDeathLossPct >= 50
-
   const handleSelectRound = useCallback((round, jumpToUtility = true) => {
     if (!round) return
     const key = getRoundKey(round)
@@ -354,6 +332,76 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       setTimelineState({ roundKey: key, time: 0 })
     }
   }, [])
+
+  // Jump to the round behind a claim, relaxing only the filters that would hide it
+  const inspectRound = useCallback(
+    (round) => {
+      if (!round) return
+      setSelectedMap(availableMaps.find((m) => norm(m) === norm(round.map)) || round.map)
+      if (selectedSide !== 'ALL') setSelectedSide(norm(round.side))
+      if (selectedSniperId !== 'ALL' && round.sniperId !== selectedSniperId) {
+        setSelectedSniperId('ALL')
+      }
+      if (selectedPhase !== 'ALL' && norm(round.phase) !== norm(selectedPhase)) {
+        setSelectedPhase('ALL')
+      }
+      if (selectedEconomy !== 'ALL' && norm(round.economy) !== norm(selectedEconomy)) {
+        setSelectedEconomy('ALL')
+      }
+      handleSelectRound(round, true)
+    },
+    [
+      availableMaps,
+      selectedSide,
+      selectedSniperId,
+      selectedPhase,
+      selectedEconomy,
+      handleSelectRound,
+    ],
+  )
+
+  const scrollToTop = useCallback(() => {
+    if (typeof window === 'undefined') return
+    const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: prefersReduced ? 'auto' : 'smooth' })
+  }, [])
+
+  const scrollToTopIfScrolled = useCallback(() => {
+    if (typeof window === 'undefined' || window.scrollY < 120) return
+    scrollToTop()
+  }, [scrollToTop])
+
+  const scrollToBreakdown = useCallback(() => {
+    const el = document.getElementById('scouting-breakdown')
+    if (!el) return
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'start' })
+  }, [])
+
+  const inspectFromBreakdown = useCallback(
+    (round) => {
+      inspectRound(round)
+      scrollToTopIfScrolled()
+    },
+    [inspectRound, scrollToTopIfScrolled],
+  )
+
+  const inspectFromBrief = useCallback(
+    (round) => {
+      setExportOpen(false)
+      inspectRound(round)
+      scrollToTopIfScrolled()
+    },
+    [inspectRound, scrollToTopIfScrolled],
+  )
+
+  const calloutSource = selectedRound
+    ? getCounterPlayGroups(filteredRounds).find((group) =>
+        group.rounds.some((round) => getRoundKey(round) === activeRoundKey),
+      )
+    : null
 
   const handleMapChange = useCallback(
     (nextMap) => {
@@ -382,6 +430,22 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       activeRoundIndex <= 0 ? filteredRounds.length - 1 : activeRoundIndex - 1
     handleSelectRound(filteredRounds[prevIdx], true)
   }, [filteredRounds, activeRoundIndex, handleSelectRound])
+
+  const handleChangeMapViewMode = useCallback(
+    (nextMode) => {
+      if (nextMode === 'all') {
+        setIsPlaying(false)
+        setMapViewMode('all')
+        return
+      }
+      setMapViewMode('replay')
+      if (!selectedRound && filteredRounds.length > 0) {
+        const fallback = heroDropRounds[0] || filteredRounds[0]
+        handleSelectRound(fallback, true)
+      }
+    },
+    [filteredRounds, heroDropRounds, selectedRound, handleSelectRound],
+  )
 
   const handleNextRound = useCallback(() => {
     if (filteredRounds.length === 0) return
@@ -447,6 +511,25 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     (selectedEconomy !== 'ALL' ? 1 : 0) +
     (selectedSide === 'ALL' ? 1 : 0)
 
+  const sideDisplayLabel =
+    selectedSide === 'attack'
+      ? 'Attack'
+      : selectedSide === 'defense'
+        ? 'Defense'
+        : 'All sides'
+
+  const activeFilterTags = [
+    selectedSniperId !== 'ALL'
+      ? sniperMap[selectedSniperId]?.name || selectedSniperId
+      : null,
+    selectedPhase !== 'ALL' ? formatPhaseLabel(selectedPhase) : null,
+    selectedEconomy !== 'ALL'
+      ? selectedEconomy === 'hero-drop'
+        ? 'Hero-Drop'
+        : 'Full Buy'
+      : null,
+  ].filter(Boolean)
+
   const progressPct =
     timeline.durationSec > 0
       ? Math.max(0, Math.min(100, (currentTime / timeline.durationSec) * 100))
@@ -474,18 +557,18 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   ].includes(keptWeaponName)
 
   return (
-    <div className="relative min-h-screen flex bg-[#021022] text-[#D3E4F8] overflow-x-hidden">
-      {/* Deep ocean underwater gradient backdrop matching page_3/screen.png */}
+    <div className="relative min-h-screen flex bg-[#041120] text-[#D3E4F8] overflow-x-hidden">
+      {/* Deep ocean underwater gradient backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0"
         style={{
           background:
-            'radial-gradient(ellipse 75% 58% at 90% -4%, rgba(62, 206, 236, 0.24) 0%, rgba(20, 118, 168, 0.28) 28%, rgba(7, 50, 88, 0.72) 60%, #021022 100%), linear-gradient(165deg, #041C30 0%, #021022 58%, #020E1C 100%)',
+            'radial-gradient(ellipse 75% 58% at 90% -4%, rgba(62, 206, 236, 0.22) 0%, rgba(20, 118, 168, 0.24) 28%, rgba(7, 50, 88, 0.65) 60%, #041120 100%), linear-gradient(165deg, #041C30 0%, #041120 58%, #020E1C 100%)',
         }}
       />
 
-      {/* Signature Left Vertical Filigree Border Strip */}
+      {/* Signature Left Vertical Filigree Border Strip (continuous full page height) */}
       <aside
         aria-hidden="true"
         className="fixed inset-y-0 left-0 z-20 w-[36px] border-r border-[#1F4C86]/45 bg-[#0A254D]"
@@ -498,12 +581,16 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
         }}
       />
 
-      {/* Main Content Shell */}
-      <div className="relative z-10 flex-1 flex flex-col justify-between min-h-screen min-w-0 pl-[36px]">
-        {/* Top Header + Filter Bar */}
-        <header className="w-full max-w-[1440px] mx-auto px-6 md:px-10 pt-4 flex flex-col gap-2">
-          {/* Row 1: Top bar */}
-          <div className="flex items-center justify-between gap-4">
+      {/* Main Content Shell: Two-Section Vertical Layout */}
+      <div className="relative z-10 flex-1 flex flex-col min-h-screen min-w-0 pl-[36px]">
+        {/* SCREEN 1: Uncluttered first viewport — min-h-screen (never hard-clips vertically) */}
+        <div
+          id="tactical-board"
+          className="min-h-screen flex flex-col justify-between"
+        >
+          {/* Top Navigation Bar */}
+          <header className="shrink-0 w-full border-b border-white/10">
+          <div className="w-full max-w-[1440px] mx-auto px-5 md:px-8 h-11 py-1.5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-5 min-w-0">
               <button
                 type="button"
@@ -511,12 +598,12 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                 className="inline-flex items-center gap-2 text-white hover:text-[#6BF0CC] transition-colors cursor-pointer shrink-0"
                 aria-label="Return to Parallax landing"
               >
-                <span className="font-logo text-[24px] md:text-[30px] font-semibold leading-none tracking-[-0.02em]">
+                <span className="font-logo text-[22px] md:text-[26px] font-semibold leading-none tracking-[-0.02em]">
                   parallax
                 </span>
                 <svg
-                  width="22"
-                  height="13"
+                  width="20"
+                  height="12"
                   viewBox="0 0 24 14"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
@@ -542,7 +629,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                   {opponentTeam}
                 </span>
                 {isSynthetic && (
-                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 font-mono text-[10px] tracking-wider text-[#96C4FE] uppercase whitespace-nowrap">
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 text-[10px] font-semibold tracking-wider text-[#96C4FE] uppercase whitespace-nowrap tabular-nums">
                     Sample Data
                   </span>
                 )}
@@ -582,286 +669,324 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
               </button>
             </div>
           </div>
-
-          {/* Row 2: Filter bar + Top-right architectural skyline line-art */}
-          <div className="relative flex flex-wrap items-center justify-between gap-4 pt-1">
-            <div className="flex flex-wrap items-center gap-5 sm:gap-6">
-              {/* Map Dropdown */}
-              <div className="relative inline-flex items-center gap-1.5 rounded px-0.5 focus-within:ring-1 focus-within:ring-[#6BF0CC]">
-                <span className="font-display text-2xl font-bold text-white whitespace-nowrap pointer-events-none">
-                  {selectedMap}
-                </span>
-                <ChevronDown
-                  className="pointer-events-none w-4 h-4 text-[#9FB2C5] shrink-0"
-                  aria-hidden="true"
-                />
-                <select
-                  aria-label="Select map"
-                  value={selectedMap}
-                  onChange={(e) => handleMapChange(e.target.value)}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                >
-                  {availableMaps.map((m) => (
-                    <option key={m} value={m} className="bg-[#091E33] text-white text-base">
-                      {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Snipers Dropdown */}
-              <div className="relative inline-flex items-center gap-1.5 rounded px-1 py-0.5 focus-within:ring-1 focus-within:ring-[#6BF0CC]">
-                <span className="text-sm font-medium text-[#D3E4F8] whitespace-nowrap pointer-events-none">
-                  {activeSniperLabel}
-                </span>
-                <ChevronDown
-                  className="pointer-events-none w-3.5 h-3.5 text-[#9FB2C5] shrink-0"
-                  aria-hidden="true"
-                />
-                <select
-                  aria-label="Select sniper"
-                  value={selectedSniperId}
-                  onChange={(e) => {
-                    setIsPlaying(false)
-                    setSelectedSniperId(e.target.value)
-                    setSelectedRoundKey(null)
-                  }}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                >
-                  <option value="ALL" className="bg-[#091E33] text-white">
-                    All snipers
-                  </option>
-                  {snipers.map((s) => (
-                    <option key={s.playerId} value={s.playerId} className="bg-[#091E33] text-white">
-                      {s.name} ({s.agent})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Filters Popover */}
-              <div ref={filtersRef} className="relative">
-                <button
-                  type="button"
-                  aria-haspopup="true"
-                  aria-expanded={filtersOpen}
-                  onClick={() => setFiltersOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-2 py-1 rounded text-sm font-medium text-[#D3E4F8] hover:text-[#6BF0CC] transition-colors cursor-pointer"
-                >
-                  <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
-                  <span>Filters</span>
-                  {activeFiltersCount > 0 && (
-                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#6BF0CC] text-[#051B28] text-[10px] font-bold tabular-nums">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </button>
-
-                {filtersOpen && (
-                  <div className="absolute left-0 top-full mt-2 w-64 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-cyan-500/20 shadow-2xl p-4 z-50 flex flex-col gap-3">
-                    <label className="flex flex-col gap-1">
-                      <span className="text-xs font-medium text-[#9FB2C5]">Side</span>
-                      <select
-                        value={selectedSide}
-                        onChange={(e) => {
-                          setIsPlaying(false)
-                          setSelectedSide(e.target.value)
-                          setSelectedRoundKey(null)
-                        }}
-                        className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
-                      >
-                        <option value="ALL">All</option>
-                        <option value="attack">Attack</option>
-                        <option value="defense">Defense</option>
-                      </select>
-                    </label>
-
-                    <label className="flex flex-col gap-1">
-                      <span className="text-xs font-medium text-[#9FB2C5]">Phase</span>
-                      <select
-                        value={selectedPhase}
-                        onChange={(e) => {
-                          setIsPlaying(false)
-                          setSelectedPhase(e.target.value)
-                          setSelectedRoundKey(null)
-                        }}
-                        className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
-                      >
-                        <option value="ALL">All</option>
-                        <option value="opening">Opening</option>
-                        <option value="mid">Mid</option>
-                        <option value="post-plant">Post-Plant</option>
-                      </select>
-                    </label>
-
-                    <label className="flex flex-col gap-1">
-                      <span className="text-xs font-medium text-[#9FB2C5]">Economy</span>
-                      <select
-                        value={selectedEconomy}
-                        onChange={(e) => {
-                          setIsPlaying(false)
-                          setSelectedEconomy(e.target.value)
-                          setSelectedRoundKey(null)
-                        }}
-                        className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
-                      >
-                        <option value="ALL">All</option>
-                        <option value="full-buy">Full Buy</option>
-                        <option value="hero-drop">Hero-Drop</option>
-                      </select>
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={handleResetFilters}
-                      className="mt-1 w-full inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-[#10263D] hover:bg-[#193654] border border-cyan-500/20 text-xs font-semibold text-white transition-colors cursor-pointer"
-                    >
-                      Reset Filters
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Attack / Defense Tabs */}
-              <div role="tablist" aria-label="Side filter" className="flex items-center gap-5 ml-1">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedSide === 'attack'}
-                  onClick={() => {
-                    setIsPlaying(false)
-                    setSelectedSide('attack')
-                    setSelectedRoundKey(null)
-                  }}
-                  className={`relative inline-flex items-center gap-2 py-1.5 text-sm sm:text-base font-bold transition-colors cursor-pointer ${
-                    selectedSide === 'attack'
-                      ? 'text-white'
-                      : 'text-[#8FA5BA] hover:text-[#D3E4F8]'
-                  }`}
-                >
-                  <Swords
-                    className={`w-4 h-4 ${
-                      selectedSide === 'attack' ? 'text-[#F87171]' : 'text-[#F87171]/60'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>Attack</span>
-                  {selectedSide === 'attack' && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[#F87171] rounded-full"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[4px] border-r-[4px] border-b-[5px] border-l-transparent border-r-transparent border-b-[#F87171]"
-                      />
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedSide === 'defense'}
-                  onClick={() => {
-                    setIsPlaying(false)
-                    setSelectedSide('defense')
-                    setSelectedRoundKey(null)
-                  }}
-                  className={`relative inline-flex items-center gap-2 py-1.5 text-sm sm:text-base font-bold transition-colors cursor-pointer ${
-                    selectedSide === 'defense'
-                      ? 'text-white'
-                      : 'text-[#8FA5BA] hover:text-[#D3E4F8]'
-                  }`}
-                >
-                  <Shield
-                    className={`w-4 h-4 ${
-                      selectedSide === 'defense' ? 'text-[#6BF0CC]' : 'text-[#6BF0CC]/60'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>Defense</span>
-                  {selectedSide === 'defense' && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-1 left-0 right-0 h-[2px] bg-[#F87171] rounded-full"
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[4px] border-r-[4px] border-b-[5px] border-l-transparent border-r-transparent border-b-[#F87171]"
-                      />
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {/* Subtle Architectural Pearl Dome Skyline Line-Art (Top-Right) */}
-            <div
-              aria-hidden="true"
-              className="hidden lg:block w-72 h-12 opacity-40 pointer-events-none select-none"
-            >
-              <svg viewBox="0 0 320 56" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
-                <path d="M52 54 C96 14, 224 12, 276 54" stroke="#A0CAFF" strokeWidth="1" strokeOpacity="0.55" />
-                <path d="M16 54 H308" stroke="#A0CAFF" strokeWidth="0.8" strokeOpacity="0.38" />
-                <rect x="76" y="38" width="20" height="16" stroke="#A0CAFF" strokeWidth="0.8" strokeOpacity="0.5" />
-                <polygon points="74,38 86,30 98,38" stroke="#A0CAFF" strokeWidth="0.8" strokeOpacity="0.5" />
-                <rect x="136" y="34" width="26" height="20" stroke="#A0CAFF" strokeWidth="0.8" strokeOpacity="0.5" />
-                <polygon points="134,34 149,25 164,34" stroke="#A0CAFF" strokeWidth="0.8" strokeOpacity="0.5" />
-                <rect x="230" y="22" width="16" height="32" stroke="#A0CAFF" strokeWidth="0.9" strokeOpacity="0.65" />
-                <path d="M230 22 C230 12, 246 12, 246 22" stroke="#A0CAFF" strokeWidth="0.9" strokeOpacity="0.65" />
-                <line x1="238" y1="7" x2="238" y2="14" stroke="#A0CAFF" strokeWidth="0.9" strokeOpacity="0.65" />
-              </svg>
-            </div>
-          </div>
         </header>
 
-        {/* Main Split Stage (~59.5% left map stage, ~40.5% right frameless brief) */}
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-6 md:px-10 py-3 grid grid-cols-1 lg:grid-cols-[minmax(0,1.48fr)_minmax(340px,1fr)] gap-8 lg:gap-10 items-center">
-          {/* Left/Center (~59.5%): 3D Isometric Layered Tactical Map */}
-          <section aria-label="Interactive tactical map" className="flex flex-col">
-            <TacticalMapStage
-              mapName={selectedMap}
-              mapMeta={mapMeta}
-              filteredRounds={filteredRounds}
-              selectedRound={selectedRound}
-              sniperMap={sniperMap}
-              timelineTime={currentTime}
-              utilityTimeSec={utilityTimeSec}
-              contactTimeSec={contactTimeSec}
-              mapViewMode={mapViewMode}
-              onChangeMapViewMode={setMapViewMode}
-              is3D={is3D}
-              onToggle3D={() => setIs3D((prev) => !prev)}
-              onResetView={() => setIs3D(true)}
-              onSelectRound={(round) => handleSelectRound(round, true)}
-              onResetFilters={handleResetFilters}
-              hasZeroMatches={hasZeroMatches}
-            />
+        {/* Screen 1 Middle: 2-Column Split (both columns aligned flush at the top) */}
+        <main className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-5 md:px-8 pt-3 pb-2 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch">
+          {/* Left Column (lg:col-span-7): Map Stage, Filter Bar & Legend */}
+          <section
+            aria-label="Interactive tactical map"
+            className="relative w-full h-full min-h-0 lg:col-span-7 flex flex-col justify-between gap-1.5 overflow-visible"
+          >
+
+            {/* Left Column Header: Unboxed Minimal 2-Row Alignment (relative z-20 stays above map viewport) */}
+            <div className="relative z-20 shrink-0 w-full flex flex-col gap-1.5">
+              {/* Row 1 — Primary Controls (borderless, evenly spaced) */}
+              <div className="flex flex-wrap items-center justify-between gap-4 gap-y-1.5">
+                <div className="flex flex-wrap items-center gap-6 gap-y-1.5">
+                  {/* Map Dropdown */}
+                  <div className="relative inline-flex items-center gap-1.5 rounded focus-within:ring-1 focus-within:ring-[#5EEAD4]">
+                    <span className="font-display text-2xl font-semibold tracking-tight text-white whitespace-nowrap pointer-events-none leading-none">
+                      {selectedMap}
+                    </span>
+                    <ChevronDown
+                      className="pointer-events-none w-4 h-4 text-[#9FB2C5] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <select
+                      aria-label="Select map"
+                      value={selectedMap}
+                      onChange={(e) => handleMapChange(e.target.value)}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    >
+                      {availableMaps.map((m) => (
+                        <option key={m} value={m} className="bg-[#091E33] text-white text-base">
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Snipers Dropdown */}
+                  <div className="relative inline-flex items-center gap-1.5 py-1 rounded text-sm font-medium text-slate-300 hover:text-white transition-colors focus-within:ring-1 focus-within:ring-[#5EEAD4]">
+                    <span className="whitespace-nowrap pointer-events-none">
+                      {activeSniperLabel}
+                    </span>
+                    <ChevronDown
+                      className="pointer-events-none w-3.5 h-3.5 text-[#9FB2C5] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <select
+                      aria-label="Select sniper"
+                      value={selectedSniperId}
+                      onChange={(e) => {
+                        setIsPlaying(false)
+                        setSelectedSniperId(e.target.value)
+                        setSelectedRoundKey(null)
+                      }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    >
+                      <option value="ALL" className="bg-[#091E33] text-white">
+                        All snipers
+                      </option>
+                      {snipers.map((s) => (
+                        <option key={s.playerId} value={s.playerId} className="bg-[#091E33] text-white">
+                          {s.name} ({s.agent})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Filters Popover */}
+                  <div ref={filtersRef} className="relative">
+                    <button
+                      type="button"
+                      aria-haspopup="true"
+                      aria-expanded={filtersOpen}
+                      onClick={() => setFiltersOpen((prev) => !prev)}
+                      className="inline-flex items-center gap-1.5 py-1 rounded text-sm font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+                    >
+                      <SlidersHorizontal className="w-4 h-4 text-[#9FB2C5]" aria-hidden="true" />
+                      <span>Filters</span>
+                      {activeFiltersCount > 0 && (
+                        <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-[#5EEAD4]/15 border border-[#5EEAD4]/45 text-[#5EEAD4] text-[10px] font-semibold tabular-nums">
+                          {activeFiltersCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {filtersOpen && (
+                      <div className="absolute left-0 top-full mt-2 w-64 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-cyan-500/20 shadow-2xl p-4 z-50 flex flex-col gap-3">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[#9FB2C5]">Side</span>
+                          <select
+                            value={selectedSide}
+                            onChange={(e) => {
+                              setIsPlaying(false)
+                              setSelectedSide(e.target.value)
+                              setSelectedRoundKey(null)
+                            }}
+                            className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
+                          >
+                            <option value="ALL">All</option>
+                            <option value="attack">Attack</option>
+                            <option value="defense">Defense</option>
+                          </select>
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[#9FB2C5]">Phase</span>
+                          <select
+                            value={selectedPhase}
+                            onChange={(e) => {
+                              setIsPlaying(false)
+                              setSelectedPhase(e.target.value)
+                              setSelectedRoundKey(null)
+                            }}
+                            className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
+                          >
+                            <option value="ALL">All</option>
+                            <option value="opening">Opening</option>
+                            <option value="mid">Mid</option>
+                            <option value="post-plant">Post-Plant</option>
+                          </select>
+                        </label>
+
+                        <label className="flex flex-col gap-1">
+                          <span className="text-xs font-medium text-[#9FB2C5]">Economy</span>
+                          <select
+                            value={selectedEconomy}
+                            onChange={(e) => {
+                              setIsPlaying(false)
+                              setSelectedEconomy(e.target.value)
+                              setSelectedRoundKey(null)
+                            }}
+                            className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
+                          >
+                            <option value="ALL">All</option>
+                            <option value="full-buy">Full Buy</option>
+                            <option value="hero-drop">Hero-Drop</option>
+                          </select>
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="mt-1 w-full inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-[#10263D] hover:bg-[#193654] border border-cyan-500/20 text-xs font-semibold text-white transition-colors cursor-pointer"
+                        >
+                          Reset Filters
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Group: Borderless Inline Attack / Defense Tabs */}
+                <div role="tablist" aria-label="Side filter" className="flex items-center gap-5 shrink-0">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedSide === 'attack'}
+                    onClick={() => {
+                      setIsPlaying(false)
+                      setSelectedSide('attack')
+                      setSelectedRoundKey(null)
+                    }}
+                    className={`relative inline-flex items-center gap-1.5 py-1 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      selectedSide === 'attack'
+                        ? 'text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <Swords
+                      className={`w-3.5 h-3.5 ${
+                        selectedSide === 'attack' ? 'text-[#F87171]' : 'text-[#F87171]/55'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Attack</span>
+                    {selectedSide === 'attack' && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#F87171] rounded-full"
+                      />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedSide === 'defense'}
+                    onClick={() => {
+                      setIsPlaying(false)
+                      setSelectedSide('defense')
+                      setSelectedRoundKey(null)
+                    }}
+                    className={`relative inline-flex items-center gap-1.5 py-1 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      selectedSide === 'defense'
+                        ? 'text-white'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <Shield
+                      className={`w-3.5 h-3.5 ${
+                        selectedSide === 'defense' ? 'text-[#5EEAD4]' : 'text-[#5EEAD4]/55'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <span>Defense</span>
+                    {selectedSide === 'defense' && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#5EEAD4] rounded-full"
+                      />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Row 2 — View Toggle & Active Round Readout (isolated z-20 above z-10 map stage) */}
+              <div className="relative z-20 flex flex-wrap items-center justify-between gap-4 gap-y-1.5">
+                <div
+                  role="tablist"
+                  aria-label="Map view mode"
+                  className="inline-flex items-center p-0.5 rounded-lg bg-[#06182c]/85 backdrop-blur-md border border-cyan-500/20 shadow-sm shrink-0"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mapViewMode === 'all'}
+                    onClick={() => handleChangeMapViewMode('all')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      mapViewMode === 'all'
+                        ? 'bg-[#123352] text-[#6BF0CC] shadow-sm'
+                        : 'text-[#9FB2C5] hover:text-white'
+                    }`}
+                  >
+                    All Holds
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mapViewMode === 'replay'}
+                    onClick={() => handleChangeMapViewMode('replay')}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      mapViewMode === 'replay'
+                        ? 'bg-[#123352] text-[#6BF0CC] shadow-sm'
+                        : 'text-[#9FB2C5] hover:text-white'
+                    }`}
+                  >
+                    Round Replay
+                  </button>
+                </div>
+
+                <p
+                  aria-live="polite"
+                  className="min-w-0 text-sm text-right tabular-nums truncate"
+                >
+                  {selectedRound ? (
+                    <>
+                      <span className="font-medium text-[#5EEAD4]">
+                        R{selectedRound.roundNumber}
+                      </span>
+                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                        ·
+                      </span>
+                      <span className="text-[#9FB3C8]">
+                        {selectedRound.targetArea || 'Area not recorded'}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[#9FB3C8]">No round selected</span>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {/* Scaled 3D / 2D Map Stage + Legend */}
+            <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+              <TacticalMapStage
+                mapName={selectedMap}
+                mapMeta={mapMeta}
+                filteredRounds={filteredRounds}
+                selectedRound={selectedRound}
+                sniperMap={sniperMap}
+                timelineTime={currentTime}
+                utilityTimeSec={utilityTimeSec}
+                contactTimeSec={contactTimeSec}
+                mapViewMode={mapViewMode}
+                onChangeMapViewMode={handleChangeMapViewMode}
+                is3D={is3D}
+                onToggle3D={() => setIs3D((prev) => !prev)}
+                onResetView={() => setIs3D(true)}
+                onSelectRound={(round) => handleSelectRound(round, true)}
+                onResetFilters={handleResetFilters}
+                hasZeroMatches={hasZeroMatches}
+                showViewToggle={false}
+              />
+            </div>
           </section>
 
-          {/* Right Panel (~40.5%): Frameless Tactical Brief */}
+          {/* Right Column (lg:col-span-5): Compact Core Tactical Summary aligned flush-top with Pearl */}
           <section
-            aria-label="Hero-drops and counter-play brief"
-            className="flex flex-col gap-6 lg:pl-2"
+            aria-label="Hero-drops, counter-play, and key metrics"
+            className="lg:col-span-5 flex flex-col justify-start space-y-2.5"
           >
             {/* Hero-drops Strip */}
-            <div className="flex flex-col gap-3.5">
+            <div className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
-                <h2 className="font-display text-2xl font-bold text-white tracking-tight">
+                <h2 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-none">
                   Hero-drops
                 </h2>
-                <span className="text-sm text-[#9FB2C5] tabular-nums">
-                  {heroDropRounds.length} {heroDropRounds.length === 1 ? 'round' : 'rounds'}
-                </span>
+                <SampleSize total={filteredRounds.length}>
+                  {formatSample(heroDropRounds.length, filteredRounds.length, opNoun)}
+                </SampleSize>
               </div>
 
               {heroDropRounds.length === 0 ? (
-                <p className="text-sm text-[#7D94AB]">No hero-drops on this filter</p>
+                <p className="text-xs sm:text-sm text-[#8EA4BE]">No hero-drops on this filter</p>
               ) : (
-                <div className="flex flex-wrap items-start gap-5">
+                <div className="flex flex-wrap items-start gap-3">
                   {heroDropRounds.map((round) => {
                     const drop = round.heroDrop
                     const isActive = getRoundKey(round) === activeRoundKey
@@ -870,14 +995,16 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                       <button
                         key={getRoundKey(round)}
                         type="button"
-                        onClick={() => handleSelectRound(round, true)}
-                        className="group flex flex-col items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6BF0CC] rounded-xl"
+                        onClick={() => inspectRound(round)}
+                        aria-label={`Inspect Round ${round.roundNumber} Hero-Drop`}
+                        aria-current={isActive ? 'true' : undefined}
+                        className="group flex flex-col items-center gap-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] rounded-xl"
                       >
                         <div
-                          className={`w-[72px] h-[72px] sm:w-[78px] sm:h-[78px] rounded-full overflow-hidden bg-[#091F34] border-2 transition-all duration-150 ${
+                          className={`w-12 h-12 sm:w-[52px] sm:h-[52px] rounded-full overflow-hidden bg-[#091F34] border-2 transition-all duration-150 ${
                             isActive
                               ? 'border-[#F87171] ring-2 ring-[#F87171]/35 scale-[1.04]'
-                              : 'border-[#8AB8F1]/20 group-hover:border-[#6BF0CC]/60 opacity-75 group-hover:opacity-100'
+                              : 'border-[#8AB8F1]/20 group-hover:border-[#5EEAD4]/60 opacity-75 group-hover:opacity-100'
                           }`}
                         >
                           {portrait ? (
@@ -888,16 +1015,16 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                               draggable={false}
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-sm font-bold text-white">
+                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white">
                               {(drop?.dropperName || 'HD').slice(0, 2).toUpperCase()}
                             </div>
                           )}
                         </div>
                         <span
-                          className={`text-xs sm:text-sm font-semibold tabular-nums transition-colors ${
+                          className={`text-[11px] font-semibold leading-none tabular-nums transition-colors ${
                             isActive
                               ? 'text-[#F87171]'
-                              : 'text-[#9FB2C5] group-hover:text-white'
+                              : 'text-[#8EA4BE] group-hover:text-white'
                           }`}
                         >
                           R{round.roundNumber}
@@ -909,92 +1036,106 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
               )}
             </div>
 
-            {/* Active Round Economy / Dropper Callout */}
+            {/* Active Round Economy / Dropper Weapon-Swap Card */}
             {selectedRound ? (
               selectedRound.heroDrop ? (
-                <div className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-baseline gap-2.5">
-                    <h3 className="font-display text-2xl font-bold text-white tracking-tight">
+                <div className="flex flex-col gap-1.5 rounded-xl bg-[#07182B]/65 border border-white/10 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
                       {selectedRound.heroDrop.dropperName}
                     </h3>
-                    <span className="text-sm font-medium text-[#8AB8F1]">
+                    <span className="text-xs sm:text-sm font-medium text-[#8AB8F1]">
                       {selectedRound.heroDrop.dropperAgent}
                     </span>
                     {selectedRound.heroDrop.dropperArea && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/10 border border-amber-400/25 text-[11px] font-medium text-amber-300/90 whitespace-nowrap leading-none">
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/10 border border-amber-400/25 text-[10.5px] font-medium text-amber-300/90 whitespace-nowrap leading-none">
                         Anchors {selectedRound.heroDrop.dropperArea}
                       </span>
                     )}
+                    <RoundPills
+                      rounds={[selectedRound]}
+                      activeKey={activeRoundKey}
+                      onInspect={inspectRound}
+                      context="Hero-Drop"
+                    />
                   </div>
 
-                  <div className="flex items-center gap-4 pt-1">
-                    <div className="flex-1 flex flex-col items-center gap-2">
-                      <div className="h-10 sm:h-11 flex items-center justify-center">
+                  <div className="flex items-center gap-3 pt-0.5">
+                    <div className="flex-1 flex flex-col items-center gap-1">
+                      <div className="h-8 flex items-center justify-center">
                         <img
                           src={operatorIcon}
                           alt="Operator"
-                          className="h-9 sm:h-11 max-w-[200px] w-auto object-contain -scale-x-100 opacity-90 select-none"
+                          className="h-7 sm:h-8 max-w-[170px] w-auto object-contain -scale-x-100 opacity-90 select-none"
                           draggable={false}
                         />
                       </div>
-                      <span className="text-xs text-[#9FB2C5]">
+                      <span className="text-[11px] text-[#8EA4BE] leading-tight">
                         Dropped {selectedRound.heroDrop.droppedWeapon || 'Operator'}
                       </span>
                     </div>
 
                     <ArrowRight
-                      className="w-5 h-5 text-[#7E95AC] shrink-0 -mt-6"
+                      className="w-4 h-4 text-[#7E95AC] shrink-0 -mt-3.5"
                       aria-hidden="true"
                     />
 
-                    <div className="flex-1 flex flex-col items-center gap-2">
-                      <div className="h-10 sm:h-11 flex items-center justify-center">
+                    <div className="flex-1 flex flex-col items-center gap-1">
+                      <div className="h-8 flex items-center justify-center">
                         <img
                           src={keptWeaponIcon}
                           alt={keptWeaponName}
                           className={`${
                             isLargerSecondary
-                              ? 'h-7 sm:h-8 max-w-[140px]'
-                              : 'h-6 sm:h-7 max-w-[96px]'
+                              ? 'h-6 max-w-[122px]'
+                              : 'h-5 max-w-[84px]'
                           } w-auto object-contain -scale-x-100 opacity-90 select-none`}
                           draggable={false}
                         />
                       </div>
-                      <span className="text-xs text-[#9FB2C5]">Kept {keptWeaponName}</span>
+                      <span className="text-[11px] text-[#8EA4BE] leading-tight">
+                        Kept {keptWeaponName}
+                      </span>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-3">
-                  <div className="flex items-baseline gap-2.5">
-                    <h3 className="font-display text-2xl font-bold text-white tracking-tight">
+                <div className="flex flex-col gap-1.5 rounded-xl bg-[#07182B]/65 border border-white/10 p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
                       {selectedSniper?.name || selectedRound.sniperId}
                     </h3>
-                    <span className="text-sm font-medium text-[#8AB8F1]">
+                    <span className="text-xs sm:text-sm font-medium text-[#8AB8F1]">
                       {selectedSniper?.agent || 'Operator'}
                     </span>
+                    <RoundPills
+                      rounds={[selectedRound]}
+                      activeKey={activeRoundKey}
+                      onInspect={inspectRound}
+                      context="Operator round"
+                    />
                   </div>
 
-                  <div className="flex items-center gap-5 pt-1">
+                  <div className="flex items-center gap-4 pt-0.5">
                     <img
                       src={operatorIcon}
                       alt="Operator"
-                      className="h-9 sm:h-11 max-w-[200px] w-auto object-contain -scale-x-100 opacity-90 select-none"
+                      className="h-7 sm:h-8 max-w-[170px] w-auto object-contain -scale-x-100 opacity-90 select-none"
                       draggable={false}
                     />
-                    <span className="text-xs sm:text-sm text-[#9FB2C5] capitalize">
+                    <span className="text-xs text-[#8EA4BE] capitalize">
                       Full Buy · {formatPhaseLabel(selectedRound.phase)} · {selectedRound.outcome}
                     </span>
                   </div>
                 </div>
               )
             ) : (
-              <div className="flex items-center justify-between gap-4 py-2">
-                <p className="text-sm text-[#8FA5BA]">No Operator rounds match this filter.</p>
+              <div className="flex items-center justify-between gap-4 rounded-xl bg-[#07182B]/65 border border-white/10 p-3">
+                <p className="text-sm text-[#8EA4BE]">No Operator rounds match this filter.</p>
                 <button
                   type="button"
                   onClick={handleResetFilters}
-                  className="px-3 py-1.5 rounded-lg bg-[#6BF0CC] hover:bg-[#82F5D6] text-[#051B28] text-xs font-bold transition-colors cursor-pointer shrink-0"
+                  className="px-3 py-1.5 rounded-lg bg-[#5EEAD4]/15 hover:bg-[#5EEAD4]/25 border border-[#5EEAD4]/45 text-[#5EEAD4] text-xs font-semibold transition-colors cursor-pointer shrink-0"
                 >
                   Reset Filters
                 </button>
@@ -1002,275 +1143,244 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
             )}
 
             {/* Counter-play Block (strategy-aware) */}
-            <div className="flex flex-col gap-2">
-              <h3 className="font-display text-2xl font-bold text-white tracking-tight">
+            <div className="flex flex-col gap-1 py-0.5">
+              <h3 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
                 Counter-play
               </h3>
               <div className="flex items-start gap-2.5">
                 {counterPlayDisplay.strategyType === 'exploit_weak_anchor' ? (
                   <Crosshair
-                    className="w-5 h-5 text-[#FBBF24] shrink-0 mt-0.5"
+                    className="w-4 h-4 text-[#FBBF24] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                 ) : (
                   renderUtilityIcon(counterPlayDisplay.utilityType)
                 )}
-                <div className="flex flex-col gap-0.5">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   {counterPlayDisplay.strategyType === 'exploit_weak_anchor' && (
                     <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FBBF24]/90 leading-none">
                       Exploit weak site
                     </span>
                   )}
-                  <p className="text-sm sm:text-[15px] text-[#DCE9F6] leading-snug">
-                    {counterPlayDisplay.callout}
+                  <p className="text-xs sm:text-[13.5px] text-[#DCE9F6] leading-snug">
+                    {selectedRound
+                      ? counterPlayDisplay.callout
+                      : 'No counter-play: 0 Op rounds match this filter.'}
                   </p>
+                  {calloutSource && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <SampleSize total={filteredRounds.length}>
+                        called in{' '}
+                        {formatSample(calloutSource.rounds.length, filteredRounds.length, opNoun)}
+                      </SampleSize>
+                      <RoundPills
+                        rounds={calloutSource.rounds}
+                        activeKey={activeRoundKey}
+                        onInspect={inspectRound}
+                        context="counter-play"
+                      />
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Compact Frameless Macro Tendency Read */}
-            <div className="flex flex-col gap-1.5 pt-3 border-t border-cyan-500/10">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7D94AB]">
-                Tendency
-              </span>
-              {macroTendency.topAngles.length > 0 ? (
-                <p className="text-xs sm:text-[13px] text-[#C8DAEC] leading-snug">
-                  {macroTendency.topAngles.map((item, idx) => (
-                    <span key={item.area}>
-                      {idx > 0 && <span className="mx-1.5 text-[#546F8A]">·</span>}
-                      <span>{item.area} </span>
-                      <span className="font-semibold text-white tabular-nums">{item.pct}%</span>
-                    </span>
-                  ))}
-                </p>
-              ) : (
-                <p className="text-xs sm:text-[13px] text-[#7D94AB]">—</p>
-              )}
-
-              {macroTendency.avgContactTimeSec !== null && (
-                <p className="text-xs text-[#9FB2C5] tabular-nums leading-snug">
-                  <span>Avg contact {macroTendency.avgContactTimeSec}s</span>
-                  {macroTendency.aggressionProfile && (
-                    <>
-                      <span className="mx-1.5 text-[#546F8A]">·</span>
-                      <span className="text-[#D3E4F8]">{macroTendency.aggressionProfile}</span>
-                    </>
-                  )}
-                  {macroTendency.weakAnchorAreas.length > 0 && (
-                    <>
-                      <span className="mx-1.5 text-[#546F8A]">·</span>
-                      <span>
-                        Weak anchor:{' '}
-                        <span className="font-medium text-amber-300/90">
-                          {macroTendency.weakAnchorAreas[0].area}
-                        </span>
-                      </span>
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
-
-            {/* 4-Column Frameless KPI Strip with Exact Sample Sizes */}
-            <div className="pt-4 border-t border-cyan-500/15 grid grid-cols-4 gap-2 text-center">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] sm:text-xs text-[#8FA5BA]">Buy Rate</span>
-                <span className="font-display text-base sm:text-lg font-bold text-white tabular-nums">
-                  {kpiBuyRate}
-                </span>
-                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
-                  {kpiBuyRateSub}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] sm:text-xs text-[#8FA5BA]">Duel Win</span>
-                <span className="font-display text-base sm:text-lg font-bold text-[#6BF0CC] tabular-nums">
-                  {kpiDuelWin}
-                </span>
-                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
-                  {kpiDuelWinSub}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] sm:text-xs text-[#8FA5BA]">Avg Kills</span>
-                <span className="font-display text-base sm:text-lg font-bold text-white tabular-nums">
-                  {kpiAvgKills}
-                </span>
-                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
-                  {kpiAvgKillsSub}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[11px] sm:text-xs text-[#8FA5BA]">Op-Death Loss</span>
-                <span
-                  className={`font-display text-base sm:text-lg font-bold tabular-nums ${
-                    opDeathLossHigh ? 'text-[#F87171]' : 'text-white'
-                  }`}
-                >
-                  {kpiOpDeathLoss}
-                </span>
-                <span className="text-[11px] text-slate-400/80 tabular-nums whitespace-nowrap">
-                  {kpiOpDeathLossSub}
-                </span>
-              </div>
-            </div>
+            <KpiStrip kpis={kpis} opNoun={opNoun} />
           </section>
         </main>
 
-        {/* Bottom Timeline Scrubber & Round Navigation */}
-        <footer className="w-full max-w-[1440px] mx-auto px-6 md:px-10 pb-4 pt-2 flex flex-col gap-1.5">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <button
-              type="button"
-              disabled={!selectedRound}
-              onClick={() => {
-                if (!selectedRound) return
-                if (currentTime >= timeline.durationSec - 0.05) setCurrentTime(0)
-                setIsPlaying((prev) => !prev)
-              }}
-              aria-label={isPlaying ? 'Pause timeline' : 'Play timeline'}
-              className="text-white hover:text-[#6BF0CC] disabled:opacity-40 transition-colors p-1 cursor-pointer"
-            >
-              {isPlaying ? (
-                <Pause className="w-5 h-5 fill-current" aria-hidden="true" />
-              ) : (
-                <Play className="w-5 h-5 fill-current" aria-hidden="true" />
-              )}
-            </button>
+        {/* Bottom Replay Scrubber Bar + Scouting Breakdown Jump Link (normal flex child, never overlaps) */}
+        <footer className="shrink-0 w-full border-t border-white/10 bg-[#041120]/85 backdrop-blur-sm">
+          <div className="w-full max-w-[1440px] mx-auto px-5 md:px-8 py-1.5 flex flex-col gap-0.5">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <button
+                type="button"
+                disabled={!selectedRound}
+                onClick={() => {
+                  if (!selectedRound) return
+                  if (currentTime >= timeline.durationSec - 0.05) setCurrentTime(0)
+                  setIsPlaying((prev) => !prev)
+                }}
+                aria-label={isPlaying ? 'Pause timeline' : 'Play timeline'}
+                className="text-white hover:text-[#6BF0CC] disabled:opacity-40 transition-colors p-1 cursor-pointer"
+              >
+                {isPlaying ? (
+                  <Pause className="w-5 h-5 fill-current" aria-hidden="true" />
+                ) : (
+                  <Play className="w-5 h-5 fill-current" aria-hidden="true" />
+                )}
+              </button>
 
-            <button
-              type="button"
-              disabled={!selectedRound}
-              onClick={handleStepNextEvent}
-              aria-label="Step to next timeline event"
-              className="text-white hover:text-[#6BF0CC] disabled:opacity-40 transition-colors p-1 cursor-pointer"
-            >
-              <SkipForward className="w-4 h-4 fill-current" aria-hidden="true" />
-            </button>
+              <button
+                type="button"
+                disabled={!selectedRound}
+                onClick={handleStepNextEvent}
+                aria-label="Step to next timeline event"
+                className="text-white hover:text-[#6BF0CC] disabled:opacity-40 transition-colors p-1 cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4 fill-current" aria-hidden="true" />
+              </button>
 
-            <span className="font-mono text-xs text-[#D3E4F8] tabular-nums w-9 text-right shrink-0">
-              {formatClock(currentTime)}
-            </span>
+              <span className="text-xs font-medium text-[#D3E4F8] tabular-nums w-9 text-right shrink-0">
+                {formatClock(currentTime)}
+              </span>
 
-            {/* Draggable Scrubber Track */}
-            <div
-              ref={scrubberRef}
-              role="slider"
-              tabIndex={0}
-              aria-label="Round timeline scrubber"
-              aria-valuemin={0}
-              aria-valuemax={timeline.durationSec}
-              aria-valuenow={Math.round(currentTime)}
-              onPointerDown={(e) => {
-                if (!selectedRound) return
-                draggingRef.current = true
-                setIsPlaying(false)
-                e.currentTarget.setPointerCapture?.(e.pointerId)
-                updateScrubberFromClientX(e.clientX)
-              }}
-              onPointerMove={(e) => {
-                if (!draggingRef.current) return
-                updateScrubberFromClientX(e.clientX)
-              }}
-              onPointerUp={() => {
-                draggingRef.current = false
-              }}
-              onPointerCancel={() => {
-                draggingRef.current = false
-              }}
-              onKeyDown={(e) => {
-                if (!selectedRound) return
-                if (e.key === 'ArrowRight') {
-                  setCurrentTime((t) => Math.min(timeline.durationSec, t + 1))
-                } else if (e.key === 'ArrowLeft') {
-                  setCurrentTime((t) => Math.max(0, t - 1))
-                }
-              }}
-              className="relative flex-1 h-7 flex items-center cursor-pointer touch-none focus-visible:outline-2 focus-visible:outline-[#6BF0CC] rounded"
-            >
-              <div className="relative w-full h-[2px] bg-[#8AB8F1]/25 rounded-full">
-                <div
-                  className="h-full bg-[#F87171] rounded-full"
-                  style={{ width: `${progressPct}%` }}
-                />
-                {/* Event Tick Marks */}
-                {timeline.events.map((ev) => {
-                  const pct =
-                    timeline.durationSec > 0
-                      ? Math.max(0, Math.min(100, (ev.timeSec / timeline.durationSec) * 100))
-                      : 0
-                  return (
-                    <span
-                      key={`${ev.type}-${ev.timeSec}`}
-                      title={`${ev.type} (${formatClock(ev.timeSec)})`}
-                      className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[1.5px] h-2.5 ${
-                        ev.type === 'utility'
-                          ? 'bg-[#6BF0CC]/85'
-                          : ev.type === 'contact'
-                            ? 'bg-[#F87171]/85'
-                            : 'bg-[#9FB2C5]/60'
-                      }`}
-                      style={{ left: `${pct}%` }}
-                    />
-                  )
-                })}
-                {/* White Thumb Dot */}
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
-                  style={{ left: `${progressPct}%` }}
-                />
+              {/* Draggable Scrubber Track */}
+              <div
+                ref={scrubberRef}
+                role="slider"
+                tabIndex={0}
+                aria-label="Round timeline scrubber"
+                aria-valuemin={0}
+                aria-valuemax={timeline.durationSec}
+                aria-valuenow={Math.round(currentTime)}
+                onPointerDown={(e) => {
+                  if (!selectedRound) return
+                  draggingRef.current = true
+                  setIsPlaying(false)
+                  e.currentTarget.setPointerCapture?.(e.pointerId)
+                  updateScrubberFromClientX(e.clientX)
+                }}
+                onPointerMove={(e) => {
+                  if (!draggingRef.current) return
+                  updateScrubberFromClientX(e.clientX)
+                }}
+                onPointerUp={() => {
+                  draggingRef.current = false
+                }}
+                onPointerCancel={() => {
+                  draggingRef.current = false
+                }}
+                onKeyDown={(e) => {
+                  if (!selectedRound) return
+                  if (e.key === 'ArrowRight') {
+                    setCurrentTime((t) => Math.min(timeline.durationSec, t + 1))
+                  } else if (e.key === 'ArrowLeft') {
+                    setCurrentTime((t) => Math.max(0, t - 1))
+                  }
+                }}
+                className="relative flex-1 h-6 flex items-center cursor-pointer touch-none focus-visible:outline-2 focus-visible:outline-[#6BF0CC] rounded"
+              >
+                <div className="relative w-full h-[2px] bg-[#8AB8F1]/25 rounded-full">
+                  <div
+                    className="h-full bg-[#F87171] rounded-full"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                  {/* Event Tick Marks */}
+                  {timeline.events.map((ev) => {
+                    const pct =
+                      timeline.durationSec > 0
+                        ? Math.max(0, Math.min(100, (ev.timeSec / timeline.durationSec) * 100))
+                        : 0
+                    return (
+                      <span
+                        key={`${ev.type}-${ev.timeSec}`}
+                        title={`${ev.type} (${formatClock(ev.timeSec)})`}
+                        className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[1.5px] h-2.5 ${
+                          ev.type === 'utility'
+                            ? 'bg-[#6BF0CC]/85'
+                            : ev.type === 'contact'
+                              ? 'bg-[#F87171]/85'
+                              : 'bg-[#9FB2C5]/60'
+                        }`}
+                        style={{ left: `${pct}%` }}
+                      />
+                    )
+                  })}
+                  {/* White Thumb Dot */}
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
+                    style={{ left: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+
+              <span className="text-xs font-medium text-[#9FB2C5] tabular-nums w-9 shrink-0">
+                {formatClock(timeline.durationSec)}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setSpeedIndex((prev) => (prev + 1) % SPEEDS.length)}
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-[#D3E4F8] hover:text-[#6BF0CC] tabular-nums px-1.5 py-1 rounded cursor-pointer shrink-0"
+                aria-label="Cycle playback speed"
+              >
+                <span>{SPEEDS[speedIndex]}x</span>
+              </button>
+
+              {/* Compact Prev / Next Filtered Round Navigation */}
+              <div className="inline-flex items-center gap-1 ml-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={filteredRounds.length <= 1}
+                  onClick={handlePrevRound}
+                  aria-label="Previous filtered round"
+                  className="w-7 h-7 rounded bg-[#0C2136]/80 hover:bg-[#163452] disabled:opacity-35 border border-cyan-500/15 inline-flex items-center justify-center text-white cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <span className="text-xs font-semibold text-white tabular-nums min-w-[34px] text-center">
+                  {selectedRound ? `R${selectedRound.roundNumber}` : '—'}
+                </span>
+                <button
+                  type="button"
+                  disabled={filteredRounds.length <= 1}
+                  onClick={handleNextRound}
+                  aria-label="Next filtered round"
+                  className="w-7 h-7 rounded bg-[#0C2136]/80 hover:bg-[#163452] disabled:opacity-35 border border-cyan-500/15 inline-flex items-center justify-center text-white cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
             </div>
 
-            <span className="font-mono text-xs text-[#9FB2C5] tabular-nums w-9 shrink-0">
-              {formatClock(timeline.durationSec)}
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {filteredRounds.length > 0 ? (
+                <div role="group" aria-label="Round timeline" className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-[11px] font-medium text-[#8EA4BE] tabular-nums">
+                    {filteredRounds.length} {pluralize(filteredRounds.length, opNoun)}
+                  </span>
+                  <span aria-hidden="true" className="h-3.5 w-px bg-white/15 shrink-0" />
+                  <RoundPills
+                    rounds={filteredRounds}
+                    activeKey={activeRoundKey}
+                    onInspect={inspectRound}
+                    variant="replay"
+                    context="on the round timeline"
+                  />
+                </div>
+              ) : (
+                <span />
+              )}
 
-            <button
-              type="button"
-              onClick={() => setSpeedIndex((prev) => (prev + 1) % SPEEDS.length)}
-              className="inline-flex items-center gap-0.5 font-mono text-xs text-[#D3E4F8] hover:text-[#6BF0CC] tabular-nums px-1.5 py-1 rounded cursor-pointer shrink-0"
-              aria-label="Cycle playback speed"
-            >
-              <span>{SPEEDS[speedIndex]}x</span>
-            </button>
-
-            {/* Compact Prev / Next Filtered Round Navigation */}
-            <div className="inline-flex items-center gap-1 ml-1 shrink-0">
               <button
                 type="button"
-                disabled={filteredRounds.length <= 1}
-                onClick={handlePrevRound}
-                aria-label="Previous filtered round"
-                className="w-7 h-7 rounded bg-[#0C2136]/80 hover:bg-[#163452] disabled:opacity-35 border border-cyan-500/15 inline-flex items-center justify-center text-white cursor-pointer"
+                onClick={scrollToBreakdown}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-[#8EA4BE] hover:text-[#5EEAD4] hover:bg-white/5 transition-colors cursor-pointer shrink-0"
               >
-                <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-              <span className="font-mono text-xs text-white tabular-nums min-w-[34px] text-center">
-                {selectedRound ? `R${selectedRound.roundNumber}` : '—'}
-              </span>
-              <button
-                type="button"
-                disabled={filteredRounds.length <= 1}
-                onClick={handleNextRound}
-                aria-label="Next filtered round"
-                className="w-7 h-7 rounded bg-[#0C2136]/80 hover:bg-[#163452] disabled:opacity-35 border border-cyan-500/15 inline-flex items-center justify-center text-white cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Scouting breakdown</span>
               </button>
             </div>
           </div>
-
-          <div className="flex justify-end">
-            <span className="text-[10px] text-[#607891]">
-              Parallax isn&apos;t endorsed by Riot Games.
-            </span>
-          </div>
         </footer>
+        </div>
+
+        {/* SCREEN 2: Full-Width Visual Scouting Breakdown */}
+        <ScoutingRead
+          filteredRounds={filteredRounds}
+          summary={macroTendency}
+          openingDuels={openingDuels}
+          operatorSplit={operatorSplit}
+          opNoun={opNoun}
+          activeKey={activeRoundKey}
+          selectedMap={selectedMap}
+          sideLabel={sideDisplayLabel}
+          activeFilterTags={activeFilterTags}
+          onInspect={inspectFromBreakdown}
+          onBackToMap={scrollToTop}
+        />
       </div>
 
       {/* Export Coach Brief Modal (Page 5 port) */}
@@ -1278,6 +1388,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
         isOpen={exportOpen}
         onClose={() => setExportOpen(false)}
         exportParams={exportParams}
+        onInspectRound={inspectFromBrief}
       />
 
       {/* File Guide Modal opened directly from Page 3 */}

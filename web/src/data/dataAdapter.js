@@ -68,7 +68,7 @@ export function validateMatchProfile(data) {
     return {
       ok: false,
       title: 'Missing required schema keys',
-      detail: `Missing root key(s): ${missingKeys.join(', ')}. Open the File guide for the expected match_profile schema.`,
+      detail: `Missing root key(s): ${missingKeys.join(', ')}. See Supported files for the expected match_profile schema.`,
     }
   }
 
@@ -151,7 +151,7 @@ export function parseAndValidateMatchText(rawText, filename = 'Imported Match.js
       ok: false,
       title: 'Raw GRID .jsonl log detected',
       detail:
-        'Convert raw .jsonl logs first with the companion Python parser: python parser/parse_grid.py match.jsonl -o match_profile.json',
+        'Convert raw .jsonl logs first with the companion Python parser: python parser/parse_grid.py match.jsonl --team "Team Name" --output match_profile.json',
     }
   }
 
@@ -162,7 +162,7 @@ export function parseAndValidateMatchText(rawText, filename = 'Imported Match.js
     return {
       ok: false,
       title: 'Invalid JSON syntax',
-      detail: 'Could not parse JSON syntax. Open the File guide to verify the expected match_profile structure.',
+      detail: 'Could not parse JSON syntax. See Supported files to verify the expected match_profile structure.',
     }
   }
 
@@ -197,7 +197,7 @@ export async function importMatchFile(file) {
       ok: false,
       title: 'Raw GRID .jsonl log detected',
       detail:
-        'Parallax imports processed match_profile .json files. Run `python parser/parse_grid.py match.jsonl -o match_profile.json` first.',
+        'Parallax imports processed match_profile .json files. Run `python parser/parse_grid.py match.jsonl --team "Team Name" --output match_profile.json` first.',
     }
   }
 
