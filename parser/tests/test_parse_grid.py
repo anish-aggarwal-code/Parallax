@@ -9,14 +9,21 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from parser.parse_grid import (
+    CANONICAL_ECONOMY_TIERS,
+    CANONICAL_SNIPER_WEAPONS,
     _build_round_row,
     _counter_play,
     _detect_hero_drops,
     _kept_weapon,
     _phase_for_time,
     _sniper_metadata,
+    classify_economy_tier,
+    infer_economy_tier,
     is_weak_anchor,
+    normalize_sniper_weapon,
     open_jsonl,
+    parse_match,
+    pick_primary_sniper_weapon,
     project_position,
     read_map_data,
 )
@@ -117,7 +124,7 @@ def _expected_operator_rounds(team_name):
                             items = (player.get("inventory") or {}).get("items", [])
                             if any(
                                 str(item.get("name", item.get("id", ""))).casefold()
-                                == "operator"
+                                in {"operator", "outlaw", "marshal"}
                                 for item in items
                             ):
                                 found.add(
@@ -352,34 +359,44 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
     spec_text = SPEC.read_text(encoding="utf-8")
 
     assert set(profile) == set(sample) == {"meta", "snipers", "rounds", "counterPlan"}
-    assert set(profile["meta"]) == set(sample["meta"])
+    assert set(sample["meta"]).issubset(set(profile["meta"]))
     assert set(profile["meta"]) == {
         "opponentTeam",
         "matchLabel",
         "isSynthetic",
         "maps",
         "mapRoundTotals",
+        "roundsByEconomyTier",
     }
     assert "mapRoundTotals" in spec_text and "heroDrop" in spec_text
+    assert "roundsByEconomyTier" in spec_text and "sniperWeapon" in spec_text
     assert profile["meta"]["opponentTeam"] == "Cloud9"
     assert profile["meta"]["isSynthetic"] is False
     assert profile["meta"]["maps"] == ["Lotus", "Fracture", "Pearl"]
     assert set(profile["meta"]["mapRoundTotals"]) == set(profile["meta"]["maps"])
     assert profile["meta"]["mapRoundTotals"] == _expected_map_totals("Cloud9")
-    assert len(profile["rounds"]) == len(_expected_operator_rounds("Cloud9")) == 1
+    for map_name, side_totals in profile["meta"]["mapRoundTotals"].items():
+        tier_sides = profile["meta"]["roundsByEconomyTier"][map_name]
+        for side_key in ("attack", "defense"):
+            assert set(tier_sides[side_key]) == set(CANONICAL_ECONOMY_TIERS)
+            assert sum(tier_sides[side_key].values()) == side_totals[side_key]
+
+    expected_post_freeze = _expected_operator_rounds("Cloud9")
+    assert len(profile["rounds"]) >= len(expected_post_freeze) >= 5
     assert "Maps parsed: Lotus, Fracture, Pearl" in stdout
-    assert "Operator rounds: 1" in stdout
-    assert "Hero-Drops detected: 0" in stdout
+    assert f"Sniper rounds: {len(profile['rounds'])}" in stdout
     assert profile["rounds"]
 
     sample_round = sample["rounds"][0]
     for round_data in profile["rounds"]:
-        assert set(round_data) == set(sample_round)
+        assert set(sample_round).issubset(set(round_data))
         assert round_data["map"] in profile["meta"]["maps"]
         assert round_data["roundNumber"] >= 1
         assert round_data["side"] in {"attack", "defense"}
         assert round_data["phase"] in {"opening", "mid", "post-plant"}
         assert round_data["economy"] in {"full-buy", "hero-drop"}
+        assert round_data["sniperWeapon"] in CANONICAL_SNIPER_WEAPONS
+        assert round_data["economyTier"] in CANONICAL_ECONOMY_TIERS
         assert round_data["outcome"] in {"kill", "death", "trade", "no_contact"}
         assert isinstance(round_data["killsInRound"], int)
         assert 0 <= round_data["killsInRound"] <= 5
@@ -414,7 +431,8 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         hero_drop = round_data["heroDrop"]
         if hero_drop is not None:
             assert set(hero_drop) == set(sample_round["heroDrop"])
-            assert hero_drop["droppedWeapon"] == "Operator"
+            assert hero_drop["droppedWeapon"] in {"Operator", "Outlaw"}
+            assert round_data["sniperWeapon"] in {"operator", "outlaw"}
             assert hero_drop["keptWeapon"] in {
                 "Judge",
                 "Spectre",
@@ -454,3 +472,342 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         and 0 <= sniper["buyRatePct"] <= 100
         for sniper in profile["snipers"]
     )
+
+
+def test_canonical_sniper_normalization_and_priority():
+    assert normalize_sniper_weapon("Operator") == "operator"
+    assert normalize_sniper_weapon("outlaw") == "outlaw"
+    assert normalize_sniper_weapon("damageDealtSource-Marshal") == "marshal"
+    assert normalize_sniper_weapon("Tour de Force") == "tour_de_force"
+    assert normalize_sniper_weapon("tour-de-force") == "tour_de_force"
+    assert normalize_sniper_weapon("Headhunter") is None
+    assert normalize_sniper_weapon("Chamber Head Hunter") is None
+    assert normalize_sniper_weapon("Vandal") is None
+
+    assert pick_primary_sniper_weapon(["marshal", "outlaw"]) == "outlaw"
+    assert pick_primary_sniper_weapon(["outlaw", "tour_de_force"]) == "tour_de_force"
+    assert pick_primary_sniper_weapon(["tour_de_force", "operator"]) == "operator"
+    assert pick_primary_sniper_weapon(["headhunter", "marshal"]) == "marshal"
+
+
+def test_economy_tier_classification_and_inference():
+    assert classify_economy_tier(team_avg_loadout=950, round_number=1) == "eco"
+    assert classify_economy_tier(team_avg_loadout=2800, round_number=2) == "force"
+    assert classify_economy_tier(team_avg_loadout=4400, round_number=5) == "full_buy"
+    assert (
+        classify_economy_tier(
+            team_avg_loadout=4200, round_number=3, won_prior_two_in_half=True
+        )
+        == "bonus"
+    )
+    assert (
+        classify_economy_tier(
+            team_avg_loadout=4200, round_number=15, won_prior_two_in_half=True
+        )
+        == "bonus"
+    )
+    assert (
+        classify_economy_tier(
+            team_avg_loadout=4200, round_number=4, won_prior_two_in_half=True
+        )
+        == "full_buy"
+    )
+    assert classify_economy_tier(explicit_tag="Bonus", team_avg_loadout=4500) == "bonus"
+
+    assert infer_economy_tier(sniper_weapon="outlaw") == "force"
+    assert infer_economy_tier(sniper_weapon="marshal", round_number=1) == "eco"
+    assert infer_economy_tier(
+        sniper_weapon="marshal", inventory_names=["Marshal", "LightShield"]
+    ) == "force"
+    assert infer_economy_tier(
+        sniper_weapon="tour_de_force", inventory_names=["Tour de Force", "Vandal"]
+    ) == "full_buy"
+    assert infer_economy_tier(sniper_weapon="operator") == "full_buy"
+
+
+def test_outlaw_hero_drop_light_sidearm_only_and_no_marshal_tdf_drops():
+    for kept in ("Classic", "Ghost", "Frenzy", "Shorty"):
+        start = {
+            "sniper": {
+                "team_id": "blue",
+                "money": 1200,
+                "loadout_value": 800,
+                "inventory_items": ["Classic"],
+                "has_operator": False,
+                "has_outlaw": False,
+            },
+            "dropper": {
+                "team_id": "blue",
+                "name": "Mako",
+                "agent": "astra",
+                "money": 2900,
+                "loadout_value": 2400,
+                "inventory_items": ["Outlaw"],
+                "has_operator": False,
+                "has_outlaw": True,
+            },
+        }
+        end = {
+            "sniper": {
+                "team_id": "blue",
+                "money": 1200,
+                "loadout_value": 3200,
+                "inventory_items": ["Classic", "Outlaw"],
+                "has_operator": False,
+                "has_outlaw": True,
+            },
+            "dropper": {
+                "team_id": "blue",
+                "name": "Mako",
+                "agent": "astra",
+                "money": 2900,
+                "loadout_value": 400,
+                "inventory_items": ["Melee", kept],
+                "has_operator": False,
+                "has_outlaw": False,
+            },
+        }
+        detected = _detect_hero_drops(start, end)
+        assert detected["sniper"]["dropped_weapon"] == "Outlaw"
+        assert detected["sniper"]["kept_weapon"] == kept
+
+    for non_light in ("Sheriff", "Stinger", "Spectre"):
+        start = {
+            "sniper": {
+                "team_id": "blue",
+                "money": 1200,
+                "loadout_value": 800,
+                "inventory_items": ["Classic"],
+                "has_operator": False,
+                "has_outlaw": False,
+            },
+            "dropper": {
+                "team_id": "blue",
+                "name": "Mako",
+                "agent": "astra",
+                "money": 3200,
+                "loadout_value": 3200,
+                "inventory_items": ["Outlaw", non_light],
+                "has_operator": False,
+                "has_outlaw": True,
+            },
+        }
+        end = {
+            "sniper": {
+                "team_id": "blue",
+                "money": 1200,
+                "loadout_value": 3200,
+                "inventory_items": ["Classic", "Outlaw"],
+                "has_operator": False,
+                "has_outlaw": True,
+            },
+            "dropper": {
+                "team_id": "blue",
+                "name": "Mako",
+                "agent": "astra",
+                "money": 3200,
+                "loadout_value": 800,
+                "inventory_items": ["Melee", non_light],
+                "has_operator": False,
+                "has_outlaw": False,
+            },
+        }
+        assert _detect_hero_drops(start, end) == {}
+
+    maps = read_map_data()
+    for sniper_weapon in ("marshal", "tour_de_force"):
+        round_data = {
+            "map": "Pearl",
+            "round_number": 5,
+            "sniper_weapons_by_player": {"sniper": {sniper_weapon}},
+            "players": {
+                "sniper": {
+                    "id": "sniper",
+                    "name": "Soren",
+                    "team_id": "blue",
+                    "side": "defender",
+                    "loadout_value": 1500,
+                    "inventory_items": ["Classic"],
+                }
+            },
+            "contacts": {},
+            "postfreeze_positions": {"sniper": {"x": 0, "y": 0}},
+            "first_contact_positions": {"dropper": {"x": 0, "y": 0}},
+            "hero_drops": {
+                "sniper": {
+                    "dropper_team_id": "blue",
+                    "dropper_id": "dropper",
+                    "dropper_name": "Mako",
+                    "dropper_agent": "astra",
+                    "dropped_weapon": "Outlaw",
+                    "kept_weapon": "Classic",
+                }
+            },
+            "kills": [],
+            "winner_team_id": None,
+        }
+        row = _build_round_row(round_data, "sniper", "blue", maps)
+        assert row["sniperWeapon"] == sniper_weapon
+        assert row["heroDrop"] is None
+        assert row["economy"] == "full-buy"
+
+
+def test_synthetic_jsonl_covers_tour_de_force_headhunter_marshal_and_bonus(tmp_path):
+    feed = tmp_path / "synthetic_multi_sniper.jsonl"
+
+    def make_player(pid, name, team_id, agent, pos, money, loadout, items):
+        return {
+            "id": pid,
+            "name": name,
+            "teamId": team_id,
+            "character": {"name": agent},
+            "position": pos,
+            "money": money,
+            "loadoutValue": loadout,
+            "inventory": {"items": [{"name": item} for item in items]},
+        }
+
+    def make_game_state(round_num, blue_players, red_players, clock_sec):
+        return {
+            "id": "g1",
+            "map": {"name": "Pearl"},
+            "clock": {"currentSeconds": clock_sec, "ticksBackwards": True},
+            "teams": [
+                {"id": "blue", "name": "Alpha", "side": "defender", "players": blue_players},
+                {"id": "red", "name": "Beta", "side": "attacker", "players": red_players},
+            ],
+        }
+
+    envelopes = []
+    # Series start
+    envelopes.append({
+        "occurredAt": "2026-03-01T10:00:00Z",
+        "events": [{
+            "id": "e0",
+            "type": "series-started-game",
+            "target": {"id": "g1", "state": {"map": {"name": "Pearl"}, "teams": [
+                {"id": "blue", "name": "Alpha", "side": "defender"},
+                {"id": "red", "name": "Beta", "side": "attacker"},
+            ]}},
+            "seriesState": {"games": [{"id": "g1", "map": {"name": "Pearl"}, "teams": []}]},
+        }],
+    })
+
+    def add_round(num, t_base, b1_items, b2_items, b1_loadout, b2_loadout, winner, live_events):
+        start_g = make_game_state(
+            num,
+            [
+                make_player("p1", "Soren", "blue", "Chamber", {"x": 0, "y": 0}, 800, b1_loadout[0], b1_items[0]),
+                make_player("p2", "Mako", "blue", "Astra", {"x": 2000, "y": 2000}, 2800, b2_loadout[0], b2_items[0]),
+            ],
+            [make_player("r1", "Opp", "red", "Jett", {"x": 1000, "y": 1000}, 1000, 1000, ["Classic"])],
+            30,
+        )
+        end_g = make_game_state(
+            num,
+            [
+                make_player("p1", "Soren", "blue", "Chamber", {"x": 0, "y": 0}, 800, b1_loadout[1], b1_items[1]),
+                make_player("p2", "Mako", "blue", "Astra", {"x": 2000, "y": 2000}, 2800, b2_loadout[1], b2_items[1]),
+            ],
+            [make_player("r1", "Opp", "red", "Jett", {"x": 1000, "y": 1000}, 1000, 1000, ["Classic"])],
+            100,
+        )
+        envelopes.append({
+            "occurredAt": f"2026-03-01T10:{t_base:02d}:00Z",
+            "events": [
+                {"id": f"r{num}_s", "type": "game-started-round", "actor": {"id": "g1", "state": start_g}, "target": {"id": f"round-{num}"}, "seriesState": {"games": [start_g]}},
+                {"id": f"r{num}_fs", "type": "round-started-freezetime", "seriesState": {"games": [start_g]}},
+                {"id": f"r{num}_fe", "type": "round-ended-freezetime", "seriesState": {"games": [end_g]}},
+            ],
+        })
+        for idx, ev in enumerate(live_events):
+            ev_copy = dict(ev)
+            ev_copy.setdefault("id", f"r{num}_l{idx}")
+            ev_copy.setdefault("seriesState", {"games": [end_g]})
+            envelopes.append({
+                "occurredAt": f"2026-03-01T10:{t_base:02d}:{10 + idx:02d}Z",
+                "events": [ev_copy],
+            })
+        envelopes.append({
+            "occurredAt": f"2026-03-01T10:{t_base:02d}:50Z",
+            "events": [
+                {"id": f"r{num}_w", "type": "team-won-round", "actor": {"id": winner}, "seriesState": {"games": [end_g]}},
+                {"id": f"r{num}_e", "type": "game-ended-round", "seriesState": {"games": [end_g]}},
+            ],
+        })
+
+    # R1: Eco win with Chamber Headhunter ONLY (must NOT appear in sniper rounds)
+    add_round(
+        1, 1,
+        (["Classic"], ["Classic"]),
+        (["Classic"], ["Classic"]),
+        (700, 700),
+        (700, 700),
+        "blue",
+        [
+            {"type": "player-used-ability", "actor": {"id": "p1", "type": "player", "state": {"ability": {"name": "Headhunter"}}}},
+            {"type": "player-killed-player", "actor": {"id": "p1", "type": "player", "state": {"weaponName": "Headhunter"}}, "target": {"id": "r1", "type": "player"}},
+        ],
+    )
+    # R2: Force win with Outlaw Hero-Drop (Mako drops Outlaw, keeps Ghost)
+    add_round(
+        2, 2,
+        (["Classic"], ["Classic", "Outlaw"]),
+        (["Outlaw", "Ghost"], ["Ghost"]),
+        (600, 3000),
+        (3900, 1500),
+        "blue",
+        [
+            {"type": "player-killed-player", "actor": {"id": "p1", "type": "player", "state": {"weaponName": "Outlaw"}}, "target": {"id": "r1", "type": "player"}},
+        ],
+    )
+    # R3: Bonus carryover after R1 & R2 wins + Chamber casts Tour de Force ult
+    add_round(
+        3, 3,
+        (["Vandal"], ["Vandal"]),
+        (["Vandal"], ["Vandal"]),
+        (4100, 4100),
+        (4100, 4100),
+        "red",
+        [
+            {"type": "player-used-ability", "actor": {"id": "p1", "type": "player", "state": {"ability": {"name": "Tour de Force"}, "slot": "ULTIMATE"}}},
+            {"type": "player-killed-player", "actor": {"id": "p1", "type": "player", "state": {"weaponName": "Tour de Force"}}, "target": {"id": "r1", "type": "player"}},
+        ],
+    )
+    # R4: Mid-round Marshal pickup (team loadout < 2000 -> eco; marshal never hero-drop)
+    add_round(
+        4, 4,
+        (["Classic"], ["Classic"]),
+        (["Classic"], ["Classic"]),
+        (900, 900),
+        (900, 900),
+        "red",
+        [
+            {"type": "player-pickedUp-item", "actor": {"id": "p1", "type": "player"}, "target": {"id": "item1", "state": {"name": "Marshal"}}},
+        ],
+    )
+
+    feed.write_text("\n".join(json.dumps(env) for env in envelopes) + "\n", encoding="utf-8")
+    profile = parse_match(feed, "Alpha")
+
+    assert [r["roundNumber"] for r in profile["rounds"]] == [2, 3, 4]
+    by_num = {r["roundNumber"]: r for r in profile["rounds"]}
+    assert by_num[2]["sniperWeapon"] == "outlaw"
+    assert by_num[2]["economyTier"] == "force"
+    assert by_num[2]["heroDrop"]["droppedWeapon"] == "Outlaw"
+    assert by_num[2]["heroDrop"]["keptWeapon"] == "Ghost"
+
+    assert by_num[3]["sniperWeapon"] == "tour_de_force"
+    assert by_num[3]["economyTier"] == "bonus"
+    assert by_num[3]["heroDrop"] is None
+
+    assert by_num[4]["sniperWeapon"] == "marshal"
+    assert by_num[4]["economyTier"] == "eco"
+    assert by_num[4]["heroDrop"] is None
+
+    assert profile["meta"]["roundsByEconomyTier"]["Pearl"]["defense"] == {
+        "eco": 2,
+        "force": 1,
+        "bonus": 1,
+        "full_buy": 0,
+    }

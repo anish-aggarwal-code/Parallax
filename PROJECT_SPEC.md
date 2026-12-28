@@ -19,15 +19,18 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   - `isSynthetic` (boolean)
   - `maps` (string array)
   - `mapRoundTotals` (object keyed by map, each `{ attack, defense }` value is the number of rounds played on that map and side)
+  - `roundsByEconomyTier` *(optional object for legacy files; emitted by `parse_grid.py`)*: keyed by `[map][side]` (`attack` | `defense`), each value `{ eco, force, bonus, full_buy }` counting total played rounds per economy tier
 - **`snipers`** *(array)*:
   - `{ playerId, name, agent, opRounds, buyRatePct, openingWinPct, avgKillsPerOpRound, opDeathRoundLossPct }`
 - **`rounds`** *(array)*:
   - `roundNumber` (number)
   - `sniperId` (string)
+  - `sniperWeapon` (`"operator" | "outlaw" | "marshal" | "tour_de_force"`, defaulting gracefully to `"operator"` if absent in legacy files; priority `operator > tour_de_force > outlaw > marshal`)
   - `map` (string)
   - `side` (`"attack" | "defense"`)
   - `phase` (`"opening" | "mid" | "post-plant"`)
   - `economy` (`"full-buy" | "hero-drop"`)
+  - `economyTier` (`"eco" | "force" | "bonus" | "full_buy"`, inferred when omitted by legacy files)
   - `targetArea` (string)
   - `position` (`{ x, y }` numbers strictly within `0–100`)
   - `sightlineEnd` (`{ x, y }` numbers strictly within `0–100`)
@@ -37,7 +40,7 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   - `opponentWonRound` (boolean; `true` means the scouted team's opponent won, so `meta.opponentTeam` lost the round, matching `parser/parse_grid.py`)
   - `counterPlay`: `{ callout, strategyType, utilityType, utilityTimeSec, utilityPos, repeekPos }`, where `strategyType` is `"utility_deny" | "exploit_weak_anchor"`, `utilityType` is `"smoke" | "flash" | "recon" | "molly"`, `utilityTimeSec` is a number, and both positions use `{ x, y }` coordinates strictly within `0–100`
   - `note` (string)
-  - `heroDrop`: `{ dropperName, dropperAgent, dropperArea, dropperPosition, droppedWeapon: "Operator", keptWeapon: "Judge" | "Spectre" | "Ares" | "Marshal" | "Stinger" | "Bucky" | "Sheriff" | "Ghost" | "Frenzy" | "Shorty" | "Classic" }` on `hero-drop` rounds, or `null` on `full-buy` rounds; only non-Tier-1 kept weapons qualify, `dropperArea` names the dropper's real map site/zone, and `dropperPosition` is its matching callout coordinate (`{ x, y }`, strictly within `0–100`)
+  - `heroDrop`: `{ dropperName, dropperAgent, dropperArea, dropperPosition, droppedWeapon: "Operator" | "Outlaw", keptWeapon: "Judge" | "Spectre" | "Ares" | "Marshal" | "Stinger" | "Bucky" | "Sheriff" | "Ghost" | "Frenzy" | "Shorty" | "Classic" }` on `hero-drop` rounds, or `null` on `full-buy` rounds (Outlaw drops require kept light/starter sidearm `Classic` | `Shorty` | `Ghost` | `Frenzy`; `marshal` and `tour_de_force` never count as Hero-Drop); `dropperArea` names the dropper's real map site/zone and `dropperPosition` is its matching callout coordinate (`{ x, y }`, strictly within `0–100`)
 - **`counterPlan`** *(object)*:
   - Keyed by `[map]_[side]` (e.g., `Pearl_defense`), containing:
     - `highRiskAngles`: `[{ area, frequencyPct, severity }]`

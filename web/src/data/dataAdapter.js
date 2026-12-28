@@ -4,6 +4,157 @@ export const MAX_FILE_BYTES = 25 * 1024 * 1024
 const LAST_MATCH_STORAGE_KEY = 'parallax_last_imported_match_v1'
 const REQUIRED_ROOT_KEYS = ['meta', 'snipers', 'rounds', 'counterPlan']
 
+export const CANONICAL_SNIPER_WEAPONS = ['operator', 'outlaw', 'marshal', 'tour_de_force']
+export const SNIPER_WEAPON_PRIORITY = {
+  operator: 4,
+  tour_de_force: 3,
+  outlaw: 2,
+  marshal: 1,
+}
+export const SNIPER_WEAPON_LABELS = {
+  operator: 'Operator',
+  outlaw: 'Outlaw',
+  marshal: 'Marshal',
+  tour_de_force: 'Tour de Force',
+}
+export const CANONICAL_ECONOMY_TIERS = ['eco', 'force', 'bonus', 'full_buy']
+
+function parseSniperWeaponToken(raw) {
+  if (raw === undefined || raw === null) return null
+  const text = String(raw).trim()
+  if (!text) return null
+  const cleaned = text
+    .toLowerCase()
+    .replace(/^(damagedealtsource|weapon|ability)[-_: ]+/g, '')
+  const token = cleaned.replace(/[\s_-]+/g, ' ').trim()
+  if (!token || token.includes('headhunter') || token.includes('head hunter')) {
+    return null
+  }
+  const words = token.split(' ')
+  if (token === 'operator' || words.includes('operator')) return 'operator'
+  if (token === 'outlaw' || words.includes('outlaw')) return 'outlaw'
+  if (token === 'marshal' || words.includes('marshal')) return 'marshal'
+  const compact = token.replace(/\s+/g, '')
+  if (
+    token === 'tour de force' ||
+    token.includes('tour de force') ||
+    compact.includes('tourdeforce')
+  ) {
+    return 'tour_de_force'
+  }
+  return null
+}
+
+/**
+ * Normalize a sniper weapon identifier to one of the 4 canonical values.
+ * Defaults missing/legacy values to "operator" and never classifies "headhunter".
+ */
+export function normalizeSniperWeapon(raw, fallback = 'operator') {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return fallback
+  }
+  return parseSniperWeaponToken(raw) || fallback
+}
+
+function parseEconomyTierToken(raw) {
+  if (raw === undefined || raw === null) return null
+  const text = String(raw).trim()
+  if (!text) return null
+  const token = text.toLowerCase().replace(/[\s-]+/g, '_')
+  const aliases = {
+    eco: 'eco',
+    save: 'eco',
+    pistol: 'eco',
+    force: 'force',
+    force_buy: 'force',
+    half_buy: 'force',
+    bonus: 'bonus',
+    full_buy: 'full_buy',
+    full: 'full_buy',
+    buy: 'full_buy',
+  }
+  return aliases[token] || null
+}
+
+/**
+ * Normalize an economy tier identifier to eco | force | bonus | full_buy.
+ */
+export function normalizeEconomyTier(raw, fallback = 'full_buy') {
+  if (raw === undefined || raw === null || String(raw).trim() === '') {
+    return fallback
+  }
+  return parseEconomyTierToken(raw) || fallback
+}
+
+/**
+ * Infer a round's canonical economyTier when explicit metadata is absent (legacy JSONs).
+ */
+export function inferEconomyTier(round) {
+  const explicit = parseEconomyTierToken(round?.economyTier)
+  if (explicit) return explicit
+  const weapon = normalizeSniperWeapon(round?.sniperWeapon, 'operator')
+  if (weapon === 'outlaw') return 'force'
+  if (weapon === 'marshal') {
+    const rn = Number(round?.roundNumber)
+    return rn === 1 || rn === 13 ? 'eco' : 'force'
+  }
+  return 'full_buy'
+}
+
+function normalizeRoundsByEconomyTier(rawMapTiers) {
+  if (!isPlainObject(rawMapTiers)) return undefined
+  const out = {}
+  for (const [mapName, sides] of Object.entries(rawMapTiers)) {
+    if (!isPlainObject(sides)) continue
+    out[mapName] = {}
+    for (const sideKey of ['attack', 'defense']) {
+      const sideCounts = isPlainObject(sides[sideKey]) ? sides[sideKey] : {}
+      const normalizedSide = {}
+      for (const tier of CANONICAL_ECONOMY_TIERS) {
+        const val = Number(sideCounts[tier])
+        normalizedSide[tier] = Number.isFinite(val) && val >= 0 ? Math.trunc(val) : 0
+      }
+      out[mapName][sideKey] = normalizedSide
+    }
+  }
+  return out
+}
+
+/**
+ * Normalize a validated match_profile object so legacy and new multi-sniper datasets
+ * expose consistent round.sniperWeapon and round.economyTier fields.
+ */
+export function normalizeMatchProfile(data) {
+  if (!isPlainObject(data)) return data
+  const normalizedMeta = isPlainObject(data.meta) ? { ...data.meta } : data.meta
+  if (normalizedMeta && 'roundsByEconomyTier' in normalizedMeta) {
+    const tiers = normalizeRoundsByEconomyTier(normalizedMeta.roundsByEconomyTier)
+    if (tiers) {
+      normalizedMeta.roundsByEconomyTier = tiers
+    } else {
+      delete normalizedMeta.roundsByEconomyTier
+    }
+  }
+  const normalizedRounds = Array.isArray(data.rounds)
+    ? data.rounds.map((round) => {
+        if (!isPlainObject(round)) return round
+        const sniperWeapon = normalizeSniperWeapon(round.sniperWeapon, 'operator')
+        const economyTier = inferEconomyTier({ ...round, sniperWeapon })
+        return {
+          ...round,
+          sniperWeapon,
+          economyTier,
+        }
+      })
+    : data.rounds
+
+  return {
+    ...data,
+    meta: normalizedMeta,
+    rounds: normalizedRounds,
+  }
+}
+
 /**
  * Guard division against zero or non-finite denominators.
  */
@@ -80,19 +231,30 @@ export function validateMatchProfile(data) {
     }
   }
 
+  if (
+    data.meta.roundsByEconomyTier !== undefined &&
+    !isPlainObject(data.meta.roundsByEconomyTier)
+  ) {
+    return {
+      ok: false,
+      title: 'Invalid meta section',
+      detail: 'meta.roundsByEconomyTier must be an object keyed by map name when provided.',
+    }
+  }
+
   if (!Array.isArray(data.snipers)) {
     return {
       ok: false,
       title: 'Invalid snipers list',
-      detail: 'snipers must be an array of Operator player profiles.',
+      detail: 'snipers must be an array of sniper player profiles.',
     }
   }
 
   if (!Array.isArray(data.rounds) || data.rounds.length === 0) {
     return {
       ok: false,
-      title: 'No Operator rounds found',
-      detail: 'The rounds array is empty. Datasets must contain at least 1 Operator round record.',
+      title: 'No sniper rounds found',
+      detail: 'The rounds array is empty. Datasets must contain at least 1 sniper round record.',
     }
   }
 
@@ -103,6 +265,30 @@ export function validateMatchProfile(data) {
         ok: false,
         title: 'Invalid round record',
         detail: `Round entry at index ${i} must be an object.`,
+      }
+    }
+    if (
+      round.sniperWeapon !== undefined &&
+      round.sniperWeapon !== null &&
+      String(round.sniperWeapon).trim() !== '' &&
+      !parseSniperWeaponToken(round.sniperWeapon)
+    ) {
+      return {
+        ok: false,
+        title: 'Invalid sniperWeapon field',
+        detail: `Round ${round.roundNumber ?? i + 1} has unsupported sniperWeapon "${round.sniperWeapon}". Expected operator, outlaw, marshal, or tour_de_force.`,
+      }
+    }
+    if (
+      round.economyTier !== undefined &&
+      round.economyTier !== null &&
+      String(round.economyTier).trim() !== '' &&
+      !parseEconomyTierToken(round.economyTier)
+    ) {
+      return {
+        ok: false,
+        title: 'Invalid economyTier field',
+        detail: `Round ${round.roundNumber ?? i + 1} has unsupported economyTier "${round.economyTier}". Expected eco, force, bonus, or full_buy.`,
       }
     }
     if (!isCoordInBounds(round.position) || !isCoordInBounds(round.sightlineEnd)) {
@@ -122,7 +308,7 @@ export function validateMatchProfile(data) {
     }
   }
 
-  return { ok: true, data }
+  return { ok: true, data: normalizeMatchProfile(data) }
 }
 
 /**
@@ -169,13 +355,14 @@ export function parseAndValidateMatchText(rawText, filename = 'Imported Match.js
   const validation = validateMatchProfile(parsed)
   if (!validation.ok) return validation
 
+  const normalizedData = validation.data
   return {
     ok: true,
     payload: {
       filename,
-      isSample: Boolean(parsed.meta?.isSynthetic),
+      isSample: Boolean(normalizedData.meta?.isSynthetic),
       importedAt: new Date().toISOString(),
-      data: parsed,
+      data: normalizedData,
     },
   }
 }
@@ -247,7 +434,7 @@ export function getSampleMatchPayload() {
     filename: 'parallax-sample-match.json',
     isSample: true,
     importedAt: new Date().toISOString(),
-    data: structuredClone(sampleMatch),
+    data: normalizeMatchProfile(structuredClone(sampleMatch)),
   }
 }
 
@@ -296,7 +483,7 @@ export function loadLastImportedMatch() {
     if (!parsed || !parsed.data) return null
     const check = validateMatchProfile(parsed.data)
     if (!check.ok) return null
-    return parsed
+    return { ...parsed, data: check.data }
   } catch {
     return null
   }

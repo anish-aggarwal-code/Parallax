@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -23,7 +24,173 @@ WEAPON_TIERS = (
     ("Classic",),
 )
 VALID_KEPT_WEAPONS = tuple(weapon for tier in WEAPON_TIERS[1:] for weapon in tier)
+OUTLAW_KEPT_WEAPONS = ("Classic", "Shorty", "Ghost", "Frenzy")
+CANONICAL_SNIPER_WEAPONS = ("operator", "tour_de_force", "outlaw", "marshal")
+SNIPER_PRIORITY = {
+    weapon: rank
+    for rank, weapon in enumerate(reversed(CANONICAL_SNIPER_WEAPONS), start=1)
+}
+SNIPER_DISPLAY_NAMES = {
+    "operator": "Operator",
+    "tour_de_force": "Tour de Force",
+    "outlaw": "Outlaw",
+    "marshal": "Marshal",
+}
+CANONICAL_ECONOMY_TIERS = ("eco", "force", "bonus", "full_buy")
+RIFLE_OR_HEAVY_NAMES = {"vandal", "phantom", "odin", "guardian", "bulldog", "operator"}
+MID_BUY_NAMES = {"spectre", "stinger", "judge", "bucky", "ares", "outlaw", "marshal"}
 OPERATOR_NAMES = {"operator"}
+
+
+def normalize_sniper_weapon(raw_value: Any) -> str | None:
+    """Normalize a GRID weapon/ability identifier to a canonical sniper weapon, or None."""
+    name = _as_name(raw_value)
+    if not name:
+        return None
+    cleaned = re.sub(r"^(damagedealtsource|weapon|ability)[-_:\s]+", "", name.strip().casefold())
+    token = re.sub(r"[\s\-_]+", " ", cleaned).strip()
+    if not token:
+        return None
+    if "headhunter" in token or "head hunter" in token:
+        return None
+    if token == "operator" or "operator" in token.split():
+        return "operator"
+    if token == "outlaw" or "outlaw" in token.split():
+        return "outlaw"
+    if token == "marshal" or "marshal" in token.split():
+        return "marshal"
+    compact = token.replace(" ", "")
+    if token == "tour de force" or "tour de force" in token or "tourdeforce" in compact:
+        return "tour_de_force"
+    return None
+
+
+def pick_primary_sniper_weapon(weapons: Iterable[str]) -> str:
+    """Select the highest-priority sniper weapon carried/used in a round."""
+    best: str | None = None
+    best_rank = 0
+    for weapon in weapons:
+        canonical = normalize_sniper_weapon(weapon)
+        if not canonical:
+            continue
+        rank = SNIPER_PRIORITY.get(canonical, 0)
+        if rank > best_rank:
+            best = canonical
+            best_rank = rank
+    return best or "operator"
+
+
+def normalize_economy_tier(raw_value: Any) -> str | None:
+    """Normalize an explicit economy tier token into one of the 4 canonical values."""
+    name = _as_name(raw_value)
+    if not name:
+        return None
+    token = re.sub(r"[\s\-]+", "_", name.strip().casefold())
+    aliases = {
+        "eco": "eco",
+        "save": "eco",
+        "pistol": "eco",
+        "force": "force",
+        "force_buy": "force",
+        "half_buy": "force",
+        "bonus": "bonus",
+        "full_buy": "full_buy",
+        "full": "full_buy",
+        "buy": "full_buy",
+    }
+    return aliases.get(token)
+
+
+def infer_economy_tier(
+    sniper_weapon: str = "operator",
+    player_loadout: float | int | None = None,
+    inventory_names: Iterable[str] = (),
+    round_number: int | None = None,
+    explicit_tag: Any = None,
+) -> str:
+    """Infer economyTier from player loadout, armor, inventory, and weapon when team avg is unavailable."""
+    explicit = normalize_economy_tier(explicit_tag)
+    if explicit:
+        return explicit
+
+    if (
+        isinstance(player_loadout, (int, float))
+        and not isinstance(player_loadout, bool)
+        and player_loadout >= 0
+    ):
+        if player_loadout < 2000:
+            return "eco"
+        if player_loadout < 3900:
+            return "force"
+        return "full_buy"
+
+    inv_tokens = {str(item).strip().casefold() for item in inventory_names if item}
+    canonical = normalize_sniper_weapon(sniper_weapon) or "operator"
+    if canonical == "operator":
+        return "full_buy"
+    if canonical == "outlaw":
+        return "force"
+    if canonical == "marshal":
+        has_heavy = "heavyshield" in inv_tokens or any(
+            rifle in inv_tokens for rifle in RIFLE_OR_HEAVY_NAMES
+        )
+        has_light = "lightshield" in inv_tokens
+        upgraded_pistol = any(
+            sidearm in inv_tokens for sidearm in ("sheriff", "ghost", "frenzy")
+        )
+        if round_number in (1, 13):
+            return "eco"
+        return "force" if (has_heavy or has_light or upgraded_pistol) else "eco"
+
+    # Tour de Force (0 cr ult): infer from companion weapons / armor / round
+    if any(weapon in inv_tokens for weapon in RIFLE_OR_HEAVY_NAMES):
+        return "full_buy"
+    if any(weapon in inv_tokens for weapon in MID_BUY_NAMES) or "heavyshield" in inv_tokens:
+        return "force"
+    if inv_tokens:
+        return "eco"
+    if round_number in (1, 13):
+        return "eco"
+    if round_number in (2, 14):
+        return "force"
+    return "full_buy"
+
+
+def classify_economy_tier(
+    team_avg_loadout: float | None = None,
+    round_number: int | None = None,
+    won_prior_two_in_half: bool = False,
+    explicit_tag: Any = None,
+    sniper_weapon: str = "operator",
+    player_loadout: float | int | None = None,
+    inventory_names: Iterable[str] = (),
+) -> str:
+    """Classify a round into one of eco | force | bonus | full_buy (never None)."""
+    explicit = normalize_economy_tier(explicit_tag)
+    if explicit:
+        return explicit
+
+    if won_prior_two_in_half and round_number in (3, 15):
+        return "bonus"
+
+    if (
+        isinstance(team_avg_loadout, (int, float))
+        and not isinstance(team_avg_loadout, bool)
+        and team_avg_loadout >= 0
+    ):
+        if team_avg_loadout < 2000:
+            return "eco"
+        if team_avg_loadout < 3900:
+            return "force"
+        return "full_buy"
+
+    return infer_economy_tier(
+        sniper_weapon=sniper_weapon,
+        player_loadout=player_loadout,
+        inventory_names=inventory_names,
+        round_number=round_number,
+        explicit_tag=explicit_tag,
+    )
 
 
 def open_jsonl(path: str | Path):
@@ -169,8 +336,17 @@ def _inventory_names(player: dict[str, Any]) -> list[str]:
     return names
 
 
+def _sniper_weapons_in_player(player: dict[str, Any]) -> list[str]:
+    found = []
+    for name in _inventory_names(player):
+        canonical = normalize_sniper_weapon(name)
+        if canonical and canonical not in found:
+            found.append(canonical)
+    return found
+
+
 def _has_operator(player: dict[str, Any]) -> bool:
-    return any(name.casefold() in OPERATOR_NAMES for name in _inventory_names(player))
+    return "operator" in _sniper_weapons_in_player(player)
 
 
 def _timestamp(value: str | None) -> datetime | None:
@@ -302,6 +478,13 @@ def _update_round_from_game(
                 saved_team["name"] = team["name"]
             if team.get("side"):
                 saved_team["side"] = str(team["side"]).casefold()
+            team_loadout = team.get("loadoutValue", team.get("loadout_value"))
+            if isinstance(team_loadout, (int, float)) and not isinstance(team_loadout, bool):
+                saved_team["loadout_value"] = float(team_loadout)
+            for eco_field in ("economyTier", "economy_tier", "economyType", "buyType"):
+                eco_val = normalize_economy_tier(team.get(eco_field))
+                if eco_val:
+                    saved_team["explicit_economy_tier"] = eco_val
         for player in team.get("players", []):
             if isinstance(player, dict):
                 _player_state(round_data, player, team)
@@ -345,25 +528,133 @@ def _time_seconds(round_data: dict[str, Any], clock: float | None, at: str | Non
     return 0.0
 
 
-def _weapon_from_event(event: dict[str, Any], player_id: str) -> str | None:
+def _record_sniper_weapon(
+    round_data: dict[str, Any], player_id: str | None, raw_weapon: Any
+) -> str | None:
+    if not player_id:
+        return None
+    canonical = normalize_sniper_weapon(raw_weapon)
+    if not canonical:
+        return None
+    round_data["op_users"].add(player_id)
+    round_data["op_holders"].add(player_id)
+    round_data["sniper_weapons_by_player"][player_id].add(canonical)
+    return canonical
+
+
+def _weapons_from_event(event: dict[str, Any], player_id: str) -> list[str]:
+    weapons: list[str] = []
     actor = event.get("actor") or {}
     state = actor.get("state") or {}
-    for field in ("weapon", "weaponName", "weapon_name"):
-        if state.get(field):
-            return _as_name(state[field])
+    state_delta = actor.get("stateDelta") or {}
+
+    for container in (
+        state,
+        state.get("game") if isinstance(state.get("game"), dict) else {},
+        state_delta,
+        state_delta.get("game") if isinstance(state_delta.get("game"), dict) else {},
+    ):
+        if not isinstance(container, dict):
+            continue
+        for field in ("weapon", "weaponName", "weapon_name"):
+            if container.get(field):
+                name = _as_name(container[field])
+                if name and name not in weapons:
+                    weapons.append(name)
+        for source in container.get("damageDealtSources", []) or []:
+            if isinstance(source, dict):
+                name = _as_name(source.get("source") or source.get("id"))
+                if name and name not in weapons:
+                    weapons.append(name)
+        for weapon in (container.get("weaponKills") or {}):
+            if weapon and str(weapon) not in weapons:
+                weapons.append(str(weapon))
+
+    series_delta = state_delta.get("series") if isinstance(state_delta, dict) else None
+    if isinstance(series_delta, dict):
+        for weapon in (series_delta.get("weaponKills") or {}):
+            if weapon and str(weapon) not in weapons:
+                weapons.append(str(weapon))
+
     delta = event.get("seriesStateDelta") or {}
     for game in delta.get("games", []) if isinstance(delta, dict) else []:
-        for team in game.get("teams", []):
-            for source in team.get("damageDealtSources", []):
-                name = _as_name(source.get("source"))
-                if name:
-                    return name
-            for player in team.get("players", []):
-                if str(player.get("id")) == player_id:
-                    for weapon in (player.get("weaponKills") or {}):
-                        if weapon:
-                            return str(weapon)
-    return None
+        if not isinstance(game, dict):
+            continue
+        for team in game.get("teams", []) or []:
+            if not isinstance(team, dict):
+                continue
+            for player in team.get("players", []) or []:
+                if str(player.get("id")) != player_id:
+                    continue
+                for source in player.get("damageDealtSources", []) or []:
+                    if isinstance(source, dict):
+                        name = _as_name(source.get("source") or source.get("id"))
+                        if name and name not in weapons:
+                            weapons.append(name)
+                for weapon in (player.get("weaponKills") or {}):
+                    if weapon and str(weapon) not in weapons:
+                        weapons.append(str(weapon))
+            for source in team.get("damageDealtSources", []) or []:
+                if isinstance(source, dict):
+                    name = _as_name(source.get("source") or source.get("id"))
+                    if name and name not in weapons:
+                        weapons.append(name)
+    return weapons
+
+
+def _weapon_from_event(event: dict[str, Any], player_id: str) -> str | None:
+    weapons = _weapons_from_event(event, player_id)
+    return weapons[0] if weapons else None
+
+
+def _abilities_from_event(
+    event: dict[str, Any],
+    player_id: str,
+    supplement: dict[str, Any] | None = None,
+) -> list[tuple[str | None, str | None]]:
+    """Return list of (ability_name_or_id, slot) triggered in an ability event."""
+    found: list[tuple[str | None, str | None]] = []
+    if supplement:
+        found.append((_as_name(supplement.get("ability")), _as_name(supplement.get("slot"))))
+
+    actor = event.get("actor") or {}
+    for container in (
+        actor.get("state") or {},
+        actor.get("stateDelta") or {},
+        ((actor.get("state") or {}).get("game") or {}),
+        ((actor.get("stateDelta") or {}).get("game") or {}),
+    ):
+        if not isinstance(container, dict):
+            continue
+        ab_field = container.get("ability")
+        if ab_field:
+            found.append((_as_name(ab_field), _as_name(container.get("slot"))))
+        for ab in container.get("abilities") or []:
+            if isinstance(ab, dict):
+                found.append(
+                    (
+                        _as_name(ab.get("name") or ab.get("id")),
+                        _as_name(ab.get("slot") or ab.get("type")),
+                    )
+                )
+
+    delta = event.get("seriesStateDelta") or {}
+    for game in delta.get("games", []) if isinstance(delta, dict) else []:
+        if not isinstance(game, dict):
+            continue
+        for team in game.get("teams", []) or []:
+            for player in team.get("players", []) or []:
+                if str(player.get("id")) != player_id:
+                    continue
+                for ab in player.get("abilities") or []:
+                    if isinstance(ab, dict):
+                        found.append(
+                            (
+                                _as_name(ab.get("name") or ab.get("id")),
+                                _as_name(ab.get("slot") or ab.get("type")),
+                            )
+                        )
+    return found
 
 
 def _kept_weapon(player: dict[str, Any]) -> str:
@@ -378,6 +669,8 @@ def _kept_weapon(player: dict[str, Any]) -> str:
 def _economy_snapshot(round_data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     snapshot = {}
     for player_id, player in round_data["players"].items():
+        items = _inventory_names(player)
+        snipers = _sniper_weapons_in_player({"inventory_items": items})
         snapshot[player_id] = {
             "team_id": player.get("team_id"),
             "team_name": player.get("team_name"),
@@ -385,8 +678,9 @@ def _economy_snapshot(round_data: dict[str, Any]) -> dict[str, dict[str, Any]]:
             "agent": player.get("agent"),
             "money": player.get("money"),
             "loadout_value": player.get("loadout_value"),
-            "inventory_items": _inventory_names(player),
-            "has_operator": _has_operator(player),
+            "inventory_items": items,
+            "has_operator": "operator" in snipers,
+            "has_outlaw": "outlaw" in snipers,
             "position": dict(player["position"]) if player.get("position") else None,
         }
     return snapshot
@@ -417,23 +711,44 @@ def _detect_hero_drops(
     start_snapshot: dict[str, dict[str, Any]],
     end_snapshot: dict[str, dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
+    """Detect economy-breaking teammate Sniper Hero-Drops.
+
+    - Operator (4,700 cr): dropper holds a weapon in VALID_KEPT_WEAPONS (sidearm / SMG / shotgun / Marshal).
+    - Outlaw (2,400 cr): dropper holds strictly a starter/light sidearm (Classic, Shorty, Ghost, Frenzy).
+    - Marshal (950 cr) and Tour de Force (non-droppable ult) NEVER qualify.
+    """
     hero_drops = {}
     for sniper_id, sniper_end in end_snapshot.items():
         sniper_start = start_snapshot.get(sniper_id)
-        if (
-            sniper_start is None
-            or not sniper_end.get("has_operator")
-            or sniper_start.get("has_operator")
-        ):
+        if sniper_start is None:
             continue
+
+        gained_operator = (
+            bool(sniper_end.get("has_operator")) and not bool(sniper_start.get("has_operator"))
+        )
+        gained_outlaw = (
+            not gained_operator
+            and bool(sniper_end.get("has_outlaw"))
+            and not bool(sniper_start.get("has_outlaw"))
+            and not bool(sniper_start.get("has_operator"))
+        )
+        if not (gained_operator or gained_outlaw):
+            continue
+
+        dropped_weapon = "Operator" if gained_operator else "Outlaw"
+        weapon_cost = 4700 if gained_operator else 2400
+        min_transfer = 2500 if gained_operator else 1400
+        allowed_kept = VALID_KEPT_WEAPONS if gained_operator else OUTLAW_KEPT_WEAPONS
+        lost_flag = "has_operator" if gained_operator else "has_outlaw"
+
         receiver_net_in = _net_in(sniper_start, sniper_end)
         starting_money = sniper_start.get("money")
         if not (
-            (receiver_net_in is not None and receiver_net_in >= 2500)
+            (receiver_net_in is not None and receiver_net_in >= min_transfer)
             or (
                 isinstance(starting_money, (int, float))
                 and not isinstance(starting_money, bool)
-                and starting_money < 4700
+                and starting_money < weapon_cost
             )
         ):
             continue
@@ -448,12 +763,10 @@ def _detect_hero_drops(
             ):
                 continue
             dropper_net_in = _net_in(dropper_start, dropper_end)
-            lost_operator = (
-                dropper_start.get("has_operator") and not dropper_end.get("has_operator")
-            )
+            lost_sniper = bool(dropper_start.get(lost_flag)) and not bool(dropper_end.get(lost_flag))
             if not (
-                (dropper_net_in is not None and dropper_net_in <= -2500)
-                or lost_operator
+                (dropper_net_in is not None and dropper_net_in <= -min_transfer)
+                or lost_sniper
             ):
                 continue
             kept_weapon = _kept_weapon(
@@ -475,13 +788,14 @@ def _detect_hero_drops(
         _, dropper_id, dropper_end, kept_weapon = min(
             candidates, key=lambda row: (row[0], row[1])
         )
-        if kept_weapon not in VALID_KEPT_WEAPONS:
+        if kept_weapon not in allowed_kept:
             continue
         hero_drops[sniper_id] = {
             "dropper_id": dropper_id,
             "dropper_team_id": dropper_end.get("team_id"),
             "dropper_name": dropper_end.get("name"),
             "dropper_agent": dropper_end.get("agent"),
+            "dropped_weapon": dropped_weapon,
             "kept_weapon": kept_weapon,
         }
     return hero_drops
@@ -535,6 +849,11 @@ def _new_round(
         "live": False,
         "op_holders": set(),
         "op_users": set(),
+        "sniper_weapons_by_player": defaultdict(set),
+        "team_loadouts": {},
+        "explicit_economy_tier": None,
+        "won_prior_two_in_half": False,
+        "economy_tier": None,
         "contacts": {},
         "first_contact_positions": {},
         "kills": [],
@@ -564,7 +883,13 @@ def _apply_event(
     _update_direct_player(round_data, actor)
     _update_direct_player(round_data, target)
     for state in (event.get("seriesState"), event.get("seriesStateDelta")):
-        _update_round_from_game(round_data, _game_from_state(state, game_id))
+        game_slice = _game_from_state(state, game_id)
+        _update_round_from_game(round_data, game_slice)
+        if isinstance(game_slice, dict):
+            for eco_field in ("economyTier", "economy_tier", "economyType", "buyType"):
+                eco_val = normalize_economy_tier(game_slice.get(eco_field))
+                if eco_val:
+                    round_data["explicit_economy_tier"] = eco_val
 
     supplement = abilities.get(str(event.get("id")))
     if supplement:
@@ -589,13 +914,35 @@ def _apply_event(
         round_data["hero_drops"] = _detect_hero_drops(
             round_data["economy_start"], round_data["economy_end"]
         )
+        for tid, team_info in round_data["teams"].items():
+            team_players = [
+                p
+                for p in round_data["players"].values()
+                if p.get("team_id") == tid
+            ]
+            loadouts = [
+                float(p["loadout_value"])
+                for p in team_players
+                if isinstance(p.get("loadout_value"), (int, float))
+                and not isinstance(p.get("loadout_value"), bool)
+            ]
+            if loadouts:
+                round_data["team_loadouts"][tid] = sum(loadouts) / len(loadouts)
+            elif (
+                isinstance(team_info.get("loadout_value"), (int, float))
+                and not isinstance(team_info.get("loadout_value"), bool)
+            ):
+                round_data["team_loadouts"][tid] = float(
+                    team_info["loadout_value"]
+                ) / (len(team_players) or 5)
+            if team_info.get("explicit_economy_tier"):
+                round_data["explicit_economy_tier"] = team_info["explicit_economy_tier"]
         round_data["live"] = True
         round_data["freezetime_end_at"] = at
         round_data["clock_start"] = round_data.get("clock")
         for player_id, player in round_data["players"].items():
-            if _has_operator(player):
-                round_data["op_holders"].add(player_id)
-                round_data["op_users"].add(player_id)
+            for canonical_sniper in _sniper_weapons_in_player(player):
+                _record_sniper_weapon(round_data, player_id, canonical_sniper)
             if player.get("position"):
                 round_data["postfreeze_positions"][player_id] = player["position"]
 
@@ -609,6 +956,43 @@ def _apply_event(
             round_data, round_data.get("clock"), at
         )
 
+    if event_type == "player-used-ability" and actor_id:
+        actor_player = round_data["players"].get(actor_id, {})
+        for ab_name, ab_slot in _abilities_from_event(event, actor_id, supplement):
+            if ab_name and "headhunter" in ab_name.casefold():
+                continue
+            is_chamber_ult = (
+                str(actor_player.get("agent") or "").casefold() == "chamber"
+                and str(ab_slot or "").strip().casefold()
+                in ("ultimate", "ult", "ability4", "x")
+            )
+            if normalize_sniper_weapon(ab_name) == "tour_de_force" or is_chamber_ult:
+                _record_sniper_weapon(round_data, actor_id, "tour_de_force")
+                live_pos = _position_for(round_data, actor_id)
+                if live_pos:
+                    round_data["postfreeze_positions"].setdefault(
+                        actor_id, dict(live_pos)
+                    )
+
+    if event_type in ("player-pickedUp-item", "player-purchased-item") and actor_id:
+        actor_player = round_data["players"].get(actor_id, {})
+        for canonical_sniper in _sniper_weapons_in_player(actor_player):
+            _record_sniper_weapon(round_data, actor_id, canonical_sniper)
+        for container in (
+            target.get("state") or {},
+            target.get("stateDelta") or {},
+            actor.get("state") or {},
+            actor.get("stateDelta") or {},
+        ):
+            if isinstance(container, dict):
+                for key in ("name", "id", "item", "weapon", "weaponName"):
+                    if container.get(key):
+                        _record_sniper_weapon(round_data, actor_id, container[key])
+        if actor_id in round_data["op_users"]:
+            live_pos = _position_for(round_data, actor_id)
+            if live_pos:
+                round_data["postfreeze_positions"].setdefault(actor_id, dict(live_pos))
+
     if event_type == "player-killed-player":
         round_data["kills"].append(
             {
@@ -619,10 +1003,9 @@ def _apply_event(
         )
 
     if event_type in ("player-damaged-player", "player-killed-player"):
-        if actor_id and _weapon_from_event(event, actor_id):
-            if _weapon_from_event(event, actor_id).casefold() in OPERATOR_NAMES:
-                round_data["op_users"].add(actor_id)
-                round_data["op_holders"].add(actor_id)
+        if actor_id:
+            for weapon_name in _weapons_from_event(event, actor_id):
+                _record_sniper_weapon(round_data, actor_id, weapon_name)
         if actor_id and target_id:
             actor_player = round_data["players"].get(actor_id, {})
             target_player = round_data["players"].get(target_id, {})
@@ -748,13 +1131,15 @@ def _counter_play(
     hero_drop: dict[str, Any] | None,
     maps_data: dict[str, Any],
     time_sec: float,
+    sniper_weapon: str = "operator",
 ) -> dict[str, Any]:
+    weapon_label = SNIPER_DISPLAY_NAMES.get(sniper_weapon, "Operator")
     if hero_drop and is_weak_anchor(hero_drop["dropperArea"], target_area):
         return {
             "callout": (
                 f"Pressure {hero_drop['dropperArea']} while "
                 f"{hero_drop['dropperName']}'s {hero_drop['keptWeapon']} is separated "
-                f"from the Operator at {target_area}."
+                f"from the {weapon_label} at {target_area}."
             ),
             "strategyType": "exploit_weak_anchor",
             "utilityType": "smoke",
@@ -773,7 +1158,7 @@ def _counter_play(
     return {
         "callout": (
             f"Smoke {target_area} before crossing {end_area}; deny the "
-            f"{side_description} Operator angle."
+            f"{side_description} {weapon_label} angle."
         ),
         "strategyType": "utility_deny",
         "utilityType": "smoke",
@@ -806,6 +1191,10 @@ def _build_round_row(
     maps_data: dict[str, Any],
 ) -> dict[str, Any]:
     sniper = round_data["players"][sniper_id]
+    sniper_weapon = pick_primary_sniper_weapon(
+        round_data.get("sniper_weapons_by_player", {}).get(sniper_id, ())
+    )
+    weapon_label = SNIPER_DISPLAY_NAMES.get(sniper_weapon, "Operator")
     contact = round_data["contacts"].get(sniper_id)
     position, target_area = _player_for_contact(round_data, sniper_id, contact, maps_data)
     sightline_end = _opponent_position(round_data, sniper_id, contact, maps_data)
@@ -816,8 +1205,17 @@ def _build_round_row(
     opponent_won = bool(winner and winner != selected_team_id)
     hero_drop_data = round_data["hero_drops"].get(sniper_id)
     hero_drop = None
+    allowed_kept = (
+        VALID_KEPT_WEAPONS
+        if sniper_weapon == "operator"
+        else OUTLAW_KEPT_WEAPONS
+        if sniper_weapon == "outlaw"
+        else ()
+    )
     if (
-        hero_drop_data
+        sniper_weapon in ("operator", "outlaw")
+        and hero_drop_data
+        and (hero_drop_data.get("dropped_weapon") or "Operator") == weapon_label
         and hero_drop_data.get("dropper_team_id") == selected_team_id
         and hero_drop_data.get("dropper_id") != sniper_id
     ):
@@ -827,7 +1225,7 @@ def _build_round_row(
             or round_data["postfreeze_positions"].get(dropper_id)
         )
         kept_weapon = hero_drop_data.get("kept_weapon")
-        if dropper_raw_position and kept_weapon in VALID_KEPT_WEAPONS:
+        if dropper_raw_position and kept_weapon in allowed_kept:
             dropper_position = project_position(
                 dropper_raw_position, round_data["map"], maps_data
             )
@@ -840,7 +1238,7 @@ def _build_round_row(
                     hero_drop_data.get("dropper_agent")
                 )
                 or "Unknown",
-                "droppedWeapon": "Operator",
+                "droppedWeapon": weapon_label,
                 "keptWeapon": kept_weapon,
                 "dropperArea": dropper_area,
                 "dropperPosition": dropper_position,
@@ -849,6 +1247,15 @@ def _build_round_row(
         economy = "hero-drop"
     else:
         economy = "full-buy"
+    economy_tier = round_data.get("economy_tier") or classify_economy_tier(
+        team_avg_loadout=round_data.get("team_loadouts", {}).get(selected_team_id),
+        round_number=round_data["round_number"],
+        won_prior_two_in_half=bool(round_data.get("won_prior_two_in_half")),
+        explicit_tag=round_data.get("explicit_economy_tier"),
+        sniper_weapon=sniper_weapon,
+        player_loadout=sniper.get("loadout_value"),
+        inventory_names=_inventory_names(sniper),
+    )
     side = _canonical_side(sniper.get("side"))
     counter_play = _counter_play(
         round_data["map"],
@@ -859,6 +1266,7 @@ def _build_round_row(
         hero_drop,
         maps_data,
         time_sec,
+        sniper_weapon=sniper_weapon,
     )
     phase = _phase_for_time(time_sec, round_data.get("plant_time_sec"))
     kills = sum(kill["killer_id"] == sniper_id for kill in round_data["kills"])
@@ -869,6 +1277,8 @@ def _build_round_row(
         "side": side,
         "phase": phase,
         "economy": economy,
+        "economyTier": economy_tier,
+        "sniperWeapon": sniper_weapon,
         "targetArea": target_area,
         "position": position,
         "sightlineEnd": sightline_end,
@@ -878,7 +1288,7 @@ def _build_round_row(
         "opponentWonRound": opponent_won,
         "counterPlay": counter_play,
         "note": (
-            f"{sniper.get('name') or 'The Operator holder'} held {target_area} "
+            f"{sniper.get('name') or f'The {weapon_label} holder'} held {target_area} "
             f"on {str(sniper.get('side') or 'defender').casefold()} side."
         ),
         "heroDrop": hero_drop,
@@ -1073,6 +1483,7 @@ def parse_match(
     maps = []
     match_rounds: list[tuple[dict[str, Any], str]] = []
     map_round_totals: dict[str, dict[str, int]] = {}
+    rounds_by_economy_tier: dict[str, dict[str, dict[str, int]]] = {}
     for game in games.values():
         raw_map = game.get("map")
         if not raw_map:
@@ -1087,6 +1498,11 @@ def parse_match(
         if map_name not in maps:
             maps.append(map_name)
             map_round_totals[map_name] = {"attack": 0, "defense": 0}
+            rounds_by_economy_tier[map_name] = {
+                "attack": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
+                "defense": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
+            }
+        half_wins: dict[int, list[bool]] = {1: [], 2: []}
         for number in sorted(game_rounds):
             round_data = game_rounds[number]
             round_data["map"] = map_name
@@ -1106,10 +1522,70 @@ def parse_match(
                 ),
                 None,
             )
+            half_index = 1 if number <= 12 else 2
+            prior_wins = half_wins.get(half_index, [])
+            won_prior_two_in_half = (
+                len(prior_wins) >= 2 and prior_wins[-1] and prior_wins[-2]
+            )
+            round_data["won_prior_two_in_half"] = won_prior_two_in_half
+
+            team_players = [
+                player
+                for player in round_data["players"].values()
+                if player.get("team_id") == selected_team_id
+            ]
+            team_avg = round_data.get("team_loadouts", {}).get(selected_team_id)
+            if team_avg is None:
+                loadouts = [
+                    float(player["loadout_value"])
+                    for player in team_players
+                    if isinstance(player.get("loadout_value"), (int, float))
+                    and not isinstance(player.get("loadout_value"), bool)
+                ]
+                if loadouts:
+                    team_avg = sum(loadouts) / len(loadouts)
+                elif selected_team and isinstance(
+                    selected_team.get("loadout_value"), (int, float)
+                ) and not isinstance(selected_team.get("loadout_value"), bool):
+                    team_avg = float(selected_team["loadout_value"]) / (
+                        len(team_players) or 5
+                    )
+
+            primary_sniper = (
+                pick_primary_sniper_weapon(
+                    round_data.get("sniper_weapons_by_player", {}).get(
+                        selected_players[0], ()
+                    )
+                )
+                if selected_players
+                else "tour_de_force"
+            )
+            sample_player = (
+                round_data["players"].get(selected_players[0], {})
+                if selected_players
+                else (team_players[0] if team_players else {})
+            )
+            round_economy_tier = classify_economy_tier(
+                team_avg_loadout=team_avg,
+                round_number=number,
+                won_prior_two_in_half=won_prior_two_in_half,
+                explicit_tag=round_data.get("explicit_economy_tier")
+                or (selected_team or {}).get("explicit_economy_tier"),
+                sniper_weapon=primary_sniper,
+                player_loadout=sample_player.get("loadout_value"),
+                inventory_names=_inventory_names(sample_player),
+            )
+            round_data["economy_tier"] = round_economy_tier
+            if half_index in half_wins:
+                half_wins[half_index].append(
+                    round_data.get("winner_team_id") == selected_team_id
+                )
+
             side = (selected_team or {}).get("side")
             if side in ("attacker", "defender"):
                 side_key = "attack" if side == "attacker" else "defense"
                 map_round_totals[map_name][side_key] += 1
+                rounds_by_economy_tier[map_name][side_key][round_economy_tier] += 1
             match_rounds.append((round_data, map_name))
 
     if not maps:
@@ -1130,7 +1606,7 @@ def parse_match(
             )
 
     if not output_rounds:
-        raise ValueError(f"No post-freezetime Operator rounds found for {team_name!r}")
+        raise ValueError(f"No post-freezetime Sniper rounds found for {team_name!r}")
 
     sniper_rounds: dict[str, list[dict[str, Any]]] = defaultdict(list)
     sniper_metadata: dict[str, dict[str, str]] = {}
@@ -1178,6 +1654,7 @@ def parse_match(
             "isSynthetic": False,
             "maps": maps,
             "mapRoundTotals": map_round_totals,
+            "roundsByEconomyTier": rounds_by_economy_tier,
         },
         "snipers": snipers,
         "rounds": output_rounds,
@@ -1200,9 +1677,15 @@ def main(argv: Iterable[str] | None = None) -> int:
         json.dump(profile, destination, indent=2, ensure_ascii=False)
         destination.write("\n")
     hero_drops = sum(row["heroDrop"] is not None for row in profile["rounds"])
+    weapon_counts = {
+        weapon: sum(row.get("sniperWeapon") == weapon for row in profile["rounds"])
+        for weapon in CANONICAL_SNIPER_WEAPONS
+    }
     print(
         f"Maps parsed: {', '.join(profile['meta']['maps'])}; "
-        f"Operator rounds: {len(profile['rounds'])}; "
+        f"Sniper rounds: {len(profile['rounds'])} "
+        f"(Op:{weapon_counts['operator']} Out:{weapon_counts['outlaw']} "
+        f"Mar:{weapon_counts['marshal']} TdF:{weapon_counts['tour_de_force']}); "
         f"Hero-Drops detected: {hero_drops}."
     )
     return 0

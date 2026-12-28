@@ -1,6 +1,20 @@
-const ALL_FILTERS = { map: 'ALL', side: 'ALL' }
+const ALL_FILTERS = { map: 'ALL', side: 'ALL', weaponFilter: 'ALL', economyTier: 'ALL' }
 const DUEL_OUTCOMES = ['kill', 'death', 'trade']
 const OP_DEATH_OUTCOMES = ['death', 'trade']
+const CANONICAL_WEAPONS = ['operator', 'outlaw', 'marshal', 'tour_de_force']
+const WEAPON_LABELS = {
+  operator: 'Operator',
+  outlaw: 'Outlaw',
+  marshal: 'Marshal',
+  tour_de_force: 'Tour de Force',
+}
+const CANONICAL_ECONOMY_TIERS = ['eco', 'force', 'bonus', 'full_buy']
+const ECONOMY_TIER_LABELS = {
+  eco: 'Eco',
+  force: 'Force',
+  bonus: 'Bonus',
+  full_buy: 'Full Buy',
+}
 
 // Denominators below this are flagged so coaches can weigh the evidence
 export const SMALL_SAMPLE_SIZE = 4
@@ -14,10 +28,92 @@ function matchesFilter(value, filterValue) {
   return !filter || filter === 'all' || filter === 'both' || normalized(value) === filter
 }
 
+function parseWeaponToken(raw) {
+  if (raw === undefined || raw === null) return null
+  const token = String(raw)
+    .trim()
+    .toLowerCase()
+    .replace(/^(damagedealtsource|weapon|ability)[-_: ]+/g, '')
+    .replace(/[\s_-]+/g, ' ')
+    .trim()
+  if (!token || token.includes('headhunter') || token.includes('head hunter')) return null
+  const words = token.split(' ')
+  if (token === 'operator' || words.includes('operator')) return 'operator'
+  if (token === 'outlaw' || words.includes('outlaw')) return 'outlaw'
+  if (token === 'marshal' || words.includes('marshal')) return 'marshal'
+  const compact = token.replace(/\s+/g, '')
+  if (token === 'tour de force' || token.includes('tour de force') || compact.includes('tourdeforce')) {
+    return 'tour_de_force'
+  }
+  return null
+}
+
+function parseEconomyTierToken(raw) {
+  if (raw === undefined || raw === null) return null
+  const token = String(raw).trim().toLowerCase().replace(/[\s-]+/g, '_')
+  const aliases = {
+    eco: 'eco',
+    save: 'eco',
+    pistol: 'eco',
+    force: 'force',
+    force_buy: 'force',
+    half_buy: 'force',
+    bonus: 'bonus',
+    full_buy: 'full_buy',
+    full: 'full_buy',
+    buy: 'full_buy',
+  }
+  return aliases[token] || null
+}
+
+export function getRoundSniperWeapon(round) {
+  return parseWeaponToken(round?.sniperWeapon) || 'operator'
+}
+
+export function getRoundEconomyTier(round) {
+  const explicit = parseEconomyTierToken(round?.economyTier)
+  if (explicit) return explicit
+  const weapon = getRoundSniperWeapon(round)
+  if (weapon === 'outlaw') return 'force'
+  if (weapon === 'marshal') {
+    const rn = Number(round?.roundNumber)
+    return rn === 1 || rn === 13 ? 'eco' : 'force'
+  }
+  return 'full_buy'
+}
+
+function isWildcardFilter(value) {
+  const token = normalized(value)
+  return !token || token === 'all' || token === 'both'
+}
+
 function getFilteredRounds(matchData, filters = ALL_FILTERS) {
   const rounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
-  const { map = 'ALL', side = 'ALL' } = filters || ALL_FILTERS
-  return rounds.filter((round) => matchesFilter(round?.map, map) && matchesFilter(round?.side, side))
+  const {
+    map = 'ALL',
+    side = 'ALL',
+    weaponFilter = 'ALL',
+    economyTier = 'ALL',
+  } = filters || ALL_FILTERS
+  const canonicalWeaponFilter = isWildcardFilter(weaponFilter)
+    ? null
+    : parseWeaponToken(weaponFilter) || '__invalid__'
+  const canonicalTierFilter = isWildcardFilter(economyTier)
+    ? null
+    : parseEconomyTierToken(economyTier) || '__invalid__'
+
+  return rounds.filter((round) => {
+    if (!matchesFilter(round?.map, map) || !matchesFilter(round?.side, side)) {
+      return false
+    }
+    if (canonicalWeaponFilter && getRoundSniperWeapon(round) !== canonicalWeaponFilter) {
+      return false
+    }
+    if (canonicalTierFilter && getRoundEconomyTier(round) !== canonicalTierFilter) {
+      return false
+    }
+    return true
+  })
 }
 
 function isOpeningPhase(round) {
@@ -25,11 +121,14 @@ function isOpeningPhase(round) {
 }
 
 function hasHeroDrop(round) {
-  return (
-    round?.heroDrop === true ||
-    (round?.heroDrop !== null && typeof round?.heroDrop === 'object') ||
-    ['hero-drop', 'hero drop'].includes(normalized(round?.economy))
-  )
+  const weapon = getRoundSniperWeapon(round)
+  if (weapon === 'marshal' || weapon === 'tour_de_force') return false
+  if (round?.heroDrop && typeof round.heroDrop === 'object') {
+    const dropped = parseWeaponToken(round.heroDrop.droppedWeapon)
+    if (dropped && dropped !== 'operator' && dropped !== 'outlaw') return false
+    return true
+  }
+  return round?.heroDrop === true || ['hero-drop', 'hero drop'].includes(normalized(round?.economy))
 }
 
 function hasContact(round) {
@@ -226,10 +325,34 @@ export function getCoachTakeaways(matchData, filters = ALL_FILTERS) {
 }
 
 function getMapRoundDenominator(matchData, filters = ALL_FILTERS) {
+  const { map = 'ALL', side = 'ALL', economyTier = 'ALL' } = filters || ALL_FILTERS
+  const tierFilter = isWildcardFilter(economyTier) ? null : parseEconomyTierToken(economyTier)
+
+  if (!isWildcardFilter(economyTier) && !tierFilter) return 0
+
+  if (tierFilter) {
+    const tierTotals = matchData?.meta?.roundsByEconomyTier
+    if (!tierTotals || typeof tierTotals !== 'object' || Array.isArray(tierTotals)) return 0
+
+    return Object.entries(tierTotals).reduce((total, [mapName, sideTotals]) => {
+      if (!matchesFilter(mapName, map) || !sideTotals || typeof sideTotals !== 'object') return total
+
+      return (
+        total +
+        ['attack', 'defense'].reduce((sideTotal, sideName) => {
+          if (!matchesFilter(sideName, side)) return sideTotal
+          const bucket = sideTotals[sideName]
+          if (!bucket || typeof bucket !== 'object') return sideTotal
+          const roundsPlayed = bucket[tierFilter]
+          return sideTotal + (Number.isInteger(roundsPlayed) && roundsPlayed > 0 ? roundsPlayed : 0)
+        }, 0)
+      )
+    }, 0)
+  }
+
   const mapRoundTotals = matchData?.meta?.mapRoundTotals
   if (!mapRoundTotals || typeof mapRoundTotals !== 'object' || Array.isArray(mapRoundTotals)) return 0
 
-  const { map = 'ALL', side = 'ALL' } = filters || ALL_FILTERS
   return Object.entries(mapRoundTotals).reduce((total, [mapName, sideTotals]) => {
     if (!matchesFilter(mapName, map) || !sideTotals || typeof sideTotals !== 'object') return total
 
@@ -258,7 +381,7 @@ export function isScoutedTeamLoss(round) {
 }
 
 function hasDropper(round) {
-  return round?.heroDrop !== null && typeof round?.heroDrop === 'object'
+  return hasHeroDrop(round) && round?.heroDrop !== null && typeof round?.heroDrop === 'object'
 }
 
 export function getRoundKey(round) {
@@ -467,8 +590,75 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
 
 export function getHeroDropRounds(matchData, filters = ALL_FILTERS) {
   return getFilteredRounds(matchData, filters)
-    .filter((round) => round?.heroDrop !== null && round?.heroDrop !== undefined)
+    .filter((round) => hasDropper(round))
     .sort((left, right) => left.roundNumber - right.roundNumber)
+}
+
+function summarizeRoundSubset(rounds, totalSideRounds = 0, shareDenominator = rounds.length) {
+  const ordered = sortRounds(rounds)
+  const uniqueBuyRounds = countUniqueRounds(ordered)
+  const duelWins = countOutcome(ordered, 'kill')
+  const duelsFought = ordered.filter(isDuel).length
+  const opDeathRounds = ordered.filter(isOpDeath)
+  const opDeathLosses = opDeathRounds.filter(isScoutedTeamLoss).length
+  const totalKills = ordered.reduce((total, round) => {
+    return total + (Number.isInteger(round?.killsInRound) ? round.killsInRound : 0)
+  }, 0)
+
+  return {
+    count: ordered.length,
+    uniqueRounds: uniqueBuyRounds,
+    sharePct: shareDenominator === 0 ? 0 : Math.round((ordered.length / shareDenominator) * 100),
+    buyRatePct: totalSideRounds === 0 ? 0 : Math.round((uniqueBuyRounds / totalSideRounds) * 100),
+    totalSideRounds,
+    duelWins,
+    duelsFought,
+    duelWinPct: duelsFought === 0 ? 0 : Math.round((duelWins / duelsFought) * 100),
+    totalKills,
+    avgKills: ordered.length === 0 ? 0 : Number((totalKills / ordered.length).toFixed(2)),
+    opDeaths: opDeathRounds.length,
+    opDeathLosses,
+    opDeathLossPct:
+      opDeathRounds.length === 0 ? 0 : Math.round((opDeathLosses / opDeathRounds.length) * 100),
+    heroDropCount: ordered.filter(hasHeroDrop).length,
+    rounds: ordered,
+  }
+}
+
+export function getSniperWeaponBreakdown(matchData, filters = ALL_FILTERS) {
+  const rounds = getFilteredRounds(matchData, filters)
+  const totalSideRounds = getMapRoundDenominator(matchData, filters)
+  return CANONICAL_WEAPONS.map((weapon) => {
+    const weaponRounds = rounds.filter((round) => getRoundSniperWeapon(round) === weapon)
+    return {
+      weapon,
+      label: WEAPON_LABELS[weapon],
+      ...summarizeRoundSubset(weaponRounds, totalSideRounds, rounds.length),
+    }
+  })
+}
+
+export function getEconomyTierBreakdown(matchData, filters = ALL_FILTERS) {
+  const rounds = getFilteredRounds(matchData, filters)
+  return CANONICAL_ECONOMY_TIERS.map((tier) => {
+    const tierRounds = rounds.filter((round) => getRoundEconomyTier(round) === tier)
+    const totalTierRounds = getMapRoundDenominator(matchData, {
+      ...(filters || ALL_FILTERS),
+      economyTier: tier,
+    })
+    const weaponCounts = Object.fromEntries(
+      CANONICAL_WEAPONS.map((weapon) => [
+        weapon,
+        tierRounds.filter((round) => getRoundSniperWeapon(round) === weapon).length,
+      ]),
+    )
+    return {
+      economyTier: tier,
+      label: ECONOMY_TIER_LABELS[tier],
+      weaponCounts,
+      ...summarizeRoundSubset(tierRounds, totalTierRounds, rounds.length),
+    }
+  })
 }
 
 export function getRoundTimelineEvents(round) {
