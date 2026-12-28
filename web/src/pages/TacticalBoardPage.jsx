@@ -24,27 +24,55 @@ import FileGuideModal from '../components/FileGuideModal'
 import KpiStrip from '../components/KpiStrip'
 import RoundPills, { SampleSize } from '../components/RoundEvidence'
 import ScoutingRead from '../components/ScoutingRead'
+import SniperWeaponSilhouette from '../components/SniperWeaponSilhouette'
 import TacticalMapStage from '../components/TacticalMapStage'
+import {
+  CANONICAL_ECONOMY_TIERS,
+  CANONICAL_SNIPER_WEAPONS,
+  SNIPER_WEAPON_LABELS,
+} from '../data/dataAdapter'
 import valorantAgents from '../data/valorantAgents.json'
 import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
 import {
+  countUniqueRounds,
   formatSample,
   getActiveCounterPlay,
   getCounterPlayGroups,
+  getEconomyTierBreakdown,
   getHeroDropRounds,
   getMacroTendencySummary,
-  getOpRoundNoun,
   getOpeningDuelSummary,
   getOperatorSplit,
   getPage3Kpis,
+  getRoundEconomyTier,
   getRoundKey,
+  getRoundSniperWeapon,
   getRoundTimelineEvents,
+  getSniperWeaponBreakdown,
   pluralize,
 } from '../utils/matchAnalytics'
 
 const SPEEDS = [0.5, 1, 2]
 const DEFAULT_SPEED_INDEX = 1 // 1x default
+const ECONOMY_TIER_LABELS = {
+  eco: 'Eco',
+  force: 'Force',
+  bonus: 'Bonus',
+  full_buy: 'Full Buy',
+}
+const ECONOMY_TIER_OPTIONS = [
+  { id: 'full_buy', label: 'Full Buy' },
+  { id: 'force', label: 'Force' },
+  { id: 'bonus', label: 'Bonus' },
+  { id: 'eco', label: 'Eco' },
+]
+const WEAPON_FILTER_OPTIONS = [
+  { id: 'operator', label: 'Operator', shortUnit: 'Op' },
+  { id: 'outlaw', label: 'Outlaw', shortUnit: 'Outlaw' },
+  { id: 'marshal', label: 'Marshal', shortUnit: 'Marshal' },
+  { id: 'tour_de_force', label: 'Tour de Force', shortUnit: 'Tour de Force' },
+]
 
 function norm(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
@@ -64,6 +92,22 @@ function formatPhaseLabel(phase) {
   if (p === 'mid' || p === 'mid-round') return 'Mid'
   if (p === 'post-plant') return 'Post-Plant'
   return phase || 'All'
+}
+
+function formatOutcomeLabel(outcome) {
+  const o = norm(outcome)
+  if (o === 'no_contact' || o === 'no contact') return 'No Contact'
+  if (!o) return 'Unknown'
+  return o.charAt(0).toUpperCase() + o.slice(1)
+}
+
+function getScopedRoundNoun(rounds, weaponFilter = 'ALL') {
+  const isShared = countUniqueRounds(rounds) !== rounds.length
+  const suffix = isShared ? 'hold' : 'round'
+  if (weaponFilter === 'ALL') return `sniper ${suffix}`
+  const option = WEAPON_FILTER_OPTIONS.find((w) => w.id === weaponFilter)
+  const prefix = option ? option.shortUnit : SNIPER_WEAPON_LABELS[weaponFilter] || 'Op'
+  return `${prefix} ${suffix}`
 }
 
 function resolveInitialSide(matchData, initialMap) {
@@ -124,6 +168,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const [selectedMap, setSelectedMap] = useState(defaultMap)
   const [selectedSide, setSelectedSide] = useState(defaultSide)
   const [selectedSniperId, setSelectedSniperId] = useState('ALL')
+  const [selectedWeapon, setSelectedWeapon] = useState('ALL')
+  const [selectedEconomyTier, setSelectedEconomyTier] = useState('ALL')
   const [selectedPhase, setSelectedPhase] = useState('ALL')
   const [selectedEconomy, setSelectedEconomy] = useState('ALL')
   const [selectedRoundKey, setSelectedRoundKey] = useState(null)
@@ -156,8 +202,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     return map
   }, [snipers])
 
-  // Apply Sniper, Phase, and Economy pre-filter before invoking matchAnalytics.js
-  // (matchAnalytics.js filters internally by map & side)
+  // Apply Sniper, Phase, and Hero-Drop pre-filter before invoking matchAnalytics.js
+  // (matchAnalytics.js filters internally by map, side, weaponFilter, and economyTier)
   const scopedMatchData = useMemo(() => {
     const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
     const subset = allRounds.filter((round) => {
@@ -169,21 +215,60 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     return { ...matchData, rounds: subset }
   }, [matchData, selectedSniperId, selectedPhase, selectedEconomy])
 
+  const mapSideBaseRounds = useMemo(() => {
+    const rounds = Array.isArray(scopedMatchData?.rounds) ? scopedMatchData.rounds : []
+    return rounds.filter(
+      (r) =>
+        norm(r?.map) === norm(selectedMap) &&
+        (selectedSide === 'ALL' || norm(r?.side) === norm(selectedSide)),
+    )
+  }, [scopedMatchData, selectedMap, selectedSide])
+
+  const weaponCounts = useMemo(() => {
+    const scoped =
+      selectedEconomyTier === 'ALL'
+        ? mapSideBaseRounds
+        : mapSideBaseRounds.filter((r) => getRoundEconomyTier(r) === selectedEconomyTier)
+    const counts = { ALL: scoped.length }
+    CANONICAL_SNIPER_WEAPONS.forEach((weapon) => {
+      counts[weapon] = scoped.filter((r) => getRoundSniperWeapon(r) === weapon).length
+    })
+    return counts
+  }, [mapSideBaseRounds, selectedEconomyTier])
+
+  const economyTierCounts = useMemo(() => {
+    const scoped =
+      selectedWeapon === 'ALL'
+        ? mapSideBaseRounds
+        : mapSideBaseRounds.filter((r) => getRoundSniperWeapon(r) === selectedWeapon)
+    const counts = { ALL: scoped.length }
+    CANONICAL_ECONOMY_TIERS.forEach((tier) => {
+      counts[tier] = scoped.filter((r) => getRoundEconomyTier(r) === tier).length
+    })
+    return counts
+  }, [mapSideBaseRounds, selectedWeapon])
+
   const analyticsFilters = useMemo(
-    () => ({ map: selectedMap, side: selectedSide }),
-    [selectedMap, selectedSide],
+    () => ({
+      map: selectedMap,
+      side: selectedSide,
+      weaponFilter: selectedWeapon,
+      economyTier: selectedEconomyTier,
+    }),
+    [selectedMap, selectedSide, selectedWeapon, selectedEconomyTier],
   )
 
   const filteredRounds = useMemo(() => {
-    const rounds = Array.isArray(scopedMatchData?.rounds) ? scopedMatchData.rounds : []
-    return rounds
-      .filter(
-        (r) =>
-          norm(r?.map) === norm(selectedMap) &&
-          (selectedSide === 'ALL' || norm(r?.side) === norm(selectedSide)),
-      )
+    return mapSideBaseRounds
+      .filter((r) => {
+        if (selectedWeapon !== 'ALL' && getRoundSniperWeapon(r) !== selectedWeapon) return false
+        if (selectedEconomyTier !== 'ALL' && getRoundEconomyTier(r) !== selectedEconomyTier) {
+          return false
+        }
+        return true
+      })
       .sort((a, b) => a.roundNumber - b.roundNumber)
-  }, [scopedMatchData, selectedMap, selectedSide])
+  }, [mapSideBaseRounds, selectedWeapon, selectedEconomyTier])
 
   const heroDropRounds = useMemo(
     () => getHeroDropRounds(scopedMatchData, analyticsFilters),
@@ -207,7 +292,27 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     () => getOperatorSplit(scopedMatchData, analyticsFilters),
     [scopedMatchData, analyticsFilters],
   )
-  const opNoun = getOpRoundNoun(filteredRounds)
+  const weaponBreakdown = useMemo(
+    () =>
+      getSniperWeaponBreakdown(scopedMatchData, {
+        map: selectedMap,
+        side: selectedSide,
+        weaponFilter: 'ALL',
+        economyTier: selectedEconomyTier,
+      }),
+    [scopedMatchData, selectedMap, selectedSide, selectedEconomyTier],
+  )
+  const economyBreakdown = useMemo(
+    () =>
+      getEconomyTierBreakdown(scopedMatchData, {
+        map: selectedMap,
+        side: selectedSide,
+        weaponFilter: selectedWeapon,
+        economyTier: 'ALL',
+      }),
+    [scopedMatchData, selectedMap, selectedSide, selectedWeapon],
+  )
+  const opNoun = getScopedRoundNoun(filteredRounds, selectedWeapon)
 
   // Resolve active selected round cleanly inside filteredRounds
   const selectedRound = useMemo(() => {
@@ -342,6 +447,15 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       if (selectedSniperId !== 'ALL' && round.sniperId !== selectedSniperId) {
         setSelectedSniperId('ALL')
       }
+      if (selectedWeapon !== 'ALL' && getRoundSniperWeapon(round) !== selectedWeapon) {
+        setSelectedWeapon('ALL')
+      }
+      if (
+        selectedEconomyTier !== 'ALL' &&
+        getRoundEconomyTier(round) !== selectedEconomyTier
+      ) {
+        setSelectedEconomyTier('ALL')
+      }
       if (selectedPhase !== 'ALL' && norm(round.phase) !== norm(selectedPhase)) {
         setSelectedPhase('ALL')
       }
@@ -354,6 +468,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       availableMaps,
       selectedSide,
       selectedSniperId,
+      selectedWeapon,
+      selectedEconomyTier,
       selectedPhase,
       selectedEconomy,
       handleSelectRound,
@@ -418,6 +534,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     setSelectedMap(defaultMap)
     setSelectedSide(defaultSide)
     setSelectedSniperId('ALL')
+    setSelectedWeapon('ALL')
+    setSelectedEconomyTier('ALL')
     setSelectedPhase('ALL')
     setSelectedEconomy('ALL')
     setSelectedRoundKey(null)
@@ -486,6 +604,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
         map: selectedMap,
         side: selectedSide,
         sniperId: selectedSniperId,
+        weaponFilter: selectedWeapon,
+        economyTier: selectedEconomyTier,
         phase: selectedPhase,
         economy: selectedEconomy,
       },
@@ -498,6 +618,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       selectedMap,
       selectedSide,
       selectedSniperId,
+      selectedWeapon,
+      selectedEconomyTier,
       selectedPhase,
       selectedEconomy,
       kpis,
@@ -507,6 +629,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   )
 
   const activeFiltersCount =
+    (selectedWeapon !== 'ALL' ? 1 : 0) +
+    (selectedEconomyTier !== 'ALL' ? 1 : 0) +
     (selectedPhase !== 'ALL' ? 1 : 0) +
     (selectedEconomy !== 'ALL' ? 1 : 0) +
     (selectedSide === 'ALL' ? 1 : 0)
@@ -522,6 +646,8 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     selectedSniperId !== 'ALL'
       ? sniperMap[selectedSniperId]?.name || selectedSniperId
       : null,
+    selectedWeapon !== 'ALL' ? SNIPER_WEAPON_LABELS[selectedWeapon] : null,
+    selectedEconomyTier !== 'ALL' ? ECONOMY_TIER_LABELS[selectedEconomyTier] : null,
     selectedPhase !== 'ALL' ? formatPhaseLabel(selectedPhase) : null,
     selectedEconomy !== 'ALL'
       ? selectedEconomy === 'hero-drop'
@@ -538,13 +664,18 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const opponentTeam = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const selectedSniper = selectedRound ? sniperMap[selectedRound.sniperId] : null
+  const activeWeapon = selectedRound ? getRoundSniperWeapon(selectedRound) : 'operator'
+  const activeWeaponLabel = SNIPER_WEAPON_LABELS[activeWeapon] || 'Operator'
+  const activeEconomyTier = selectedRound ? getRoundEconomyTier(selectedRound) : 'full_buy'
+  const activeEconomyTierLabel = ECONOMY_TIER_LABELS[activeEconomyTier] || 'Full Buy'
+  const scopedFilterLabel =
+    selectedWeapon === 'ALL' ? 'Sniper' : SNIPER_WEAPON_LABELS[selectedWeapon] || 'Sniper'
   const activeSniperFilter = selectedSniperId === 'ALL' ? null : sniperMap[selectedSniperId]
   const activeSniperLabel = activeSniperFilter
     ? `${activeSniperFilter.name} (${activeSniperFilter.agent})`
     : 'All snipers'
   const keptWeaponName = selectedRound?.heroDrop?.keptWeapon || 'Sheriff'
   const keptWeaponIcon = valorantWeapons[keptWeaponName] || valorantWeapons.Sheriff
-  const operatorIcon = valorantWeapons.Operator
   const isLargerSecondary = [
     'Operator',
     'Marshal',
@@ -756,66 +887,182 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                     </button>
 
                     {filtersOpen && (
-                      <div className="absolute left-0 top-full mt-2 w-64 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-cyan-500/20 shadow-2xl p-4 z-50 flex flex-col gap-3">
-                        <label className="flex flex-col gap-1">
-                          <span className="text-xs font-medium text-[#9FB2C5]">Side</span>
-                          <select
-                            value={selectedSide}
-                            onChange={(e) => {
-                              setIsPlaying(false)
-                              setSelectedSide(e.target.value)
-                              setSelectedRoundKey(null)
-                            }}
-                            className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
+                      <div className="absolute left-0 top-full mt-2 w-[320px] sm:w-[348px] max-h-[75vh] overflow-y-auto rounded-xl bg-[#091E33]/96 backdrop-blur-md border border-cyan-500/20 shadow-2xl p-3.5 z-50 flex flex-col gap-3">
+                        <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                            Filters
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleResetFilters}
+                            className="text-xs font-medium text-[#5EEAD4] hover:text-white transition-colors cursor-pointer"
                           >
-                            <option value="ALL">All</option>
-                            <option value="attack">Attack</option>
-                            <option value="defense">Defense</option>
-                          </select>
-                        </label>
+                            Reset
+                          </button>
+                        </div>
 
-                        <label className="flex flex-col gap-1">
-                          <span className="text-xs font-medium text-[#9FB2C5]">Phase</span>
-                          <select
-                            value={selectedPhase}
-                            onChange={(e) => {
-                              setIsPlaying(false)
-                              setSelectedPhase(e.target.value)
-                              setSelectedRoundKey(null)
-                            }}
-                            className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
-                          >
-                            <option value="ALL">All</option>
-                            <option value="opening">Opening</option>
-                            <option value="mid">Mid</option>
-                            <option value="post-plant">Post-Plant</option>
-                          </select>
-                        </label>
+                        {/* Weapon Class */}
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-[11px] font-medium text-[#9FB2C5]">
+                            Weapon Class
+                          </span>
+                          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by weapon class">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsPlaying(false)
+                                setSelectedWeapon('ALL')
+                                setSelectedRoundKey(null)
+                              }}
+                              aria-pressed={selectedWeapon === 'ALL'}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                                selectedWeapon === 'ALL'
+                                  ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4]'
+                                  : 'bg-[#041222] border-white/10 text-slate-200 hover:border-cyan-400/35 hover:text-white'
+                              }`}
+                            >
+                              <span>All Snipers</span>
+                              <span className="text-[10.5px] opacity-75">{weaponCounts.ALL}</span>
+                            </button>
+                            {WEAPON_FILTER_OPTIONS.map((option) => {
+                              const count = weaponCounts[option.id] ?? 0
+                              const isActive = selectedWeapon === option.id
+                              const isDisabled = count === 0 && !isActive
+                              return (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  disabled={isDisabled}
+                                  aria-pressed={isActive}
+                                  onClick={() => {
+                                    setIsPlaying(false)
+                                    setSelectedWeapon(option.id)
+                                    setSelectedRoundKey(null)
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
+                                    isActive
+                                      ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4] cursor-pointer'
+                                      : isDisabled
+                                        ? 'bg-[#041222]/40 border-white/5 text-slate-500 opacity-45 cursor-not-allowed'
+                                        : 'bg-[#041222] border-white/10 text-slate-200 hover:border-cyan-400/35 hover:text-white cursor-pointer'
+                                  }`}
+                                >
+                                  <span>{option.label}</span>
+                                  <span className="text-[10.5px] opacity-75">{count}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
 
-                        <label className="flex flex-col gap-1">
-                          <span className="text-xs font-medium text-[#9FB2C5]">Economy</span>
-                          <select
-                            value={selectedEconomy}
-                            onChange={(e) => {
-                              setIsPlaying(false)
-                              setSelectedEconomy(e.target.value)
-                              setSelectedRoundKey(null)
-                            }}
-                            className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2.5 py-1.5 text-sm text-white focus:border-[#6BF0CC] focus:outline-none"
-                          >
-                            <option value="ALL">All</option>
-                            <option value="full-buy">Full Buy</option>
-                            <option value="hero-drop">Hero-Drop</option>
-                          </select>
-                        </label>
+                        {/* Economy Tier */}
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-[11px] font-medium text-[#9FB2C5]">
+                            Economy Tier
+                          </span>
+                          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by economy tier">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsPlaying(false)
+                                setSelectedEconomyTier('ALL')
+                                setSelectedRoundKey(null)
+                              }}
+                              aria-pressed={selectedEconomyTier === 'ALL'}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                                selectedEconomyTier === 'ALL'
+                                  ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4]'
+                                  : 'bg-[#041222] border-white/10 text-slate-200 hover:border-cyan-400/35 hover:text-white'
+                              }`}
+                            >
+                              <span>All Tiers</span>
+                              <span className="text-[10.5px] opacity-75">{economyTierCounts.ALL}</span>
+                            </button>
+                            {ECONOMY_TIER_OPTIONS.map((option) => {
+                              const count = economyTierCounts[option.id] ?? 0
+                              const isActive = selectedEconomyTier === option.id
+                              const isDisabled = count === 0 && !isActive
+                              return (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  disabled={isDisabled}
+                                  aria-pressed={isActive}
+                                  onClick={() => {
+                                    setIsPlaying(false)
+                                    setSelectedEconomyTier(option.id)
+                                    setSelectedRoundKey(null)
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
+                                    isActive
+                                      ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4] cursor-pointer'
+                                      : isDisabled
+                                        ? 'bg-[#041222]/40 border-white/5 text-slate-500 opacity-45 cursor-not-allowed'
+                                        : 'bg-[#041222] border-white/10 text-slate-200 hover:border-cyan-400/35 hover:text-white cursor-pointer'
+                                  }`}
+                                >
+                                  <span>{option.label}</span>
+                                  <span className="text-[10.5px] opacity-75">{count}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
 
-                        <button
-                          type="button"
-                          onClick={handleResetFilters}
-                          className="mt-1 w-full inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-[#10263D] hover:bg-[#193654] border border-cyan-500/20 text-xs font-semibold text-white transition-colors cursor-pointer"
-                        >
-                          Reset Filters
-                        </button>
+                        {/* Side, Phase & Hero-Drop Selects */}
+                        <div className="grid grid-cols-3 gap-2 pt-1 border-t border-white/10">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] font-medium text-[#9FB2C5]">Side</span>
+                            <select
+                              value={selectedSide}
+                              onChange={(e) => {
+                                setIsPlaying(false)
+                                setSelectedSide(e.target.value)
+                                setSelectedRoundKey(null)
+                              }}
+                              className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2 py-1 text-xs text-white focus:border-[#6BF0CC] focus:outline-none"
+                            >
+                              <option value="ALL">All</option>
+                              <option value="attack">Attack</option>
+                              <option value="defense">Defense</option>
+                            </select>
+                          </label>
+
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] font-medium text-[#9FB2C5]">Phase</span>
+                            <select
+                              value={selectedPhase}
+                              onChange={(e) => {
+                                setIsPlaying(false)
+                                setSelectedPhase(e.target.value)
+                                setSelectedRoundKey(null)
+                              }}
+                              className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2 py-1 text-xs text-white focus:border-[#6BF0CC] focus:outline-none"
+                            >
+                              <option value="ALL">All</option>
+                              <option value="opening">Opening</option>
+                              <option value="mid">Mid</option>
+                              <option value="post-plant">Post-Plant</option>
+                            </select>
+                          </label>
+
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] font-medium text-[#9FB2C5]">Buy Type</span>
+                            <select
+                              value={selectedEconomy}
+                              onChange={(e) => {
+                                setIsPlaying(false)
+                                setSelectedEconomy(e.target.value)
+                                setSelectedRoundKey(null)
+                              }}
+                              className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2 py-1 text-xs text-white focus:border-[#6BF0CC] focus:outline-none"
+                            >
+                              <option value="ALL">All</option>
+                              <option value="full-buy">Standard</option>
+                              <option value="hero-drop">Hero-Drop</option>
+                            </select>
+                          </label>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -929,6 +1176,16 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                       <span className="font-medium text-[#5EEAD4]">
                         R{selectedRound.roundNumber}
                       </span>
+                      {selectedWeapon === 'ALL' && (
+                        <>
+                          <span aria-hidden="true" className="text-white/25 mx-1.5">
+                            ·
+                          </span>
+                          <span className="font-medium text-slate-300">
+                            {activeWeaponLabel}
+                          </span>
+                        </>
+                      )}
                       <span aria-hidden="true" className="text-white/25 mx-1.5">
                         ·
                       </span>
@@ -1063,15 +1320,13 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                   <div className="flex items-center gap-3 pt-0.5">
                     <div className="flex-1 flex flex-col items-center gap-1">
                       <div className="h-8 flex items-center justify-center">
-                        <img
-                          src={operatorIcon}
-                          alt="Operator"
-                          className="h-7 sm:h-8 max-w-[170px] w-auto object-contain -scale-x-100 opacity-90 select-none"
-                          draggable={false}
+                        <SniperWeaponSilhouette
+                          weapon={activeWeapon}
+                          className="h-7 sm:h-8 max-w-[165px] w-auto opacity-90 select-none"
                         />
                       </div>
                       <span className="text-[11px] text-[#8EA4BE] leading-tight">
-                        Dropped {selectedRound.heroDrop.droppedWeapon || 'Operator'}
+                        Dropped {selectedRound.heroDrop.droppedWeapon || activeWeaponLabel}
                       </span>
                     </div>
 
@@ -1106,32 +1361,44 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                       {selectedSniper?.name || selectedRound.sniperId}
                     </h3>
                     <span className="text-xs sm:text-sm font-medium text-[#8AB8F1]">
-                      {selectedSniper?.agent || 'Operator'}
+                      {selectedSniper?.agent || activeWeaponLabel}
                     </span>
                     <RoundPills
                       rounds={[selectedRound]}
                       activeKey={activeRoundKey}
                       onInspect={inspectRound}
-                      context="Operator round"
+                      context={`${activeWeaponLabel} round`}
                     />
                   </div>
 
-                  <div className="flex items-center gap-4 pt-0.5">
-                    <img
-                      src={operatorIcon}
-                      alt="Operator"
-                      className="h-7 sm:h-8 max-w-[170px] w-auto object-contain -scale-x-100 opacity-90 select-none"
-                      draggable={false}
+                  <div className="flex items-center gap-3.5 pt-0.5 min-w-0">
+                    <SniperWeaponSilhouette
+                      weapon={activeWeapon}
+                      className="h-7 sm:h-8 max-w-[156px] w-auto shrink-0 opacity-95 select-none"
                     />
-                    <span className="text-xs text-[#8EA4BE] capitalize">
-                      Full Buy · {formatPhaseLabel(selectedRound.phase)} · {selectedRound.outcome}
+                    <span className="text-xs text-[#9FB3C8] truncate">
+                      <span className="font-medium text-white/90">{activeWeaponLabel}</span>
+                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                        ·
+                      </span>
+                      <span>{activeEconomyTierLabel}</span>
+                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                        ·
+                      </span>
+                      <span>{formatPhaseLabel(selectedRound.phase)}</span>
+                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                        ·
+                      </span>
+                      <span>{formatOutcomeLabel(selectedRound.outcome)}</span>
                     </span>
                   </div>
                 </div>
               )
             ) : (
               <div className="flex items-center justify-between gap-4 rounded-xl bg-[#07182B]/65 border border-white/10 p-3">
-                <p className="text-sm text-[#8EA4BE]">No Operator rounds match this filter.</p>
+                <p className="text-sm text-[#8EA4BE]">
+                  No {scopedFilterLabel} rounds match this filter.
+                </p>
                 <button
                   type="button"
                   onClick={handleResetFilters}
@@ -1165,7 +1432,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                   <p className="text-xs sm:text-[13.5px] text-[#DCE9F6] leading-snug">
                     {selectedRound
                       ? counterPlayDisplay.callout
-                      : 'No counter-play: 0 Op rounds match this filter.'}
+                      : `No counter-play: 0 ${scopedFilterLabel} rounds match this filter.`}
                   </p>
                   {calloutSource && (
                     <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -1185,7 +1452,7 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
               </div>
             </div>
 
-            <KpiStrip kpis={kpis} opNoun={opNoun} />
+            <KpiStrip kpis={kpis} opNoun={opNoun} weaponFilter={selectedWeapon} />
           </section>
         </main>
 
@@ -1369,17 +1636,37 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
 
         {/* SCREEN 2: Full-Width Visual Scouting Breakdown */}
         <ScoutingRead
+          matchData={scopedMatchData}
+          filters={analyticsFilters}
           filteredRounds={filteredRounds}
           summary={macroTendency}
+          kpis={kpis}
           openingDuels={openingDuels}
           operatorSplit={operatorSplit}
+          weaponBreakdown={weaponBreakdown}
+          economyBreakdown={economyBreakdown}
+          heroDropRounds={heroDropRounds}
+          selectedWeapon={selectedWeapon}
+          selectedEconomyTier={selectedEconomyTier}
           opNoun={opNoun}
           activeKey={activeRoundKey}
           selectedMap={selectedMap}
           sideLabel={sideDisplayLabel}
+          opponentName={matchData?.meta?.opponentTeam || ''}
           activeFilterTags={activeFilterTags}
+          onToggleWeaponFilter={(weaponId) => {
+            setIsPlaying(false)
+            setSelectedRoundKey(null)
+            setSelectedWeapon((prev) => (prev === weaponId ? 'ALL' : weaponId))
+          }}
+          onToggleEconomyTierFilter={(tierId) => {
+            setIsPlaying(false)
+            setSelectedRoundKey(null)
+            setSelectedEconomyTier((prev) => (prev === tierId ? 'ALL' : tierId))
+          }}
           onInspect={inspectFromBreakdown}
           onBackToMap={scrollToTop}
+          onOpenExport={() => setExportOpen(true)}
         />
       </div>
 

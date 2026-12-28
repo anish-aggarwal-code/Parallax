@@ -1,8 +1,10 @@
 import { SampleSize } from './RoundEvidence'
 import { formatKpiSamples } from '../utils/matchAnalytics'
 
-export default function KpiStrip({ kpis, opNoun }) {
+export default function KpiStrip({ kpis, opNoun, weaponFilter = 'ALL' }) {
   const samples = formatKpiSamples(kpis, opNoun)
+  const isOperatorOnly = String(weaponFilter || '').trim().toLowerCase() === 'operator'
+  const deathLossLabel = isOperatorOnly ? 'Op-Death Loss' : 'Sniper-Death Loss'
 
   const items = [
     {
@@ -28,7 +30,7 @@ export default function KpiStrip({ kpis, opNoun }) {
     },
     {
       id: 'opDeathLoss',
-      label: 'Op-Death Loss',
+      label: deathLossLabel,
       value: kpis.opDeaths === 0 ? '—' : `${kpis.opDeathLossPct}%`,
       total: kpis.opDeaths,
       color: kpis.opDeaths > 0 && kpis.opDeathLossPct >= 50 ? 'text-[#F87171]' : 'text-white',
@@ -37,7 +39,7 @@ export default function KpiStrip({ kpis, opNoun }) {
 
   return (
     <div
-      aria-label="Key Operator metrics"
+      aria-label={isOperatorOnly ? 'Key Operator metrics' : 'Key Sniper metrics'}
       className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 min-[1180px]:grid-cols-4 gap-2 pt-2.5 border-t border-white/10"
     >
       {items.map((item) => (

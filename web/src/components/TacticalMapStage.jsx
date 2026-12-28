@@ -18,17 +18,57 @@ const DEPTH_LAYERS = [1, 2, 3, 4, 5, 6, 7, 8]
 const MIN_ZOOM = 1
 const MAX_ZOOM = 2.5
 const ZOOM_STEP = 0.25
+const ISO_Z_RAD = (-45 * Math.PI) / 180
+const ISO_X_RAD = (54 * Math.PI) / 180
 
-const LABEL_NUDGE_OFFSETS = [
-  [0, -3.4],
-  [0, 3.4],
-  [-3.8, 0],
-  [3.8, 0],
-  [-3.2, -3.0],
-  [3.2, -3.0],
-  [-3.2, 3.0],
-  [3.2, 3.0],
-]
+/**
+ * Projects a 2D map-floor coordinate into the CSS 3D isometric screen plane
+ * matching `slabTransform` (`rotateX(54deg) rotateZ(-45deg)` when `is3D` is true).
+ */
+function projectIso(x, y, is3D = true) {
+  if (!is3D) return { x, y }
+  const cosZ = Math.cos(ISO_Z_RAD)
+  const sinZ = Math.sin(ISO_Z_RAD)
+  const cosX = Math.cos(ISO_X_RAD)
+  return {
+    x: x * cosZ - y * sinZ,
+    y: (x * sinZ + y * cosZ) * cosX,
+  }
+}
+
+/**
+ * Derives the floor-plane `matrix(a, b, c, d, 0, 0)` basis vectors from `projectIso`
+ * around `(0, 0)` so text stays flat in the isometric floor plane and reads left-to-right.
+ */
+function getFloorLabelMatrix(is3D = true) {
+  if (!is3D) return 'matrix(1, 0, 0, 1, 0, 0)'
+  const p0 = projectIso(0, 0, true)
+  const px = projectIso(1, 0, true)
+  const py = projectIso(0, 1, true)
+  const det = px.x * py.y - py.x * px.y || 1
+  const cosX = Math.cos(ISO_X_RAD)
+
+  let ux = (py.y - p0.y) / det
+  let uy = -(px.y - p0.y) / det
+  const uLen = Math.hypot(ux, uy) || 1
+  ux /= uLen
+  uy /= uLen
+
+  let vx = (-py.x * cosX) / det
+  let vy = (px.x * cosX) / det
+  const vLen = Math.hypot(vx, vy) || 1
+  vx /= vLen
+  vy /= vLen
+
+  if (ux < 0) {
+    ux = -ux
+    uy = -uy
+    vx = -vx
+    vy = -vy
+  }
+
+  return `matrix(${ux.toFixed(6)}, ${uy.toFixed(6)}, ${vx.toFixed(6)}, ${vy.toFixed(6)}, 0, 0)`
+}
 
 function formatTime(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '0:00'
@@ -51,23 +91,114 @@ function normalizeUtilityType(utilityType) {
   return 'smoke'
 }
 
-function computeVisionCone(x1, y1, x2, y2, fullAngleDeg = 11) {
+function parseFloorWallSegments(clipPathD) {
+  if (typeof clipPathD !== 'string' || !clipPathD) return []
+  const segments = []
+  const subpaths = clipPathD.split(/[Zz]/).map((s) => s.trim()).filter(Boolean)
+  for (const subpath of subpaths) {
+    const pts = subpath
+      .replace(/^[Mm]\s*/, '')
+      .split(/\s*[Ll]\s*/)
+      .map((pair) => {
+        const [xStr, yStr] = pair.trim().split(',')
+        return [Number(xStr), Number(yStr)]
+      })
+      .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+    for (let i = 0; i < pts.length; i += 1) {
+      const [ax, ay] = pts[i]
+      const [bx, by] = pts[(i + 1) % pts.length]
+      if (ax !== bx || ay !== by) {
+        segments.push([ax, ay, bx, by])
+      }
+    }
+  }
+  return segments
+}
+
+function intersectRaySegments(ox, oy, dx, dy, segments, maxDist, minT = 2.5) {
+  let closestT = maxDist
+  for (let i = 0; i < segments.length; i += 1) {
+    const [x1, y1, x2, y2] = segments[i]
+    const sx = x2 - x1
+    const sy = y2 - y1
+    const denom = dx * sy - dy * sx
+    if (Math.abs(denom) < 1e-8) continue
+    const qpx = x1 - ox
+    const qpy = y1 - oy
+    const t = (qpx * sy - qpy * sx) / denom
+    if (t <= minT || t >= closestT) continue
+    const u = (qpx * dy - qpy * dx) / denom
+    if (u >= -1e-4 && u <= 1.0001) {
+      closestT = t
+    }
+  }
+  return closestT
+}
+
+function raycastWallStop(origin, target, segments) {
+  if (
+    !origin ||
+    !target ||
+    !Number.isFinite(origin.x) ||
+    !Number.isFinite(origin.y) ||
+    !Number.isFinite(target.x) ||
+    !Number.isFinite(target.y)
+  ) {
+    return target
+  }
+  if (!segments || segments.length === 0) return target
+  const ox = origin.x * 10
+  const oy = origin.y * 10
+  const tx = target.x * 10
+  const ty = target.y * 10
+  const dx = tx - ox
+  const dy = ty - oy
+  const len = Math.hypot(dx, dy)
+  if (len < 2) return target
+  const ux = dx / len
+  const uy = dy / len
+  const hitDist = intersectRaySegments(ox, oy, ux, uy, segments, len, 2.5)
+  if (hitDist >= len - 0.5) return target
+  const stopDist = Math.max(2.5, hitDist - 1.0)
+  return {
+    x: Number(((ox + ux * stopDist) / 10).toFixed(2)),
+    y: Number(((oy + uy * stopDist) / 10).toFixed(2)),
+  }
+}
+
+function computeWallClippedVisibilityPolygon(
+  x1,
+  y1,
+  x2,
+  y2,
+  fullAngleDeg = 11,
+  segments = [],
+  numRays = 32,
+) {
   const dx = x2 - x1
   const dy = y2 - y1
   const len = Math.hypot(dx, dy)
   if (len < 2) return null
-  const ux = dx / len
-  const uy = dy / len
-  const nx = -uy
-  const ny = ux
+  const baseAngle = Math.atan2(dy, dx)
   const halfRad = ((fullAngleDeg / 2) * Math.PI) / 180
-  const halfWidth = Math.tan(halfRad) * len
-  const lx = x2 + nx * halfWidth
-  const ly = y2 + ny * halfWidth
-  const rx = x2 - nx * halfWidth
-  const ry = y2 - ny * halfWidth
+  const pts = [`${x1.toFixed(1)},${y1.toFixed(1)}`]
+  for (let i = 0; i <= numRays; i += 1) {
+    const relAngle = -halfRad + (2 * halfRad * i) / numRays
+    const rayAngle = baseAngle + relAngle
+    const rx = Math.cos(rayAngle)
+    const ry = Math.sin(rayAngle)
+    const maxRayDist = len / Math.cos(relAngle)
+    const stopDist =
+      segments && segments.length > 0
+        ? intersectRaySegments(x1, y1, rx, ry, segments, maxRayDist, 2.5)
+        : maxRayDist
+    const clampedDist = Math.max(2.0, stopDist < maxRayDist ? stopDist - 0.5 : stopDist)
+    const px = x1 + rx * clampedDist
+    const py = y1 + ry * clampedDist
+    pts.push(`${px.toFixed(1)},${py.toFixed(1)}`)
+  }
   return {
-    points: `${x1},${y1} ${lx},${ly} ${rx},${ry}`,
+    points: pts.join(' '),
   }
 }
 
@@ -84,44 +215,21 @@ function clampPanOffset(pan, zoom) {
   }
 }
 
-function resolveNonCollidingLabel(site, obstacles, mapName) {
-  const sx = site.x
-  const sy = site.y
-  const tooClose = (tx, ty) =>
-    obstacles.some((o) => Math.hypot((tx - o.x) * 0.72, ty - o.y) < 3.4)
-
-  if (!tooClose(sx, sy)) return site
-
-  let best = site
-  let bestMinDist = Math.min(
-    ...obstacles.map((o) => Math.hypot((sx - o.x) * 0.72, sy - o.y)),
-  )
-
-  for (const [dx, dy] of LABEL_NUDGE_OFFSETS) {
-    const cx = sx + dx
-    const cy = sy + dy
-    if (cx < 4 || cx > 96 || cy < 4 || cy > 96) continue
-    if (!isPointInSafeFloor(mapName, cx, cy)) continue
-    const minDist = Math.min(
-      ...obstacles.map((o) => Math.hypot((cx - o.x) * 0.72, cy - o.y)),
-    )
-    if (minDist > bestMinDist) {
-      bestMinDist = minDist
-      best = { ...site, x: Number(cx.toFixed(2)), y: Number(cy.toFixed(2)) }
-    }
-  }
-
-  return best
-}
-
 const UTILITY_SIGHTLINE_T = {
-  smoke: 0.36,
-  flash: 0.44,
-  recon: 0.44,
-  molly: 0.16,
+  smoke: 0.60,
+  flash: 0.62,
+  recon: 0.58,
+  molly: 0.28,
 }
 
-function computeSightlineUtilityPos(mapName, origin, target, utilityType, fallbackPos) {
+function computeSightlineUtilityPos(
+  mapName,
+  origin,
+  target,
+  utilityType,
+  wallSegments,
+  fallbackPos,
+) {
   if (
     origin &&
     target &&
@@ -130,12 +238,53 @@ function computeSightlineUtilityPos(mapName, origin, target, utilityType, fallba
     Number.isFinite(target.x) &&
     Number.isFinite(target.y)
   ) {
-    const dist = Math.hypot(target.x - origin.x, target.y - origin.y)
+    const dx = target.x - origin.x
+    const dy = target.y - origin.y
+    const dist = Math.hypot(dx, dy)
     if (dist > 0.5) {
-      const t = UTILITY_SIGHTLINE_T[utilityType] ?? 0.36
+      const ux = dx / dist
+      const uy = dy / dist
+
+      // Position molly beside / just in front of sniper's angle, clear of ground ring & stem
+      if (utilityType === 'molly') {
+        const nx = -uy
+        const ny = ux
+        const forward = Math.min(dist * 0.30, 2.6)
+        const sideOffsets = [1.65, -1.65]
+        for (const side of sideOffsets) {
+          const cand = {
+            x: Number((origin.x + ux * forward + nx * side).toFixed(2)),
+            y: Number((origin.y + uy * forward + ny * side).toFixed(2)),
+          }
+          if (!isPointInSafeFloor(mapName, cand.x, cand.y)) continue
+          const wallChecked = raycastWallStop(origin, cand, wallSegments)
+          const candDist = Math.hypot(cand.x - origin.x, cand.y - origin.y)
+          const stopDist = Math.hypot(wallChecked.x - origin.x, wallChecked.y - origin.y)
+          if (stopDist >= candDist * 0.92) {
+            return cand
+          }
+        }
+        const aheadDist = Math.min(dist * 0.44, Math.max(dist * 0.35, 3.0))
+        const straightCand = {
+          x: Number((origin.x + ux * aheadDist).toFixed(2)),
+          y: Number((origin.y + uy * aheadDist).toFixed(2)),
+        }
+        return isPointInSafeFloor(mapName, straightCand.x, straightCand.y)
+          ? straightCand
+          : clampToPlayableFloor(mapName, straightCand, origin)
+      }
+
+      const baseT = UTILITY_SIGHTLINE_T[utilityType] ?? 0.60
+      const minDist = Math.max(0.35 * dist, 2.8)
+      let desiredDist = Math.max(dist * baseT, minDist)
+      if (dist > 4.2) {
+        desiredDist = Math.min(desiredDist, dist - 2.0)
+      } else {
+        desiredDist = Math.min(desiredDist, dist * 0.68)
+      }
       const pt = {
-        x: Number((origin.x + (target.x - origin.x) * t).toFixed(2)),
-        y: Number((origin.y + (target.y - origin.y) * t).toFixed(2)),
+        x: Number((origin.x + ux * desiredDist).toFixed(2)),
+        y: Number((origin.y + uy * desiredDist).toFixed(2)),
       }
       return isPointInSafeFloor(mapName, pt.x, pt.y)
         ? pt
@@ -146,11 +295,11 @@ function computeSightlineUtilityPos(mapName, origin, target, utilityType, fallba
 }
 
 /** Layer 4/5 coplanar utility icon centered strictly at (0, 0) on the red sightline centerline (zero 3D Z drift). */
-function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, gradId }) {
+function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, iconScale = 1 }) {
   if (!Number.isFinite(cx) || !Number.isFinite(cy) || !visible) return null
 
-  const transform = `translate(${cx}, ${cy}) rotate(${is3D ? 45 : 0}) scale(${
-    is3D ? '1.15, 1.85' : '1.15, 1.15'
+  const transform = `translate(${cx}, ${cy}) scale(${iconScale}) rotate(${is3D ? 45 : 0}) scale(${
+    is3D ? '1.0, 1.62' : '1.0, 1.0'
   })`
 
   if (utilityType === 'flash') {
@@ -159,18 +308,18 @@ function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, gradId }) {
         <circle
           cx="0"
           cy="0"
-          r="14"
-          fill="rgba(6, 24, 44, 0.9)"
+          r="9.8"
+          fill="rgba(251, 191, 36, 0.14)"
           stroke="#FBBF24"
-          strokeOpacity="0.88"
-          strokeWidth="1.25"
+          strokeOpacity="0.86"
+          strokeWidth="1.15"
           vectorEffect="non-scaling-stroke"
         />
         <path
-          d="M0,-9.8 L1.9,-2.9 L7.8,-6.1 L3.9,-1.1 L9.8,0 L3.9,1.1 L7.8,6.1 L1.9,2.9 L0,9.8 L-1.9,2.9 L-7.8,6.1 L-3.9,1.1 L-9.8,0 L-3.9,-1.1 L-7.8,-6.1 L-1.9,-2.9 Z"
-          fill="#FEF3C7"
+          d="M0,-6.8 L1.4,-2.1 L5.4,-4.2 L2.7,-0.8 L6.8,0 L2.7,0.8 L5.4,4.2 L1.4,2.1 L0,6.8 L-1.4,2.1 L-5.4,4.2 L-2.7,0.8 L-6.8,0 L-2.7,-0.8 L-5.4,-4.2 L-1.4,-2.1 Z"
+          fill="rgba(254, 243, 199, 0.9)"
           stroke="#FBBF24"
-          strokeWidth="0.65"
+          strokeWidth="0.6"
           strokeLinejoin="round"
         />
       </g>
@@ -183,24 +332,24 @@ function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, gradId }) {
         <circle
           cx="0"
           cy="0"
-          r="14"
-          fill="rgba(6, 24, 44, 0.9)"
+          r="10.5"
+          fill="rgba(56, 189, 248, 0.12)"
           stroke="#38BDF8"
-          strokeOpacity="0.88"
-          strokeWidth="1.25"
+          strokeOpacity="0.84"
+          strokeWidth="1.15"
           vectorEffect="non-scaling-stroke"
         />
         <circle
           cx="0"
           cy="0"
-          r="7.4"
+          r="5.6"
           fill="none"
           stroke="#38BDF8"
           strokeOpacity="0.72"
-          strokeWidth="1.1"
+          strokeWidth="1.05"
           vectorEffect="non-scaling-stroke"
         />
-        <circle cx="0" cy="0" r="2.6" fill="#BAE6FD" />
+        <circle cx="0" cy="0" r="2.1" fill="#BAE6FD" />
       </g>
     )
   }
@@ -211,9 +360,9 @@ function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, gradId }) {
         <circle
           cx="0"
           cy="0"
-          r="22"
-          fill="rgba(251, 146, 60, 0.14)"
-          stroke="rgba(251, 146, 60, 0.65)"
+          r="15"
+          fill="rgba(251, 146, 60, 0.13)"
+          stroke="rgba(251, 146, 60, 0.68)"
           strokeWidth="1"
           strokeDasharray="3 2"
           vectorEffect="non-scaling-stroke"
@@ -221,45 +370,40 @@ function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, gradId }) {
         <circle
           cx="0"
           cy="0"
-          r="13.5"
-          fill="rgba(6, 24, 44, 0.9)"
+          r="9.2"
+          fill="rgba(251, 146, 60, 0.18)"
           stroke="#FB923C"
           strokeOpacity="0.88"
-          strokeWidth="1.25"
+          strokeWidth="1.15"
           vectorEffect="non-scaling-stroke"
         />
         <path
-          d="M0.4,-8.4 C1.4,-4.2 5.8,-2.1 5.8,2.8 C5.8,6.4 3.4,8.4 0,8.4 C-3.6,8.4 -5.8,6.4 -5.8,3.0 C-5.8,0.1 -4.1,-2.1 -2.2,-3.6 C-2.2,-1.5 -1.3,-0.6 -0.4,-0.6 C-1.0,-3.0 -0.6,-5.8 0.4,-8.4 Z"
-          fill="#FB923C"
+          d="M0.3,-6.2 C1.1,-3.1 4.2,-1.5 4.2,2.1 C4.2,4.7 2.5,6.2 0,6.2 C-2.6,6.2 -4.2,4.7 -4.2,2.2 C-4.2,0.1 -3.0,-1.5 -1.6,-2.6 C-1.6,-1.1 -1.0,-0.4 -0.3,-0.4 C-0.7,-2.2 -0.4,-4.2 0.3,-6.2 Z"
+          fill="rgba(251, 146, 60, 0.9)"
           stroke="#F87171"
-          strokeWidth="0.6"
+          strokeWidth="0.55"
           strokeLinejoin="round"
         />
       </g>
     )
   }
 
-  // Tactical multi-puff Smoke Cloud geometrically centered at (0, 0) (interrupts red beam cleanly)
+  // Compact translucent Smoke Cloud geometrically centered at (0, 0) (~40% smaller footprint, lets beam & walls show through)
   return (
     <g transform={transform}>
-      {/* Subtle dark backdrop vapor so the cloud cleanly breaks the red sightline beam underneath */}
       <path
-        d="M-13,13.5 C-18.5,13.5 -22,9.5 -22,4.5 C-22,0.3 -19,-3.1 -14.8,-3.8 C-13.3,-9.7 -7.8,-13.5 -1.5,-13.5 C3.8,-13.5 8.4,-10.7 10.5,-6.5 C11.6,-6.9 12.9,-7.1 14.2,-7.1 C19.4,-7.1 23,-3.1 23,2.1 C23,8.1 18.5,13.5 12.6,13.5 Z"
-        fill="rgba(4, 17, 32, 0.72)"
-      />
-      <path
-        d="M-13,13.5 C-18.5,13.5 -22,9.5 -22,4.5 C-22,0.3 -19,-3.1 -14.8,-3.8 C-13.3,-9.7 -7.8,-13.5 -1.5,-13.5 C3.8,-13.5 8.4,-10.7 10.5,-6.5 C11.6,-6.9 12.9,-7.1 14.2,-7.1 C19.4,-7.1 23,-3.1 23,2.1 C23,8.1 18.5,13.5 12.6,13.5 Z"
-        fill={`url(#${gradId})`}
-        stroke="rgba(125, 211, 252, 0.88)"
-        strokeWidth="1.5"
+        d="M-8.8,9.2 C-12.6,9.2 -15.0,6.5 -15.0,3.1 C-15.0,0.2 -12.9,-2.1 -10.1,-2.6 C-9.0,-6.6 -5.3,-9.2 -1.0,-9.2 C2.6,-9.2 5.7,-7.3 7.1,-4.4 C7.9,-4.7 8.8,-4.8 9.7,-4.8 C13.2,-4.8 15.6,-2.1 15.6,1.4 C15.6,5.5 12.6,9.2 8.6,9.2 Z"
+        fill="rgba(56, 189, 248, 0.14)"
+        stroke="rgba(125, 211, 252, 0.80)"
+        strokeWidth="1.2"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
       />
       <path
-        d="M-9.2,1.2 C-7.2,-1.8 -3.4,-2.0 -1.2,0.2 C0.4,1.7 0.2,4.1 -1.8,5.3 M4.2,6.5 C6.7,6.5 8.8,4.7 9.2,2.4"
+        d="M-6.2,0.8 C-4.9,-1.2 -2.3,-1.4 -0.8,0.1 C0.3,1.2 0.1,2.8 -1.2,3.6 M2.9,4.4 C4.6,4.4 6.0,3.2 6.3,1.6"
         fill="none"
-        stroke="rgba(186, 230, 253, 0.68)"
-        strokeWidth="1.05"
+        stroke="rgba(186, 230, 253, 0.65)"
+        strokeWidth="0.95"
         strokeLinecap="round"
         vectorEffect="non-scaling-stroke"
       />
@@ -361,6 +505,7 @@ export default function TacticalMapStage({
 
   const mapZoom = zoomState.map === mapName ? zoomState.zoom : MIN_ZOOM
   const mapPan = zoomState.map === mapName ? zoomState.pan : { x: 0, y: 0 }
+  const iconScale = Number((1 / Math.pow(mapZoom, 0.55)).toFixed(4))
 
   useEffect(() => {
     const onFsChange = () => {
@@ -373,17 +518,30 @@ export default function TacticalMapStage({
   const isAllHolds = mapViewMode === 'all'
   const selectedKey = getRoundKey(selectedRound)
 
-  // Clamp coordinates cleanly inside walkable interior lanes and project LoS utility strictly on sightline centerline
+  const mapFloorKey = String(mapName || 'pearl').trim().toLowerCase()
+  const floorGeometry = MAP_FLOOR_GEOMETRY[mapFloorKey] || MAP_FLOOR_GEOMETRY.pearl
+  const floorClipId = `${mapFloorKey}-floor-clip-${uid}`
+  const sniperClipId = `sniper-avatar-clip-${uid}`
+  const dropperClipId = `dropper-avatar-clip-${uid}`
+
+  const floorWallSegments = useMemo(
+    () => parseFloorWallSegments(floorGeometry.clipPathD),
+    [floorGeometry.clipPathD],
+  )
+
+  // Clamp coordinates inside walkable interior lanes, terminate rays at solid wall hits, and position utility cleanly along unobstructed sightline
   const clampedRounds = useMemo(() => {
     return filteredRounds.map((round) => {
       const pos = clampToPlayableFloor(mapName, round?.position)
-      const end = clampToPlayableFloor(mapName, round?.sightlineEnd, pos)
+      const safeEnd = clampToPlayableFloor(mapName, round?.sightlineEnd, pos)
+      const end = raycastWallStop(pos, safeEnd, floorWallSegments)
       const rawUtilPos = round?.counterPlay?.utilityPos
         ? clampToPlayableFloor(mapName, round.counterPlay.utilityPos, pos)
         : null
-      const repeekPos = round?.counterPlay?.repeekPos
+      const safeRepeek = round?.counterPlay?.repeekPos
         ? clampToPlayableFloor(mapName, round.counterPlay.repeekPos, pos)
         : null
+      const repeekPos = safeRepeek ? raycastWallStop(pos, safeRepeek, floorWallSegments) : null
       const dropperPos = round?.heroDrop?.dropperPosition
         ? clampToPlayableFloor(mapName, round.heroDrop.dropperPosition)
         : null
@@ -394,7 +552,14 @@ export default function TacticalMapStage({
       const utilPos =
         strat === 'exploit_weak_anchor'
           ? rawUtilPos
-          : computeSightlineUtilityPos(mapName, pos, sightlineTarget, utilType, rawUtilPos)
+          : computeSightlineUtilityPos(
+              mapName,
+              pos,
+              sightlineTarget,
+              utilType,
+              floorWallSegments,
+              rawUtilPos,
+            )
 
       return {
         raw: round,
@@ -406,7 +571,7 @@ export default function TacticalMapStage({
         dropperPos,
       }
     })
-  }, [filteredRounds, mapName])
+  }, [filteredRounds, mapName, floorWallSegments])
 
   const selectedEntry = useMemo(
     () => clampedRounds.find((entry) => entry.key === selectedKey) || null,
@@ -530,40 +695,16 @@ export default function TacticalMapStage({
     return Math.hypot(activeEnd.x - activePos.x, activeEnd.y - activePos.y) > 0.5
   }, [activePos, activeEnd])
 
-  // Collision-aware floor site labels (layer 3)
-  const resolvedSiteLabels = useMemo(() => {
-    const rawSites = Array.isArray(mapMeta?.siteLabels) ? mapMeta.siteLabels : []
-    if (rawSites.length === 0) return []
-    const obstacles = []
-    inactiveClusters.forEach((c) => obstacles.push({ x: c.x, y: c.y }))
-    allDropperClusters.forEach((c) => obstacles.push({ x: c.x, y: c.y }))
-    if (!isAllHolds) {
-      if (activePos) obstacles.push(activePos)
-      if (showUtility && activeUtilPos) obstacles.push(activeUtilPos)
-      if (activeRepeekPos) obstacles.push(activeRepeekPos)
-      if (dropperPos) obstacles.push(dropperPos)
-    }
-    if (obstacles.length === 0) return rawSites
-    return rawSites.map((site) => resolveNonCollidingLabel(site, obstacles, mapName))
-  }, [
-    mapMeta,
-    mapName,
-    inactiveClusters,
-    allDropperClusters,
-    isAllHolds,
-    activePos,
-    showUtility,
-    activeUtilPos,
-    activeRepeekPos,
-    dropperPos,
-  ])
-
-  const mapFloorKey = String(mapName || 'pearl').trim().toLowerCase()
-  const floorGeometry = MAP_FLOOR_GEOMETRY[mapFloorKey] || MAP_FLOOR_GEOMETRY.pearl
-  const floorClipId = `${mapFloorKey}-floor-clip-${uid}`
-  const sniperClipId = `sniper-avatar-clip-${uid}`
-  const dropperClipId = `dropper-avatar-clip-${uid}`
-  const smokeGradId = `smoke-cloud-grad-${uid}`
+  // Mathematical floor-centroid site labels & spawn bay labels (anchored cleanly with zero drift)
+  const resolvedSiteLabels = useMemo(
+    () => (Array.isArray(mapMeta?.siteLabels) ? mapMeta.siteLabels : []),
+    [mapMeta],
+  )
+  const resolvedSpawnLabels = useMemo(
+    () => (Array.isArray(mapMeta?.spawnLabels) ? mapMeta.spawnLabels : []),
+    [mapMeta],
+  )
+  const floorLabelMatrix = useMemo(() => getFloorLabelMatrix(is3D), [is3D])
 
   const handleSetZoom = (nextZoom) => {
     const clamped = clampZoomValue(nextZoom)
@@ -793,10 +934,6 @@ export default function TacticalMapStage({
                 <clipPath id={floorClipId}>
                   <path clipRule="evenodd" d={floorGeometry.clipPathD} />
                 </clipPath>
-                <linearGradient id={smokeGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="rgba(56, 189, 248, 0.30)" />
-                  <stop offset="100%" stopColor="rgba(94, 234, 212, 0.26)" />
-                </linearGradient>
 
                 {coneEntries.map((entry, idx) => {
                   if (!entry.end || !Number.isFinite(entry.end.x) || !Number.isFinite(entry.end.y)) {
@@ -859,27 +996,111 @@ export default function TacticalMapStage({
                 })()}
               </defs>
 
-              {/* LAYER 3: Floor Site Labels aligned strictly with the isometric map floor axes (zero flat counter-rotation) */}
+              {/* LAYER 3: Isometric floor stencils anchored cleanly around (0, 0) via translate + basis matrix (above tiles, below sightlines & pins) */}
               <g>
                 {resolvedSiteLabels.map((site) => (
-                  <text
+                  <g
                     key={site.label}
-                    x={site.x * 10}
-                    y={site.y * 10}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fill="rgba(226, 232, 240, 0.62)"
-                    stroke="rgba(4, 17, 32, 0.92)"
-                    strokeWidth="5"
-                    paintOrder="stroke fill"
-                    fontSize="26"
-                    fontWeight="700"
-                    letterSpacing="3.8"
-                    style={{ userSelect: 'none' }}
+                    transform={`translate(${site.x * 10}, ${site.y * 10}) ${floorLabelMatrix}`}
                   >
-                    {site.label.toUpperCase()}
-                  </text>
+                    <text
+                      x="0"
+                      y="0"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="rgba(226, 232, 240, 0.62)"
+                      stroke="rgba(4, 15, 29, 0.75)"
+                      strokeWidth="2.5"
+                      paintOrder="stroke fill"
+                      fontSize="19"
+                      fontWeight="700"
+                      letterSpacing="0.14em"
+                      style={{
+                        fontFamily: "'Manrope', 'Inter', system-ui, sans-serif",
+                        userSelect: 'none',
+                      }}
+                    >
+                      {site.label.toUpperCase()}
+                    </text>
+                  </g>
                 ))}
+
+                {resolvedSpawnLabels.map((spawn) => {
+                  const isAttack = spawn.side === 'attack'
+                  const fill = isAttack
+                    ? 'rgba(248, 113, 113, 0.72)'
+                    : 'rgba(94, 234, 212, 0.72)'
+                  const hasTwoLines = Boolean(spawn.line1 && spawn.line2 && !spawn.compact)
+                  return (
+                    <g
+                      key={spawn.id}
+                      transform={`translate(${spawn.x * 10}, ${spawn.y * 10}) ${floorLabelMatrix}`}
+                    >
+                      {hasTwoLines ? (
+                        <>
+                          <text
+                            x="0"
+                            y="-8.5"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill={fill}
+                            stroke="rgba(4, 15, 29, 0.75)"
+                            strokeWidth="2.5"
+                            paintOrder="stroke fill"
+                            fontSize="15"
+                            fontWeight="700"
+                            letterSpacing="0.14em"
+                            style={{
+                              fontFamily: "'Manrope', 'Inter', system-ui, sans-serif",
+                              userSelect: 'none',
+                            }}
+                          >
+                            {spawn.line1}
+                          </text>
+                          <text
+                            x="0"
+                            y="8.5"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fill={fill}
+                            stroke="rgba(4, 15, 29, 0.75)"
+                            strokeWidth="2.5"
+                            paintOrder="stroke fill"
+                            fontSize="15"
+                            fontWeight="700"
+                            letterSpacing="0.14em"
+                            style={{
+                              fontFamily: "'Manrope', 'Inter', system-ui, sans-serif",
+                              userSelect: 'none',
+                            }}
+                          >
+                            {spawn.line2}
+                          </text>
+                        </>
+                      ) : (
+                        <text
+                          x="0"
+                          y="0"
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fill={fill}
+                          stroke="rgba(4, 15, 29, 0.75)"
+                          strokeWidth="2.5"
+                          paintOrder="stroke fill"
+                          fontSize="15"
+                          fontWeight="700"
+                          letterSpacing="0.14em"
+                          style={{
+                            fontFamily: "'Manrope', 'Inter', system-ui, sans-serif",
+                            userSelect: 'none',
+                          }}
+                        >
+                          {spawn.shortLabel}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })}
               </g>
 
               {/* Strictly clipped tactical floor group */}
@@ -893,7 +1114,15 @@ export default function TacticalMapStage({
                   const y1 = entry.pos.y * 10
                   const x2 = entry.end.x * 10
                   const y2 = entry.end.y * 10
-                  const cone = computeVisionCone(x1, y1, x2, y2, 11)
+                  const cone = computeWallClippedVisibilityPolygon(
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    11,
+                    floorWallSegments,
+                    32,
+                  )
                   if (!cone) return null
 
                   const isKill = String(entry.raw.outcome || '').toLowerCase() === 'kill'
@@ -971,7 +1200,15 @@ export default function TacticalMapStage({
                   if (hasSmokeCutoff) {
                     const sx = activeUtilPos.x * 10
                     const sy = activeUtilPos.y * 10
-                    const activeCone = computeVisionCone(x1, y1, sx, sy, 8)
+                    const activeCone = computeWallClippedVisibilityPolygon(
+                      x1,
+                      y1,
+                      sx,
+                      sy,
+                      8,
+                      floorWallSegments,
+                      32,
+                    )
                     const hasSeg2 = Math.hypot(endX - sx, endY - sy) > 2
 
                     return (
@@ -1012,7 +1249,15 @@ export default function TacticalMapStage({
                     )
                   }
 
-                  const activeCone = computeVisionCone(x1, y1, endX, endY, 8)
+                  const activeCone = computeWallClippedVisibilityPolygon(
+                    x1,
+                    y1,
+                    endX,
+                    endY,
+                    8,
+                    floorWallSegments,
+                    32,
+                  )
                   if (!activeCone) return null
 
                   return (
@@ -1035,12 +1280,88 @@ export default function TacticalMapStage({
                   )
                 })()}
 
-                {/* Hero-drop Weak-Anchor Concentric Floor Ring inside floor clip */}
-                {!isAllHolds && hasDropperPin && (
-                  <g>
+                {/* 4. Contact / Re-peek Reticle strictly inside playable floor clip */}
+                {!isAllHolds && activeRepeekPos && (
+                  <g
+                    transform={`translate(${activeRepeekPos.x * 10}, ${activeRepeekPos.y * 10}) scale(${iconScale})`}
+                    style={{
+                      opacity: repeekHovered || isRepeekActive ? 0.96 : 0.42,
+                      transition: 'opacity 220ms ease-out',
+                    }}
+                  >
                     <circle
-                      cx={dropperPos.x * 10}
-                      cy={dropperPos.y * 10}
+                      cx="0"
+                      cy="0"
+                      r="11"
+                      fill="none"
+                      stroke="#FF6B6B"
+                      strokeWidth="1.25"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <circle cx="0" cy="0" r="2.4" fill="#FF6B6B" />
+                    <line
+                      x1="0"
+                      y1="-18"
+                      x2="0"
+                      y2="-9"
+                      stroke="#FF6B6B"
+                      strokeWidth="1.25"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <line
+                      x1="0"
+                      y1="9"
+                      x2="0"
+                      y2="18"
+                      stroke="#FF6B6B"
+                      strokeWidth="1.25"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <line
+                      x1="-18"
+                      y1="0"
+                      x2="-9"
+                      y2="0"
+                      stroke="#FF6B6B"
+                      strokeWidth="1.25"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <line
+                      x1="9"
+                      y1="0"
+                      x2="18"
+                      y2="0"
+                      stroke="#FF6B6B"
+                      strokeWidth="1.25"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </g>
+                )}
+
+                {/* 5. Compact Translucent Counter-Utility Icon rendered above cones/reticle & below sniper ground ring */}
+                {showUtility && (
+                  <UtilityFloorGraphic
+                    utilityType={utilityType}
+                    cx={activeUtilPos.x * 10}
+                    cy={activeUtilPos.y * 10}
+                    is3D={is3D}
+                    visible={showUtility}
+                    iconScale={iconScale}
+                  />
+                )}
+
+                {/* 6. Hero-drop Weak-Anchor & Sniper Ground Concentric Rings centered on exact anchor coordinates */}
+                {!isAllHolds && hasDropperPin && (
+                  <g
+                    transform={`translate(${dropperPos.x * 10}, ${dropperPos.y * 10}) scale(${iconScale})`}
+                  >
+                    <circle
+                      cx="0"
+                      cy="0"
                       r="20"
                       fill="rgba(251, 191, 36, 0.08)"
                       stroke="#FBBF24"
@@ -1049,16 +1370,11 @@ export default function TacticalMapStage({
                       strokeDasharray="4 3"
                       vectorEffect="non-scaling-stroke"
                     />
-                    <circle
-                      cx={dropperPos.x * 10}
-                      cy={dropperPos.y * 10}
-                      r="3.2"
-                      fill="#FBBF24"
-                    />
+                    <circle cx="0" cy="0" r="3.2" fill="#FBBF24" />
                     {showWeakAnchorPulse && (
                       <circle
-                        cx={dropperPos.x * 10}
-                        cy={dropperPos.y * 10}
+                        cx="0"
+                        cy="0"
                         r="30"
                         fill="rgba(251, 191, 36, 0.06)"
                         stroke="#FBBF24"
@@ -1071,82 +1387,15 @@ export default function TacticalMapStage({
                   </g>
                 )}
 
-                {/* Contact / Re-peek Reticle strictly inside playable floor clip */}
-                {!isAllHolds && activeRepeekPos && (
-                  <g
-                    style={{
-                      opacity: repeekHovered || isRepeekActive ? 0.96 : 0.42,
-                      transition: 'opacity 220ms ease-out',
-                    }}
-                  >
-                    <circle
-                      cx={activeRepeekPos.x * 10}
-                      cy={activeRepeekPos.y * 10}
-                      r="11"
-                      fill="none"
-                      stroke="#FF6B6B"
-                      strokeWidth="1.25"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <circle
-                      cx={activeRepeekPos.x * 10}
-                      cy={activeRepeekPos.y * 10}
-                      r="2.4"
-                      fill="#FF6B6B"
-                    />
-                    <line
-                      x1={activeRepeekPos.x * 10}
-                      y1={activeRepeekPos.y * 10 - 18}
-                      x2={activeRepeekPos.x * 10}
-                      y2={activeRepeekPos.y * 10 - 9}
-                      stroke="#FF6B6B"
-                      strokeWidth="1.25"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <line
-                      x1={activeRepeekPos.x * 10}
-                      y1={activeRepeekPos.y * 10 + 9}
-                      x2={activeRepeekPos.x * 10}
-                      y2={activeRepeekPos.y * 10 + 18}
-                      stroke="#FF6B6B"
-                      strokeWidth="1.25"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <line
-                      x1={activeRepeekPos.x * 10 - 18}
-                      y1={activeRepeekPos.y * 10}
-                      x2={activeRepeekPos.x * 10 - 9}
-                      y2={activeRepeekPos.y * 10}
-                      stroke="#FF6B6B"
-                      strokeWidth="1.25"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    <line
-                      x1={activeRepeekPos.x * 10 + 9}
-                      y1={activeRepeekPos.y * 10}
-                      x2={activeRepeekPos.x * 10 + 18}
-                      y2={activeRepeekPos.y * 10}
-                      stroke="#FF6B6B"
-                      strokeWidth="1.25"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  </g>
-                )}
-
-                {/* Concentric Sniper Ground Dot & Outer Rings centered on exact cone vertex (x1, y1) */}
                 {!isAllHolds && activePos && (() => {
                   const cx = activePos.x * 10
                   const cy = activePos.y * 10
                   const accent = selectedRound?.outcome === 'kill' ? '#6BF0CC' : '#FF6B6B'
                   return (
-                    <g>
+                    <g transform={`translate(${cx}, ${cy}) scale(${iconScale})`}>
                       <circle
-                        cx={cx}
-                        cy={cy}
+                        cx="0"
+                        cy="0"
                         r="16"
                         fill="none"
                         stroke={accent}
@@ -1155,8 +1404,8 @@ export default function TacticalMapStage({
                         vectorEffect="non-scaling-stroke"
                       />
                       <circle
-                        cx={cx}
-                        cy={cy}
+                        cx="0"
+                        cy="0"
                         r="8"
                         fill="rgba(6, 16, 27, 0.72)"
                         stroke={accent}
@@ -1164,22 +1413,10 @@ export default function TacticalMapStage({
                         strokeWidth="1.25"
                         vectorEffect="non-scaling-stroke"
                       />
-                      <circle cx={cx} cy={cy} r="3.4" fill={accent} />
+                      <circle cx="0" cy="0" r="3.4" fill={accent} />
                     </g>
                   )
                 })()}
-
-                {/* Centered Counter-Utility Icon rendered ABOVE the red sightline beam inside floor SVG (zero 3D Z drift) */}
-                {showUtility && (
-                  <UtilityFloorGraphic
-                    utilityType={utilityType}
-                    cx={activeUtilPos.x * 10}
-                    cy={activeUtilPos.y * 10}
-                    is3D={is3D}
-                    visible={showUtility}
-                    gradId={smokeGradId}
-                  />
-                )}
               </g>
             </svg>
 
@@ -1204,7 +1441,7 @@ export default function TacticalMapStage({
                     aria-label={`Contact / Re-peek at ${contactLabelSec} seconds`}
                     className="pointer-events-auto absolute left-0 top-0 w-6 h-6 cursor-default"
                     style={{
-                      transform: `translate(-50%, -50%) ${billboardTransform}`,
+                      transform: `translate(-50%, -50%) ${billboardTransform} scale(${iconScale})`,
                       transition: 'transform 500ms ease',
                     }}
                   >
@@ -1259,14 +1496,14 @@ export default function TacticalMapStage({
                     transform: 'translate(-50%, -50%) translateZ(1.5px)',
                   }}
                 >
-                  <span
-                    className="box-content block w-[6px] h-[6px] rounded-full border-[1.5px] border-[#06101B] transition-transform duration-150"
-                    style={{
-                      backgroundColor: dotColor,
-                      transform: isHovered ? 'scale(1.3)' : 'scale(1)',
-                      boxShadow: isHovered ? `0 0 0 2px ${dotColor}55` : 'none',
-                    }}
-                  />
+                    <span
+                      className="box-content block w-[6px] h-[6px] rounded-full border-[1.5px] border-[#06101B] transition-transform duration-150"
+                      style={{
+                        backgroundColor: dotColor,
+                        transform: `scale(${(isHovered ? 1.3 : 1) * iconScale})`,
+                        boxShadow: isHovered ? `0 0 0 2px ${dotColor}55` : 'none',
+                      }}
+                    />
                   {cluster.entries.length > 1 && (
                     <span
                       aria-hidden="true"
@@ -1274,6 +1511,7 @@ export default function TacticalMapStage({
                       style={{
                         borderColor: dotColor,
                         opacity: isHovered ? 0.78 : 0.42,
+                        transform: `scale(${iconScale})`,
                       }}
                     />
                   )}
@@ -1314,7 +1552,7 @@ export default function TacticalMapStage({
                     <span
                       className="box-content block w-[6px] h-[6px] rounded-full bg-[#FBBF24] border-[1.5px] border-[#06101B] transition-transform duration-150"
                       style={{
-                        transform: isHovered ? 'scale(1.3)' : 'scale(1)',
+                        transform: `scale(${(isHovered ? 1.3 : 1) * iconScale})`,
                         boxShadow: isHovered ? '0 0 0 2px rgba(251,191,36,0.45)' : 'none',
                       }}
                     />
@@ -1322,6 +1560,7 @@ export default function TacticalMapStage({
                       <span
                         aria-hidden="true"
                         className="pointer-events-none absolute w-[13px] h-[13px] rounded-full border border-[#FBBF24]/55"
+                        style={{ transform: `scale(${iconScale})` }}
                       />
                     )}
                   </button>
@@ -1352,7 +1591,10 @@ export default function TacticalMapStage({
                 >
                   <div
                     className="pointer-events-auto absolute left-0 bottom-0 flex flex-col items-center cursor-default"
-                    style={{ transform: 'translateX(-50%)' }}
+                    style={{
+                      transform: `translateX(-50%) scale(${iconScale})`,
+                      transformOrigin: 'bottom center',
+                    }}
                   >
                     {dropperHovered && (
                       <div
@@ -1449,7 +1691,10 @@ export default function TacticalMapStage({
                   >
                     <div
                       className="pointer-events-auto absolute left-0 bottom-0 flex flex-col items-center cursor-default"
-                      style={{ transform: 'translateX(-50%)' }}
+                      style={{
+                        transform: `translateX(-50%) scale(${iconScale})`,
+                        transformOrigin: 'bottom center',
+                      }}
                     >
                       {pinHovered && (
                         <div

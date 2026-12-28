@@ -1,0 +1,484 @@
+import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter.js'
+import {
+  SMALL_SAMPLE_SIZE,
+  countUniqueRounds,
+  formatSample,
+  getEconomyTierBreakdown,
+  getHeroDropRounds,
+  getHoldAreas,
+  getKpiEvidence,
+  getMacroTendencySummary,
+  getOpeningDuelSummary,
+  getOperatorSplit,
+  getPage3Kpis,
+  getRoundKey,
+  getRoundSniperWeapon,
+  getSniperWeaponBreakdown,
+  pluralize,
+  sortRounds,
+} from './matchAnalytics.js'
+
+const ECONOMY_TIER_LABELS = {
+  eco: 'Eco',
+  force: 'Force',
+  bonus: 'Bonus',
+  full_buy: 'Full Buy',
+}
+
+const UTILITY_VERBS = {
+  smoke: 'Smoke',
+  flash: 'Flash',
+  recon: 'Recon',
+  molly: 'Molly',
+}
+
+function normalized(value) {
+  return String(value ?? '').trim().toLowerCase()
+}
+
+function formatClock(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return null
+  const whole = Math.round(sec)
+  const mins = Math.floor(whole / 60)
+  const rem = whole % 60
+  return `${mins}:${String(rem).padStart(2, '0')}`
+}
+
+function dedupeSortedRounds(rounds) {
+  const seen = new Set()
+  const unique = []
+  for (const round of sortRounds(rounds)) {
+    const key = getRoundKey(round)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    unique.push(round)
+  }
+  return unique
+}
+
+function formatList(items) {
+  const clean = items.filter(Boolean)
+  if (clean.length === 0) return ''
+  if (clean.length === 1) return clean[0]
+  if (clean.length === 2) return `${clean[0]} & ${clean[1]}`
+  return `${clean.slice(0, -1).join(', ')}, & ${clean[clean.length - 1]}`
+}
+
+function getPreferredUtilityVerb(primaryRounds, fallbackRounds) {
+  const pickFrom = (subset) => {
+    const counts = new Map()
+    for (const round of subset) {
+      const strategy = normalized(round?.counterPlay?.strategyType)
+      if (strategy === 'exploit_weak_anchor') continue
+      const u = normalized(round?.counterPlay?.utilityType)
+      if (!u || !UTILITY_VERBS[u]) continue
+      counts.set(u, (counts.get(u) || 0) + 1)
+    }
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    return sorted[0]?.[0] || null
+  }
+  const key = pickFrom(primaryRounds) || pickFrom(fallbackRounds)
+  return key ? UTILITY_VERBS[key] : null
+}
+
+function buildSegments(parts) {
+  const segments = []
+  for (const part of parts) {
+    if (!part) continue
+    const next = typeof part === 'string' ? { text: part, strong: false } : part
+    if (!next.text) continue
+    const prev = segments[segments.length - 1]
+    if (prev && Boolean(prev.strong) === Boolean(next.strong)) {
+      prev.text += next.text
+    } else {
+      segments.push({ text: next.text, strong: Boolean(next.strong) })
+    }
+  }
+  const text = segments.map((s) => s.text).join('')
+  return { segments, text }
+}
+
+/**
+ * Generates 3 to 5 prioritized, deterministic coaching takeaways from the
+ * currently filtered sniper rounds and analytics.
+ */
+export function generateTakeaways({
+  matchData,
+  filters = { map: 'ALL', side: 'ALL', weaponFilter: 'ALL', economyTier: 'ALL' },
+  filteredRounds,
+  summary,
+  kpis,
+  openingDuels,
+  operatorSplit,
+  weaponBreakdown,
+  economyBreakdown,
+  heroDropRounds,
+  opNoun,
+} = {}) {
+  const sourceMatch = matchData && typeof matchData === 'object' ? matchData : { meta: {}, snipers: [], rounds: [] }
+  const rounds = dedupeSortedRounds(
+    Array.isArray(filteredRounds) ? filteredRounds : sourceMatch.rounds || [],
+  )
+  if (rounds.length === 0) return []
+
+  const scopedData = { ...sourceMatch, rounds }
+  const weaponFilter = filters?.weaponFilter || 'ALL'
+  const scopedFilters = {
+    map: filters?.map || 'ALL',
+    side: filters?.side || 'ALL',
+    weaponFilter,
+    economyTier: filters?.economyTier || 'ALL',
+  }
+
+  const resolvedKpis = kpis || getPage3Kpis(scopedData, scopedFilters)
+  const resolvedSummary = summary || getMacroTendencySummary(scopedData, scopedFilters)
+  const resolvedOpeningDuels = openingDuels || getOpeningDuelSummary(scopedData, scopedFilters)
+  const resolvedSplit = operatorSplit || getOperatorSplit(scopedData, scopedFilters)
+  const resolvedWeaponBreakdown =
+    weaponBreakdown ||
+    getSniperWeaponBreakdown(scopedData, {
+      ...scopedFilters,
+      weaponFilter: 'ALL',
+    })
+  const resolvedEconomyBreakdown =
+    economyBreakdown ||
+    getEconomyTierBreakdown(scopedData, {
+      ...scopedFilters,
+      economyTier: 'ALL',
+    })
+  const resolvedHeroDrops = dedupeSortedRounds(
+    Array.isArray(heroDropRounds) ? heroDropRounds : getHeroDropRounds(scopedData, scopedFilters),
+  )
+  const resolvedOpNoun =
+    opNoun ||
+    (() => {
+      const nounBase = normalized(weaponFilter) === 'operator' ? 'Op' : 'sniper'
+      return countUniqueRounds(rounds) === rounds.length ? `${nounBase} round` : `${nounBase} hold`
+    })()
+  const kpiEvidence = getKpiEvidence(scopedData, scopedFilters)
+
+  const takeaways = []
+  const totalRounds = rounds.length
+
+  // 1. PRIMARY HOLD — top lane(s), dominant counter-utility, contact pace
+  const holdAreas = getHoldAreas(rounds)
+  if (holdAreas.length > 0) {
+    const topCount = holdAreas[0].count
+    const tiedHolds = holdAreas.filter((h) => h.count === topCount)
+    const primaryHolds = tiedHolds.length > 1 ? tiedHolds.slice(0, 2) : [holdAreas[0]]
+    const primaryRounds = dedupeSortedRounds(primaryHolds.flatMap((h) => h.rounds))
+    const primaryAreaText =
+      primaryHolds.length === 1
+        ? primaryHolds[0].area
+        : `${primaryHolds[0].area} & ${primaryHolds[1].area}`
+
+    const utilVerb = getPreferredUtilityVerb(primaryRounds, rounds)
+    const primaryTimes = primaryRounds.map((r) => r?.timeSec).filter(Number.isFinite)
+    const avgSecRaw =
+      primaryTimes.length > 0
+        ? primaryTimes.reduce((sum, val) => sum + val, 0) / primaryTimes.length
+        : resolvedSummary?.avgContactTimeSec
+    const avgSec = Number.isFinite(avgSecRaw) ? Math.round(avgSecRaw) : null
+    const clock = formatClock(avgSec)
+    const paceLabel =
+      avgSec === null
+        ? null
+        : avgSec <= 14
+          ? 'early'
+          : avgSec <= 35
+            ? 'mid-round'
+            : 'late'
+
+    const heldCount = primaryHolds.length === 1 ? holdAreas[0].count : primaryRounds.length
+    const sampleStr = formatSample(heldCount, totalRounds, resolvedOpNoun)
+    const s = buildSegments([
+      utilVerb ? 'Default ' : 'Prioritize ',
+      utilVerb ? { text: utilVerb, strong: true } : null,
+      utilVerb ? ' utility toward ' : 'early counter-prep toward ',
+      { text: primaryAreaText, strong: true },
+      paceLabel && clock ? ` ${paceLabel} (avg ${clock})` : clock ? ` (avg ${clock})` : '',
+      ` — contested in `,
+      { text: sampleStr, strong: true },
+      '.',
+    ])
+
+    takeaways.push({
+      id: 'primary-hold',
+      category: 'PRIMARY HOLD',
+      accentColor: '#5EEAD4',
+      sampleSize: totalRounds,
+      isLowSample: totalRounds < SMALL_SAMPLE_SIZE,
+      evidenceLabel: sampleStr,
+      segments: s.segments,
+      text: s.text,
+      rounds: primaryRounds,
+    })
+  }
+
+  // 2. WEAK ANCHOR — Hero-Drop punish (include only when Hero-Drops > 0)
+  if (resolvedHeroDrops.length > 0) {
+    const byArea = new Map()
+    for (const round of resolvedHeroDrops) {
+      const area = String(round?.heroDrop?.dropperArea || '').trim() || 'their weak site'
+      byArea.set(area, [...(byArea.get(area) || []), round])
+    }
+    const sortedAreas = [...byArea.entries()].sort(
+      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
+    )
+    const [topAnchorArea, topAnchorRounds] = sortedAreas[0]
+
+    const droppers = [...new Set(
+      topAnchorRounds.map((r) => String(r?.heroDrop?.dropperName || '').trim()).filter(Boolean),
+    )]
+    const droppedWeapons = [...new Set(
+      topAnchorRounds.map((r) => String(r?.heroDrop?.droppedWeapon || '').trim()).filter(Boolean),
+    )]
+    const keptWeapons = [...new Set(
+      topAnchorRounds.map((r) => String(r?.heroDrop?.keptWeapon || '').trim()).filter(Boolean),
+    )]
+
+    const dropperText = droppers.length > 0 ? droppers.join(' / ') : 'their dropper'
+    const droppedText = droppedWeapons.length > 0 ? droppedWeapons.join(' / ') : 'Operator'
+    const keptText = keptWeapons.length > 0 ? keptWeapons.join(' / ') : 'a sidearm'
+    const dropSample = formatSample(topAnchorRounds.length, resolvedHeroDrops.length, 'Hero-Drop')
+
+    const s = buildSegments([
+      'Exploit ',
+      { text: topAnchorArea, strong: true },
+      ' on Hero-Drop rounds — ',
+      { text: dropperText, strong: true },
+      ` drops ${droppedText} and anchors with `,
+      { text: keptText, strong: true },
+      ' in ',
+      { text: dropSample, strong: true },
+      '.',
+    ])
+
+    takeaways.push({
+      id: 'weak-anchor',
+      category: 'WEAK ANCHOR',
+      accentColor: '#EAB308',
+      sampleSize: resolvedHeroDrops.length,
+      isLowSample: resolvedHeroDrops.length < SMALL_SAMPLE_SIZE,
+      evidenceLabel: dropSample,
+      segments: s.segments,
+      text: s.text,
+      rounds: topAnchorRounds,
+    })
+  }
+
+  // 3. OPENING DUELS — include only when opening duels > 0
+  if (resolvedOpeningDuels && resolvedOpeningDuels.total > 0) {
+    const { wins, total } = resolvedOpeningDuels
+    const winPct = Math.round((wins / total) * 100)
+    const duelSample = formatSample(wins, total, 'opening duel')
+    const highConversion = winPct >= 60
+
+    const s = highConversion
+      ? buildSegments([
+          'Avoid dry 1v1 peeks — their snipers won ',
+          { text: `${duelSample} (${winPct}%)`, strong: true },
+          '; force utility or double-swing trades.',
+        ])
+      : buildSegments([
+          'Pressure early sniper angles — their snipers only converted ',
+          { text: `${duelSample} (${winPct}%)`, strong: true },
+          '.',
+        ])
+
+    takeaways.push({
+      id: 'opening-duels',
+      category: 'OPENING DUELS',
+      accentColor: '#5EEAD4',
+      sampleSize: total,
+      isLowSample: total < SMALL_SAMPLE_SIZE,
+      evidenceLabel: `${duelSample} won`,
+      segments: s.segments,
+      text: s.text,
+      rounds: dedupeSortedRounds(resolvedOpeningDuels.rounds || []),
+    })
+  }
+
+  // 4. ECONOMY TRIGGER — cheapest/broadest economy-tier sniper signal
+  const activeEconRows = resolvedEconomyBreakdown.filter((row) => (row?.count || 0) > 0)
+  const lowEconRows = activeEconRows.filter((row) => row.economyTier !== 'full_buy')
+  if (lowEconRows.length > 0) {
+    const lowEconRounds = dedupeSortedRounds(lowEconRows.flatMap((r) => r.rounds || []))
+    const lowTierNames = lowEconRows.map(
+      (r) => ECONOMY_TIER_LABELS[r.economyTier] || r.label || r.economyTier,
+    )
+    const lowTotalPlayed = lowEconRows.reduce((sum, r) => sum + (r.totalSideRounds || 0), 0)
+
+    const lowNonOpWeapons = []
+    const allLowWeapons = []
+    for (const w of ['outlaw', 'tour_de_force', 'marshal', 'operator']) {
+      if (lowEconRounds.some((r) => getRoundSniperWeapon(r) === w)) {
+        const label = SNIPER_WEAPON_LABELS[w] || w
+        allLowWeapons.push(label)
+        if (w !== 'operator') lowNonOpWeapons.push(label)
+      }
+    }
+
+    const threatWeapons = lowNonOpWeapons.length > 0 ? lowNonOpWeapons : allLowWeapons
+    const denominator = lowTotalPlayed > 0 ? lowTotalPlayed : totalRounds
+    const econSample = formatSample(
+      lowEconRounds.length,
+      denominator,
+      lowTotalPlayed > 0 ? 'non-Full-Buy round' : resolvedOpNoun,
+    )
+    const tierClause = `${formatList(lowTierNames)} rounds`
+
+    const s = buildSegments([
+      'Expect ',
+      { text: formatList(threatWeapons), strong: true },
+      ' pressure on ',
+      { text: tierClause, strong: true },
+      ` (`,
+      { text: econSample, strong: true },
+      '), not just Full Buys.',
+    ])
+
+    takeaways.push({
+      id: 'economy-trigger',
+      category: 'ECONOMY TRIGGER',
+      accentColor: '#38BDF8',
+      sampleSize: denominator,
+      isLowSample: denominator < SMALL_SAMPLE_SIZE,
+      evidenceLabel: econSample,
+      segments: s.segments,
+      text: s.text,
+      rounds: lowEconRounds,
+    })
+  } else if (activeEconRows.length > 0) {
+    const topTier = activeEconRows.slice().sort((a, b) => b.count - a.count)[0]
+    const tierName = ECONOMY_TIER_LABELS[topTier.economyTier] || topTier.label || topTier.economyTier
+    const tierWeapons = resolvedWeaponBreakdown
+      .filter((w) => (w?.count || 0) > 0)
+      .map((w) => w.label || SNIPER_WEAPON_LABELS[w.weapon] || w.weapon)
+    const weaponLabelPhrase = tierWeapons.length > 0 ? `the ${formatList(tierWeapons)}` : 'the sniper'
+    const hasSideTierTotal = (topTier.totalSideRounds || 0) > 0
+    const denominator = hasSideTierTotal ? topTier.totalSideRounds : totalRounds
+    const econSample = hasSideTierTotal
+      ? `${formatSample(topTier.count, topTier.totalSideRounds, `${tierName} round`)} (${topTier.buyRatePct}%)`
+      : formatSample(topTier.count, totalRounds, resolvedOpNoun)
+
+    const s = hasSideTierTotal
+      ? buildSegments([
+          'Highest sniper trigger is on ',
+          { text: tierName, strong: true },
+          ' rounds (',
+          { text: econSample, strong: true },
+          `) — break their economy to deny ${weaponLabelPhrase}.`,
+        ])
+      : buildSegments([
+          'Sniper buys stay locked to ',
+          { text: `${tierName}s`, strong: true },
+          ' (',
+          { text: econSample, strong: true },
+          `, ${resolvedKpis.buyRatePct}% half buy rate) — breaking economy denies ${weaponLabelPhrase}.`,
+        ])
+
+    takeaways.push({
+      id: 'economy-trigger',
+      category: 'ECONOMY TRIGGER',
+      accentColor: '#38BDF8',
+      sampleSize: denominator,
+      isLowSample: denominator < SMALL_SAMPLE_SIZE,
+      evidenceLabel: hasSideTierTotal
+        ? formatSample(topTier.count, topTier.totalSideRounds, `${tierName} round`)
+        : econSample,
+      segments: s.segments,
+      text: s.text,
+      rounds: dedupeSortedRounds(topTier.rounds || []),
+    })
+  }
+
+  // 5. WIN CONDITION (sniper-death loss >= 65%) OR SNIPER SPLIT (2+ snipers)
+  const opDeathRounds = dedupeSortedRounds(kpiEvidence.opDeathLoss || [])
+  const opDeaths = resolvedKpis?.opDeaths ?? opDeathRounds.length
+  const opDeathLosses = resolvedKpis?.opDeathLosses ?? 0
+  const opDeathLossPct = resolvedKpis?.opDeathLossPct ?? 0
+
+  if (opDeaths >= 1 && opDeathLossPct >= 65) {
+    const deathSample = formatSample(opDeathLosses, opDeaths, 'round')
+    const s = buildSegments([
+      'Eliminating the sniper breaks their round — they lost ',
+      { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+      ' when their sniper died.',
+    ])
+
+    takeaways.push({
+      id: 'win-condition',
+      category: 'WIN CONDITION',
+      accentColor: '#F87171',
+      sampleSize: opDeaths,
+      isLowSample: opDeaths < SMALL_SAMPLE_SIZE,
+      evidenceLabel: formatSample(opDeathLosses, opDeaths, 'sniper death'),
+      segments: s.segments,
+      text: s.text,
+      rounds: opDeathRounds,
+    })
+  } else if (resolvedSplit.length >= 2) {
+    const p1 = resolvedSplit[0]
+    const p2 = resolvedSplit[1]
+    const p1Pct = Math.round((p1.count / Math.max(1, p1.total)) * 100)
+    const p2Pct = Math.round((p2.count / Math.max(1, p2.total)) * 100)
+    const splitSample = `${resolvedSplit.length} snipers · ${totalRounds} ${pluralize(totalRounds, 'rd')}`
+
+    const s = buildSegments([
+      'Dual-sniper setup — prep for both ',
+      { text: `${p1.name} (${p1Pct}%)`, strong: true },
+      ' and ',
+      { text: `${p2.name} (${p2Pct}%)`, strong: true },
+      ' rather than tracking one player.',
+    ])
+
+    takeaways.push({
+      id: 'sniper-split',
+      category: 'SNIPER SPLIT',
+      accentColor: '#38BDF8',
+      sampleSize: totalRounds,
+      isLowSample: totalRounds < SMALL_SAMPLE_SIZE,
+      evidenceLabel: splitSample,
+      segments: s.segments,
+      text: s.text,
+      rounds: dedupeSortedRounds([...(p1.rounds || []), ...(p2.rounds || [])]),
+    })
+  }
+
+  return takeaways
+}
+
+/**
+ * Formats Coaching Takeaways as clean Discord/Notion bulleted Markdown.
+ */
+export function formatTakeawaysMarkdown({
+  takeaways = [],
+  opponentName = '',
+  selectedMap = '',
+  sideLabel = '',
+  totalRounds = 0,
+  opNoun = 'sniper round',
+} = {}) {
+  if (!Array.isArray(takeaways) || takeaways.length === 0) return ''
+
+  const scopeHeader = [opponentName, [selectedMap, sideLabel].filter(Boolean).join(' ')]
+    .filter(Boolean)
+    .join(' — ')
+  const lines = [
+    `**${scopeHeader || 'Parallax'} · Coaching Takeaways** (${totalRounds} ${pluralize(
+      totalRounds,
+      opNoun,
+    )})`,
+  ]
+
+  takeaways.forEach((item) => {
+    const proof =
+      Array.isArray(item.rounds) && item.rounds.length > 0
+        ? ` (${item.rounds.map((r) => `R${r.roundNumber}`).join(' · ')})`
+        : ''
+    lines.push(`- **${item.category} (${item.evidenceLabel}):** ${item.text}${proof}`)
+  })
+
+  return lines.join('\n')
+}

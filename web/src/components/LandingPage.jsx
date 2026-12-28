@@ -304,14 +304,22 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     }
     reducedMotionQuery.addEventListener('change', handleReducedMotionChange)
 
-    const clock = new THREE.Clock()
     let rafId = 0
+    let isDisposed = false
+    let elapsedTime = 0
+    let lastFrameMs = performance.now()
 
-    const animate = () => {
+    const animate = (now = performance.now()) => {
+      if (isDisposed || document.hidden) {
+        rafId = 0
+        return
+      }
       rafId = requestAnimationFrame(animate)
 
-      const delta = Math.min(clock.getDelta(), 0.05)
-      const elapsed = reducedMotion ? 4.25 : clock.elapsedTime
+      const delta = Math.min(Math.max((now - lastFrameMs) * 0.001, 0), 0.05)
+      lastFrameMs = now
+      elapsedTime += delta
+      const elapsed = reducedMotion ? 4.25 : elapsedTime
 
       const smooth = 1 - Math.exp(-4.0 * delta)
       pointerCurrent.lerp(pointerTarget, smooth)
@@ -336,10 +344,27 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       composer.render()
     }
 
-    animate()
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          cancelAnimationFrame(rafId)
+          rafId = 0
+        }
+      } else if (!isDisposed && !rafId) {
+        lastFrameMs = performance.now()
+        rafId = requestAnimationFrame(animate)
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    if (!document.hidden) {
+      animate(performance.now())
+    }
 
     return () => {
-      cancelAnimationFrame(rafId)
+      isDisposed = true
+      if (rafId) cancelAnimationFrame(rafId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('resize', handleResize)
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerleave', handlePointerLeave)

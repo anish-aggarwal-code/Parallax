@@ -6,6 +6,9 @@ import {
   buildFullSeriesMarkdown,
   buildMarkdownBrief,
   downloadPngBrief,
+  formatEconomyTierFilterLabel,
+  formatWeaponFilterLabel,
+  getExportRoundNoun,
   renderPngBriefBlob,
   triggerBlobDownload,
 } from '../utils/exportBrief'
@@ -79,9 +82,12 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
   const sniperLabel =
     filters.sniperId && String(filters.sniperId).trim().toLowerCase() !== 'all'
       ? sniperMap[filters.sniperId]?.name || filters.sniperId
-      : 'All Snipers'
+      : 'All Players'
+  const weaponFilterLabel = formatWeaponFilterLabel(filters.weaponFilter)
+  const economyTierLabel = formatEconomyTierFilterLabel(filters.economyTier)
   const phaseLabel = formatScopeLabel(filters.phase, 'All Phases')
-  const economyLabel = formatScopeLabel(filters.economy, 'All Economy')
+  const economyLabel = formatScopeLabel(filters.economy, 'All Buy Types')
+  const opNoun = getExportRoundNoun(filteredRounds, filters.weaponFilter)
 
   const isFullSeries = format === 'md' && mdScope === 'full'
 
@@ -112,7 +118,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
 
   const renderKey = useMemo(() => {
     if (!isOpen || format !== 'png' || !exportParams) return null
-    return `${pngFilename}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => r.roundNumber).join(',')}`
+    return `${pngFilename}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}`).join(',')}`
   }, [
     isOpen,
     format,
@@ -122,6 +128,8 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
     currentMarkdownText,
     isSynthetic,
     filters.sniperId,
+    filters.weaponFilter,
+    filters.economyTier,
     filters.phase,
     filters.economy,
   ])
@@ -341,9 +349,9 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
               <span className="text-[#5C7084]">·</span>
               <span className="text-[#6FE6C8] font-medium">Full Series</span>
               <span className="text-[#5C7084]">·</span>
-              <span className="text-[#BCCAC4]">All Maps</span>
+              <span className="text-[#BCCAC4]">All Snipers</span>
               <span className="text-[#5C7084]">·</span>
-              <span className="text-[#BCCAC4]">Both Sides</span>
+              <span className="text-[#BCCAC4]">All Maps &amp; Both Sides</span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -353,11 +361,23 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
               <span className="text-[#5C7084]">·</span>
               <span className={`font-medium ${sideTextColor}`}>{sideLabel}</span>
               <span className="text-[#5C7084]">·</span>
+              <span className="font-medium text-[#5EEAD4]">{weaponFilterLabel}</span>
+              <span className="text-[#5C7084]">·</span>
+              <span className="text-[#BCCAC4]">{economyTierLabel}</span>
+              <span className="text-[#5C7084]">·</span>
               <span className="text-[#BCCAC4]">{sniperLabel}</span>
-              <span className="text-[#5C7084]">·</span>
-              <span className="text-[#BCCAC4]">{phaseLabel}</span>
-              <span className="text-[#5C7084]">·</span>
-              <span className="text-[#BCCAC4]">{economyLabel}</span>
+              {phaseLabel !== 'All Phases' && (
+                <>
+                  <span className="text-[#5C7084]">·</span>
+                  <span className="text-[#BCCAC4]">{phaseLabel}</span>
+                </>
+              )}
+              {economyLabel !== 'All Buy Types' && (
+                <>
+                  <span className="text-[#5C7084]">·</span>
+                  <span className="text-[#BCCAC4]">{economyLabel}</span>
+                </>
+              )}
             </div>
           )}
 
@@ -368,12 +388,12 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
                 : `${filteredRounds.length} ${filteredRounds.length === 1 ? 'round' : 'rounds'} matched`}
             </span>
             {isSynthetic ? (
-              <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/60 border border-[#A0CAFF]/40 text-[11px] font-semibold tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
-                SAMPLE DATA
+              <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/50 border border-[#A0CAFF]/35 text-[11px] font-semibold tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
+                Sample Match
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/45 text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
-                GRID VCT DATA
+              <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/40 text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
+                GRID VCT Data
               </span>
             )}
           </div>
@@ -396,7 +416,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
               <div key={group.label} className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-medium text-[#9FB2C5] tabular-nums">
                   {group.label} · {countUniqueRounds(group.rounds)}{' '}
-                  {pluralize(countUniqueRounds(group.rounds), 'Op round')}
+                  {pluralize(countUniqueRounds(group.rounds), isFullSeries ? 'sniper round' : opNoun)}
                 </span>
                 <RoundPills
                   rounds={group.rounds}
@@ -457,14 +477,14 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
                 value={markdownText}
                 aria-label="Markdown coach brief output"
                 rows={16}
-                className="w-full min-h-[340px] max-h-[50vh] rounded-sm bg-[#000F1D] border border-[#3D4945]/55 p-4 text-[13px] text-[#D3E4F8] leading-relaxed tabular-nums focus-visible:outline-2 focus-visible:outline-[#6FE6C8] resize-none overflow-y-auto subtle-scrollbar"
+                className="font-sans w-full min-h-[340px] max-h-[50vh] rounded-sm bg-[#000F1D] border border-[#3D4945]/55 p-4 text-[13px] text-[#D3E4F8] leading-relaxed tabular-nums focus-visible:outline-2 focus-visible:outline-[#6FE6C8] resize-none overflow-y-auto subtle-scrollbar"
               />
             </div>
           ) : (
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
                 <span className="text-[#BCCAC4] font-medium">
-                  HiDPI Scouting Card Preview (2x · 2400px export width)
+                  HiDPI Scouting Card Preview (2x Retina · 3200px wide)
                 </span>
                 <span className="text-xs text-[#9FB2C5] tabular-nums">{pngFilename}</span>
               </div>

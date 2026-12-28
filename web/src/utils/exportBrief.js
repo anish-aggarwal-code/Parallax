@@ -1,20 +1,58 @@
+import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter.js'
 import valorantAgents from '../data/valorantAgents.json'
 import valorantWeapons from '../data/valorantWeapons.json'
+import { generateTakeaways } from './generateTakeaways.js'
 import {
+  countUniqueRounds,
   formatKpiSamples,
   formatSample,
   getContactProfile,
   getCounterPlayGroups,
+  getEconomyTierBreakdown,
   getHoldAreas,
   getMacroTendencySummary,
-  getOpRoundNoun,
   getOpeningDuelSummary,
   getOperatorSplit,
   getPage3Kpis,
+  getRoundEconomyTier,
+  getRoundSniperWeapon,
+  getSniperWeaponBreakdown,
   isScoutedTeamLoss,
   pluralize,
   sortRounds,
 } from './matchAnalytics.js'
+
+const UI_FONT_FAMILY = 'Inter, system-ui, -apple-system, sans-serif'
+
+const ECONOMY_TIER_LABELS = {
+  eco: 'Eco',
+  force: 'Force',
+  bonus: 'Bonus',
+  full_buy: 'Full Buy',
+}
+
+const ECONOMY_DISPLAY_ORDER = ['full_buy', 'force', 'bonus', 'eco']
+
+const ECONOMY_NOUNS = {
+  full_buy: ['full buy', 'full buys'],
+  force: ['force round', 'force rounds'],
+  bonus: ['bonus round', 'bonus rounds'],
+  eco: ['eco round', 'eco rounds'],
+}
+
+const WEAPON_COLORS = {
+  operator: '#5EEAD4',
+  outlaw: '#38BDF8',
+  marshal: '#A78BFA',
+  tour_de_force: '#EAB308',
+}
+
+const WEAPON_SHORT_LABELS = {
+  operator: 'Op',
+  outlaw: 'Outlaw',
+  marshal: 'Marshal',
+  tour_de_force: 'Ult',
+}
 
 function sanitizeSlug(value, fallback = 'all') {
   if (typeof value !== 'string' || !value.trim()) return fallback
@@ -30,9 +68,63 @@ function normalized(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
 }
 
-function resolveDisplayKpis(kpis, rounds) {
-  const opNoun = getOpRoundNoun(rounds)
+function isWildcard(value) {
+  const token = normalized(value)
+  return !token || token === 'all' || token === 'both'
+}
+
+export function formatWeaponFilterLabel(weaponFilter) {
+  if (isWildcard(weaponFilter)) return 'All Snipers'
+  const canonical = normalized(weaponFilter)
+  const label = SNIPER_WEAPON_LABELS[canonical]
+  return label ? `${label} Only` : `${weaponFilter} Only`
+}
+
+export function formatEconomyTierFilterLabel(economyTier) {
+  if (isWildcard(economyTier)) return 'All Tiers'
+  const canonical = normalized(economyTier).replace(/[\s-]+/g, '_')
+  return ECONOMY_TIER_LABELS[canonical] || economyTier
+}
+
+export function getExportRoundNoun(rounds, weaponFilter = 'ALL') {
+  const isShared = countUniqueRounds(rounds) !== rounds.length
+  const suffix = isShared ? 'hold' : 'round'
+  if (isWildcard(weaponFilter)) return `sniper ${suffix}`
+  const canonical = normalized(weaponFilter)
+  if (canonical === 'operator') return `Op ${suffix}`
+  return `${SNIPER_WEAPON_LABELS[canonical] || 'sniper'} ${suffix}`
+}
+
+function formatClock(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00'
+  const whole = Math.round(sec)
+  const mins = Math.floor(whole / 60)
+  const rem = whole % 60
+  return `${mins}:${String(rem).padStart(2, '0')}`
+}
+
+function formatPhaseLabel(phase) {
+  const p = normalized(phase)
+  if (p === 'opening' || p === 'early') return 'Opening'
+  if (p === 'mid' || p === 'mid-round') return 'Mid'
+  if (p === 'post-plant') return 'Post-Plant'
+  if (p === 'late') return 'Late'
+  return phase || 'All Phases'
+}
+
+function formatOutcomeLabel(outcome) {
+  const o = normalized(outcome)
+  if (o === 'kill') return 'Win'
+  if (o === 'death') return 'Death'
+  if (o === 'trade') return 'Trade'
+  if (o === 'no_contact' || o === 'no contact') return 'No Contact'
+  return outcome || '—'
+}
+
+function resolveDisplayKpis(kpis, rounds, weaponFilter = 'ALL') {
+  const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const samples = formatKpiSamples(kpis, opNoun)
+  const isOperatorOnly = normalized(weaponFilter) === 'operator'
   return {
     buyRate: kpis.totalSideRounds > 0 ? `${kpis.buyRatePct}%` : '—',
     buyRateSub: samples.buyRate,
@@ -42,7 +134,9 @@ function resolveDisplayKpis(kpis, rounds) {
     avgKillsSub: samples.avgKills,
     opDeathLoss: kpis.opDeaths > 0 ? `${kpis.opDeathLossPct}%` : '—',
     opDeathLossSub: samples.opDeathLoss,
+    deathLossTitle: isOperatorOnly ? 'Op-Death Loss' : 'Sniper-Death Loss',
     lossHigh: kpis.opDeaths > 0 && kpis.opDeathLossPct >= 50,
+    opNoun,
   }
 }
 
@@ -59,10 +153,11 @@ function formatHeroDropSentence(round) {
   return `${drop.dropperName || 'Unknown player'} (${drop.dropperAgent || 'Unknown agent'}) — Dropped ${dropped}, Kept ${kept}${anchor}`
 }
 
-function formatContactProfileLine(rounds) {
+function formatContactProfileLine(rounds, weaponFilter = 'ALL') {
+  const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const { avgSec, profile, sampleSize } = getContactProfile(rounds)
-  if (avgSec === null) return `— (0 ${getOpRoundNoun(rounds)}s)`
-  return `${avgSec}s · ${profile} (average of ${sampleSize} ${pluralize(sampleSize, getOpRoundNoun(rounds))})`
+  if (avgSec === null) return `— (0 ${pluralize(0, opNoun)})`
+  return `${avgSec}s · ${profile} (avg of ${sampleSize} ${pluralize(sampleSize, opNoun)})`
 }
 
 function getPhaseBucket(phase) {
@@ -94,20 +189,47 @@ function getHoldTendencies(rounds) {
     })
 }
 
-function formatHoldSample(hold, rounds) {
-  return `held in ${formatSample(hold.count, rounds.length, getOpRoundNoun(rounds))}`
+function formatHoldSample(hold, rounds, weaponFilter = 'ALL') {
+  return `held in ${formatSample(hold.count, rounds.length, getExportRoundNoun(rounds, weaponFilter))}`
+}
+
+function buildArsenalSummary(matchData, rounds) {
+  return getSniperWeaponBreakdown({ ...matchData, rounds }, { map: 'ALL', side: 'ALL' })
+}
+
+function buildEconomyTierSummary(matchData, rounds, mapFilter = 'ALL', sideFilter = 'ALL') {
+  const breakdown = getEconomyTierBreakdown(
+    { ...matchData, rounds },
+    { map: mapFilter, side: sideFilter, weaponFilter: 'ALL', economyTier: 'ALL' },
+  )
+  const byId = new Map(breakdown.map((row) => [row.economyTier, row]))
+  return ECONOMY_DISPLAY_ORDER.map((id) => byId.get(id)).filter(Boolean)
+}
+
+function dominantTierSniperLabel(weaponCounts) {
+  if (!weaponCounts || typeof weaponCounts !== 'object') return 'None'
+  const active = ['operator', 'tour_de_force', 'outlaw', 'marshal']
+    .map((id) => ({ id, count: weaponCounts[id] || 0 }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count)
+  if (active.length === 0) return 'None'
+  return active
+    .slice(0, 2)
+    .map((entry) => SNIPER_WEAPON_LABELS[entry.id] || entry.id)
+    .join(' / ')
 }
 
 /** Opening duels, weak anchors and per-player counts, each with the rounds behind them. */
-function getInsightLines(matchData, rounds) {
+function getInsightLines(matchData, rounds, weaponFilter = 'ALL') {
   const scoped = { ...matchData, rounds }
   const openingDuels = getOpeningDuelSummary(scoped)
   const { weakAnchorAreas, heroDropTotal } = getMacroTendencySummary(scoped)
-  const opNoun = getOpRoundNoun(rounds)
+  const opNoun = getExportRoundNoun(rounds, weaponFilter)
+  const shareLabel = normalized(weaponFilter) === 'operator' ? 'Operator' : 'Sniper'
 
   return [
     `Opening duels: won ${formatSample(openingDuels.wins, openingDuels.total, 'opening duel')}${
-      openingDuels.total > 0 ? ` · source ${formatRoundRefs(openingDuels.rounds)}` : ''
+      openingDuels.total > 0 ? ` · ${formatRoundRefs(openingDuels.rounds)}` : ''
     }`,
     ...weakAnchorAreas.map(
       (anchor) =>
@@ -115,7 +237,7 @@ function getInsightLines(matchData, rounds) {
     ),
     ...getOperatorSplit(scoped).map(
       (operator) =>
-        `Operator ${operator.name}: ${formatSample(operator.count, operator.total, opNoun)} · ${formatRoundRefs(operator.rounds)}`,
+        `${shareLabel} ${operator.name}: ${formatSample(operator.count, operator.total, opNoun)} · ${formatRoundRefs(operator.rounds)}`,
     ),
   ]
 }
@@ -135,8 +257,12 @@ function formatPhaseSplit(phases, total) {
   return phases.map(([phase, count]) => `${phase} ${formatSample(count, total, 'round')}`).join(' · ')
 }
 
-function formatCalloutSample(group, rounds) {
-  return `${formatSample(group.rounds.length, rounds.length, getOpRoundNoun(rounds))} · ${formatRoundRefs(group.rounds)}`
+function formatCalloutSample(group, rounds, weaponFilter = 'ALL') {
+  return `${formatSample(group.rounds.length, rounds.length, getExportRoundNoun(rounds, weaponFilter))} · ${formatRoundRefs(group.rounds)}`
+}
+
+function escapeMdCell(value) {
+  return String(value ?? '—').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ')
 }
 
 function buildKpiTable(display, rounds) {
@@ -156,22 +282,83 @@ function buildKpiTable(display, rounds) {
     `| Buy Rate | ${display.buyRate} | ${display.buyRateSub} | ${all} |`,
     `| Duel Win | ${display.duelWin} | ${display.duelWinSub} | ${duels} |`,
     `| Avg Kills | ${display.avgKills} | ${display.avgKillsSub} | ${all} |`,
-    `| Op-Death Loss | ${display.opDeathLoss} | ${display.opDeathLossSub} | ${deaths} |`,
+    `| ${display.deathLossTitle} | ${display.opDeathLoss} | ${display.opDeathLossSub} | ${deaths} |`,
   ]
 }
 
-function buildHoldLines(holds, rounds) {
+function buildArsenalMarkdownLines(arsenalRows, totalRounds, opNoun) {
+  if (totalRounds === 0) return ['- No sniper rounds matched the active filter.']
+  return arsenalRows
+    .filter((row) => row.count > 0)
+    .map((row) => {
+      const impact =
+        row.duelsFought > 0
+          ? `${row.duelWinPct}% duel win · ${row.totalKills} ${pluralize(row.totalKills, 'kill')}`
+          : `${row.totalKills} ${pluralize(row.totalKills, 'kill')} · no duel`
+      return `- **${row.label}:** ${row.sharePct}% (${formatSample(row.count, totalRounds, opNoun)}) · ${impact}`
+    })
+}
+
+function buildEconomyMarkdownLines(econRows, opNoun) {
+  return econRows.map((tier) => {
+    const [singularNoun, pluralNoun] = ECONOMY_NOUNS[tier.economyTier] || ['round', 'rounds']
+    const tierNoun = tier.totalSideRounds === 1 ? singularNoun : pluralNoun
+    const dominant = dominantTierSniperLabel(tier.weaponCounts)
+    if (tier.totalSideRounds > 0) {
+      return `- **${tier.label}:** ${tier.buyRatePct}% (${tier.uniqueRounds} of ${tier.totalSideRounds} ${tierNoun})${
+        tier.count > 0 ? ` — ${dominant}` : ''
+      }`
+    }
+    if (tier.count > 0) {
+      return `- **${tier.label}:** — (${tier.uniqueRounds} ${pluralize(tier.uniqueRounds, opNoun)}; tier totals unavailable) — ${dominant}`
+    }
+    return `- **${tier.label}:** — (0 rounds)`
+  })
+}
+
+function buildHoldLines(holds, rounds, weaponFilter = 'ALL') {
   return holds.map(
     (hold) =>
-      `- **${hold.area}:** ${hold.pct}% — ${formatHoldSample(hold, rounds)} · ${formatRoundRefs(hold.rounds)} · Phase split: ${formatPhaseSplit(hold.phases, hold.count)}`,
+      `- **${hold.area}:** ${hold.pct}% — ${formatHoldSample(hold, rounds, weaponFilter)} · ${formatRoundRefs(hold.rounds)} · Phase split: ${formatPhaseSplit(hold.phases, hold.count)}`,
   )
+}
+
+function buildRoundCounterPlayTable(rounds, sniperMap = {}) {
+  const sorted = sortRounds(rounds)
+  if (sorted.length === 0) return ['No rounds match the active filters.']
+  return [
+    '| Round | Sniper | Weapon | Tier | Hold Site | Time | Outcome | Counter-Play |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    ...sorted.map((round) => {
+      const sniperMeta = sniperMap[round.sniperId]
+      const sniperText = sniperMeta
+        ? `${sniperMeta.name} (${sniperMeta.agent})`
+        : round.sniperId || 'Unknown'
+      const weaponText = SNIPER_WEAPON_LABELS[getRoundSniperWeapon(round)] || 'Operator'
+      const tierText = ECONOMY_TIER_LABELS[getRoundEconomyTier(round)] || 'Full Buy'
+      const siteText = round.targetArea || '—'
+      const timeText = formatClock(round.timeSec)
+      const outcomeText = `${formatOutcomeLabel(round.outcome)} (${
+        isScoutedTeamLoss(round) ? 'Team lost' : 'Team won'
+      })`
+      const calloutText = round.counterPlay?.callout || '—'
+      return `| R${round.roundNumber} | ${escapeMdCell(sniperText)} | ${escapeMdCell(
+        weaponText,
+      )} | ${escapeMdCell(tierText)} | ${escapeMdCell(siteText)} | ${timeText} | ${escapeMdCell(
+        outcomeText,
+      )} | ${escapeMdCell(calloutText)} |`
+    }),
+  ]
 }
 
 export function buildBriefFilename(matchData, filters, ext) {
   const opponent = sanitizeSlug(matchData?.meta?.opponentTeam, 'opponent')
   const mapSlug = sanitizeSlug(filters?.map, 'all-maps')
   const sideSlug = sanitizeSlug(filters?.side, 'all-sides')
-  return `parallax-brief-${opponent}-${mapSlug}-${sideSlug}.${ext}`
+  const weaponSlug = !isWildcard(filters?.weaponFilter)
+    ? `-${sanitizeSlug(filters.weaponFilter)}`
+    : ''
+  return `parallax-brief-${opponent}-${mapSlug}-${sideSlug}${weaponSlug}.${ext}`
 }
 
 export function buildFullSeriesFilename(matchData) {
@@ -193,13 +380,19 @@ export function buildFullSeriesMarkdown(matchData) {
     mapNames.push(name.trim())
   })
 
+  const sniperMap = Object.fromEntries(
+    (Array.isArray(matchData?.snipers) ? matchData.snipers : [])
+      .filter((sniper) => sniper?.playerId)
+      .map((sniper) => [sniper.playerId, sniper]),
+  )
+
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
-  const sourceLabel = isSynthetic ? 'SAMPLE DATA' : 'GRID VCT DATA'
+  const sourceLabel = isSynthetic ? 'Sample Match' : 'GRID VCT Data'
 
   const sections = []
   const populatedMaps = new Set()
-  let totalSeriesOpRounds = 0
+  let totalSeriesRounds = 0
 
   for (const mapName of mapNames) {
     for (const side of ['attack', 'defense']) {
@@ -211,35 +404,46 @@ export function buildFullSeriesMarkdown(matchData) {
       if (sectionRounds.length === 0) continue
 
       populatedMaps.add(mapName)
-      totalSeriesOpRounds += sectionRounds.length
+      totalSeriesRounds += sectionRounds.length
 
       const sideLabel = side === 'attack' ? 'Attack' : 'Defense'
       const sectionKpis = getPage3Kpis(matchData, { map: mapName, side })
-      const display = resolveDisplayKpis(sectionKpis, sectionRounds)
+      const display = resolveDisplayKpis(sectionKpis, sectionRounds, 'ALL')
+      const arsenalRows = buildArsenalSummary(matchData, sectionRounds)
+      const econRows = buildEconomyTierSummary(matchData, sectionRounds, mapName, side)
       const holdTendencies = getHoldTendencies(sectionRounds)
       const drops = getFilteredHeroDrops(sectionRounds)
       const counterPlayPlan = getCounterPlayGroups(sectionRounds)
-      const opNoun = getOpRoundNoun(sectionRounds)
+      const opNoun = display.opNoun
 
       sections.push(
         `## ${mapName} — ${sideLabel}`,
         '',
-        `- **Matching Operator Rounds:** ${sectionRounds.length} ${pluralize(sectionRounds.length, opNoun)}`,
+        `- **Weapon Filter:** All Snipers`,
+        `- **Matching Sniper Rounds:** ${sectionRounds.length} ${pluralize(sectionRounds.length, opNoun)}`,
         '',
-        '### Key Metrics',
+        '### Executive KPIs',
         '',
         ...buildKpiTable(display, sectionRounds),
         '',
+        '### Sniper Arsenal Breakdown',
+        '',
+        ...buildArsenalMarkdownLines(arsenalRows, sectionRounds.length, opNoun),
+        '',
+        '### Economy-Tier Buy Rates',
+        '',
+        ...buildEconomyMarkdownLines(econRows, opNoun),
+        '',
         `### Top Hold Positions (from ${sectionRounds.length} ${pluralize(sectionRounds.length, opNoun)})`,
         '',
-        `- **Average contact:** ${formatContactProfileLine(sectionRounds)}`,
-        ...buildHoldLines(holdTendencies, sectionRounds),
-        ...getInsightLines(matchData, sectionRounds).map((line) => `- ${line}`),
+        `- **Average contact:** ${formatContactProfileLine(sectionRounds, 'ALL')}`,
+        ...buildHoldLines(holdTendencies, sectionRounds, 'ALL'),
+        ...getInsightLines(matchData, sectionRounds, 'ALL').map((line) => `- ${line}`),
       )
 
       sections.push(
         '',
-        `### Hero-Drop Events (${formatSample(drops.length, sectionRounds.length, opNoun)})`,
+        `### Hero-Drop Vulnerability (${formatSample(drops.length, sectionRounds.length, opNoun)})`,
         '',
       )
       if (drops.length === 0) {
@@ -257,29 +461,32 @@ export function buildFullSeriesMarkdown(matchData) {
       } else {
         counterPlayPlan.forEach((item) => {
           sections.push(
-            `- **${strategyLabel(item.strategyType)} · ${formatCalloutSample(item, sectionRounds)}:** ${item.callout}`,
+            `- **${strategyLabel(item.strategyType)} · ${formatCalloutSample(item, sectionRounds, 'ALL')}:** ${item.callout}`,
           )
         })
         sections.push('')
       }
+
+      sections.push('### Round-by-Round Counter-Play', '', ...buildRoundCounterPlayTable(sectionRounds, sniperMap), '')
     }
   }
 
   const lines = ['# PARALLAX — FULL SERIES COACH BRIEF']
   if (isSynthetic) {
-    lines.push('> **[SAMPLE DATA]** Generated from synthetic match telemetry.')
+    lines.push('> **[SAMPLE MATCH]** Generated from synthetic match telemetry.')
   }
   lines.push(
     '',
     `- **Opponent:** ${opponent}`,
-    `- **Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
+    `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
+    `- **Scope:** Full Series · All Snipers`,
     `- **Maps Covered:** ${populatedMaps.size > 0 ? [...populatedMaps].join(', ') : 'None'}`,
-    `- **Total Operator Rounds:** ${totalSeriesOpRounds}`,
+    `- **Total Sniper Rounds:** ${totalSeriesRounds}`,
     '',
   )
 
   if (sections.length === 0) {
-    lines.push('No Operator rounds recorded in this series.', '')
+    lines.push('No sniper rounds recorded in this series.', '')
   } else {
     lines.push(...sections)
   }
@@ -304,56 +511,100 @@ export function buildMarkdownBrief(params) {
   const drops = Array.isArray(filteredRounds)
     ? getFilteredHeroDrops(rounds)
     : getFilteredHeroDrops(null, providedHeroDropRounds)
+  const weaponFilter = filters?.weaponFilter || 'ALL'
+  const economyTierFilter = filters?.economyTier || 'ALL'
   const holdTendencies = getHoldTendencies(rounds)
   const counterPlayPlan = getCounterPlayGroups(rounds)
-  const opNoun = getOpRoundNoun(rounds)
+  const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
-  const mapLabel = filters?.map && normalized(filters.map) !== 'all' ? filters.map : 'All Maps'
+  const mapLabel = !isWildcard(filters?.map) ? filters.map : 'All Maps'
   const sideLabel =
-    filters?.side && normalized(filters.side) !== 'all'
+    filters?.side && !isWildcard(filters.side)
       ? `${filters.side.charAt(0).toUpperCase()}${filters.side.slice(1)}`
       : 'Both Sides'
-  const phaseLabel =
-    filters?.phase && normalized(filters.phase) !== 'all' ? filters.phase : 'All Phases'
-  const economyLabel =
-    filters?.economy && normalized(filters.economy) !== 'all' ? filters.economy : 'All Economy'
+  const weaponFilterLabel = formatWeaponFilterLabel(weaponFilter)
+  const economyTierLabel = formatEconomyTierFilterLabel(economyTierFilter)
+  const phaseLabel = !isWildcard(filters?.phase) ? formatPhaseLabel(filters.phase) : 'All Phases'
+  const buyTypeLabel = !isWildcard(filters?.economy)
+    ? normalized(filters.economy) === 'hero-drop'
+      ? 'Hero-Drop'
+      : 'Standard Buy'
+    : 'All Buy Types'
   const sniperLabel =
-    filters?.sniperId && normalized(filters.sniperId) !== 'all'
+    filters?.sniperId && !isWildcard(filters.sniperId)
       ? sniperMap[filters.sniperId]?.name || filters.sniperId
-      : 'All Snipers'
+      : 'All Players'
 
-  const display = resolveDisplayKpis(kpis, rounds)
-  const sourceLabel = isSynthetic ? 'SAMPLE DATA' : 'GRID VCT DATA'
+  const display = resolveDisplayKpis(kpis, rounds, weaponFilter)
+  const sourceLabel = isSynthetic ? 'Sample Match' : 'GRID VCT Data'
+  const arsenalRows = buildArsenalSummary(matchData, rounds)
+  const econRows = buildEconomyTierSummary(
+    matchData,
+    rounds,
+    filters?.map || 'ALL',
+    filters?.side || 'ALL',
+  )
+
+  const takeaways = generateTakeaways({
+    matchData,
+    filters,
+    filteredRounds: rounds,
+    kpis,
+    opNoun,
+  })
 
   const lines = [`# ${opponent} — ${mapLabel} · ${sideLabel}`]
   if (isSynthetic) {
-    lines.push('> **[SAMPLE DATA]** Generated from synthetic match telemetry.')
+    lines.push('> **[SAMPLE MATCH]** Generated from synthetic match telemetry.')
   }
   lines.push(
     '',
     '## Scope',
-    `- **Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
+    `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
     `- **Map / Side:** ${mapLabel} · ${sideLabel}`,
-    `- **Active Filters:** ${sniperLabel} · ${phaseLabel} · ${economyLabel}`,
-    `- **Matching Operator Rounds:** ${rounds.length} ${pluralize(rounds.length, opNoun)}`,
+    `- **Weapon Filter:** ${weaponFilterLabel}`,
+    `- **Economy Tier:** ${economyTierLabel}`,
+    `- **Active Filters:** ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel}`,
+    `- **Matching Rounds:** ${rounds.length} ${pluralize(rounds.length, opNoun)}`,
     '',
-    '## Key Metrics',
+    '## Executive KPIs',
     '',
     ...buildKpiTable(display, rounds),
     '',
-    `## Hold Positions (from ${rounds.length} ${pluralize(rounds.length, opNoun)})`,
+    '## Key Takeaways',
     '',
-    `- **Average contact:** ${formatContactProfileLine(rounds)}`,
+    ...(takeaways.length > 0
+      ? takeaways.map((item) => {
+          const refs = item.rounds?.length > 0 ? ` (${formatRoundRefs(item.rounds)})` : ''
+          return `- **${item.category} (${item.evidenceLabel}):** ${item.text}${refs}`
+        })
+      : ['- No sniper rounds match the current filters.']),
+    '',
+    '## Sniper Arsenal Breakdown',
+    '',
+    ...buildArsenalMarkdownLines(arsenalRows, rounds.length, opNoun),
+    '',
+    '## Economy-Tier Buy Rates',
+    '',
+    ...buildEconomyMarkdownLines(econRows, opNoun),
+    '',
+    `## Top Hold Positions (from ${rounds.length} ${pluralize(rounds.length, opNoun)})`,
+    '',
+    `- **Average contact:** ${formatContactProfileLine(rounds, weaponFilter)}`,
   )
 
   if (holdTendencies.length === 0) {
-    lines.push('- No Operator hold positions match the current filters.')
+    lines.push('- No sniper hold positions match the current filters.')
   } else {
-    lines.push(...buildHoldLines(holdTendencies, rounds))
-    lines.push(...getInsightLines(matchData, rounds).map((line) => `- ${line}`))
+    lines.push(...buildHoldLines(holdTendencies, rounds, weaponFilter))
+    lines.push(...getInsightLines(matchData, rounds, weaponFilter).map((line) => `- ${line}`))
   }
-  lines.push('', `## Hero-Drop Summary (${formatSample(drops.length, rounds.length, opNoun)})`, '')
+  lines.push(
+    '',
+    `## Hero-Drop Vulnerability & Weak Anchor Callout (${formatSample(drops.length, rounds.length, opNoun)})`,
+    '',
+  )
 
   if (drops.length === 0) {
     lines.push('No Hero-Drop events match the current filters.', '')
@@ -370,11 +621,13 @@ export function buildMarkdownBrief(params) {
   } else {
     counterPlayPlan.forEach((item) => {
       lines.push(
-        `- **${strategyLabel(item.strategyType)} · ${formatCalloutSample(item, rounds)}:** ${item.callout}`,
+        `- **${strategyLabel(item.strategyType)} · ${formatCalloutSample(item, rounds, weaponFilter)}:** ${item.callout}`,
       )
     })
     lines.push('')
   }
+
+  lines.push('## Round-by-Round Counter-Play', '', ...buildRoundCounterPlayTable(rounds, sniperMap), '')
 
   lines.push(
     '---',
@@ -472,8 +725,7 @@ function loadLocalImage(url) {
   })
 }
 
-// Exact lowercase Page 3 navbar wave SVG scaled cleanly to ~20px header height
-function drawBrandWave(ctx, x, y, scale = 0.84) {
+function drawBrandWave(ctx, x, y, scale = 0.92) {
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(scale, scale)
@@ -515,7 +767,6 @@ function drawCircularPortrait(ctx, image, x, y, size, agent) {
   ctx.fillStyle = '#0F253A'
   ctx.fillRect(x, y, size, size)
   if (image) {
-    // Match Page 3 object-cover object-top scale-110 framing so faces read crisply
     const zoom = 1.12
     const srcSize = Math.min(image.width, image.height) / zoom
     const sx = (image.width - srcSize) / 2
@@ -528,7 +779,7 @@ function drawCircularPortrait(ctx, image, x, y, size, agent) {
         .slice(0, 2)
         .toUpperCase() || '?'
     ctx.fillStyle = '#D3E4F8'
-    ctx.font = '700 11px "Manrope", system-ui, sans-serif'
+    ctx.font = `700 12px ${UI_FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(initials, x + size / 2, y + size / 2)
@@ -540,7 +791,7 @@ function drawCircularPortrait(ctx, image, x, y, size, agent) {
   ctx.beginPath()
   ctx.arc(x + size / 2, y + size / 2, size / 2 - 0.5, 0, Math.PI * 2)
   ctx.strokeStyle = 'rgba(251, 191, 36, 0.55)'
-  ctx.lineWidth = 1.25
+  ctx.lineWidth = 1.4
   ctx.stroke()
 }
 
@@ -553,7 +804,7 @@ function drawWeaponAsset(ctx, image, boxX, boxY, boxW, boxH, fallback, { flipX =
     const drawY = boxY + (boxH - drawH) / 2
 
     ctx.save()
-    ctx.globalAlpha = 0.92
+    ctx.globalAlpha = 0.94
     if (flipX) {
       ctx.translate(drawX + drawW / 2, drawY + drawH / 2)
       ctx.scale(-1, 1)
@@ -564,7 +815,7 @@ function drawWeaponAsset(ctx, image, boxX, boxY, boxW, boxH, fallback, { flipX =
     ctx.restore()
   } else {
     ctx.fillStyle = '#9FB2C5'
-    ctx.font = '600 8px "Manrope", system-ui, -apple-system, sans-serif'
+    ctx.font = `600 9px ${UI_FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText(
@@ -619,9 +870,11 @@ export async function renderPngBriefBlob(params) {
   const drops = Array.isArray(filteredRounds)
     ? getFilteredHeroDrops(rounds)
     : getFilteredHeroDrops(null, providedHeroDropRounds)
+  const weaponFilter = filters?.weaponFilter || 'ALL'
+  const economyTierFilter = filters?.economyTier || 'ALL'
   const holdTendencies = getHoldTendencies(rounds)
   const counterPlayPlan = getCounterPlayGroups(rounds)
-  const opNoun = getOpRoundNoun(rounds)
+  const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const opCountLabel = `${rounds.length} ${pluralize(rounds.length, opNoun).toUpperCase()}`
   const sniperMap =
     params.sniperMap ||
@@ -632,34 +885,52 @@ export async function renderPngBriefBlob(params) {
     )
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
-  const mapLabel = filters?.map && normalized(filters.map) !== 'all' ? filters.map : 'All Maps'
+  const mapLabel = !isWildcard(filters?.map) ? filters.map : 'All Maps'
   const sideLabel =
-    filters?.side && normalized(filters.side) !== 'all'
+    filters?.side && !isWildcard(filters.side)
       ? `${filters.side.charAt(0).toUpperCase()}${filters.side.slice(1)}`
       : 'Both Sides'
+  const weaponFilterLabel = formatWeaponFilterLabel(weaponFilter)
+  const economyTierLabel = formatEconomyTierFilterLabel(economyTierFilter)
   const sniperLabel =
-    filters?.sniperId && normalized(filters.sniperId) !== 'all'
+    filters?.sniperId && !isWildcard(filters.sniperId)
       ? sniperMap[filters.sniperId]?.name || filters.sniperId
-      : 'All Snipers'
-  const phaseLabel =
-    filters?.phase && normalized(filters.phase) !== 'all' ? filters.phase : 'All Phases'
-  const economyLabel =
-    filters?.economy && normalized(filters.economy) !== 'all' ? filters.economy : 'All Economy'
+      : 'All Players'
+  const phaseLabel = !isWildcard(filters?.phase) ? formatPhaseLabel(filters.phase) : 'All Phases'
+  const buyTypeLabel = !isWildcard(filters?.economy)
+    ? normalized(filters.economy) === 'hero-drop'
+      ? 'Hero-Drop'
+      : 'Standard Buy'
+    : 'All Buy Types'
+
   const headline = `${opponent} · ${mapLabel} · ${sideLabel}`
-  const scopeText = `SCOPE · ${sniperLabel} · ${phaseLabel} · ${economyLabel} · ${opCountLabel} MATCHED · SOURCE ${formatRoundRefs(sortRounds(rounds))}`
-  const sourceLabel = isSynthetic ? 'SAMPLE DATA' : 'GRID VCT DATA'
-  const display = resolveDisplayKpis(kpis, rounds)
+  const scopeText = `Scope: ${weaponFilterLabel} · ${economyTierLabel} · ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel} · ${rounds.length} ${pluralize(
+    rounds.length,
+    opNoun,
+  )} · Source rounds: ${formatRoundRefs(sortRounds(rounds))}`
+  const sourceBadge = isSynthetic ? 'SAMPLE MATCH' : 'GRID VCT DATA'
+  const weaponBadge = weaponFilterLabel.toUpperCase()
+
+  const display = resolveDisplayKpis(kpis, rounds, weaponFilter)
   const kpiItems = [
     { label: 'BUY RATE', value: display.buyRate, sub: display.buyRateSub, color: '#FFFFFF' },
-    { label: 'DUEL WIN', value: display.duelWin, sub: display.duelWinSub, color: '#6BF0CC' },
+    { label: 'DUEL WIN', value: display.duelWin, sub: display.duelWinSub, color: '#5EEAD4' },
     { label: 'AVG KILLS', value: display.avgKills, sub: display.avgKillsSub, color: '#FFFFFF' },
     {
-      label: 'OP-DEATH LOSS',
+      label: display.deathLossTitle.toUpperCase(),
       value: display.opDeathLoss,
       sub: display.opDeathLossSub,
       color: display.lossHigh ? '#F87171' : '#FFFFFF',
     },
   ]
+
+  const arsenalRows = buildArsenalSummary(matchData, rounds)
+  const econRows = buildEconomyTierSummary(
+    matchData,
+    rounds,
+    filters?.map || 'ALL',
+    filters?.side || 'ALL',
+  )
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready
@@ -682,47 +953,51 @@ export async function renderPngBriefBlob(params) {
     }),
   )
 
-  const W = 1200
+  // Clean 1600x900 base canvas at 2x Retina DPI (3200px wide, expands vertically cleanly if needed)
+  const W = 1600
+  const minH = 900
   const scale = 2
-  const padding = 56
+  const padding = 64
   const contentWidth = W - padding * 2
-  const columnGap = 48
+  const columnGap = 56
   const columnWidth = (contentWidth - columnGap) / 2
   const leftX = padding
   const rightX = leftX + columnWidth + columnGap
 
   const canvas = document.createElement('canvas')
   canvas.width = W * scale
-  canvas.height = 675 * scale
+  canvas.height = minH * scale
   let ctx = canvas.getContext('2d')
 
-  const headlineFont = '800 32px "Outfit", system-ui, -apple-system, sans-serif'
-  const scopeFont = '500 12px "Manrope", system-ui, -apple-system, sans-serif'
-  const holdLabelFont = '700 14px "Manrope", system-ui, sans-serif'
-  const holdMetaFont = '500 12px "Manrope", system-ui, sans-serif'
-  const calloutFont = '500 13px "Manrope", system-ui, sans-serif'
-  const calloutMetaFont = '600 10px "Manrope", system-ui, -apple-system, sans-serif'
+  const headlineFont = `800 38px ${UI_FONT_FAMILY}`
+  const scopeFont = `500 13.5px ${UI_FONT_FAMILY}`
+  const holdLabelFont = `700 15px ${UI_FONT_FAMILY}`
+  const holdMetaFont = `500 13px ${UI_FONT_FAMILY}`
+  const calloutFont = `500 14px ${UI_FONT_FAMILY}`
+  const calloutMetaFont = `600 11px ${UI_FONT_FAMILY}`
 
   ctx.font = headlineFont
   const headlineLines = wrapCanvasLines(ctx, headline, contentWidth)
   ctx.font = scopeFont
   const scopeLines = wrapCanvasLines(ctx, scopeText, contentWidth)
 
-  const holdBarOffsetY = 6
-  const holdBarHeight = 5
-  const holdBarToPhaseGap = 22
-  const holdPhaseLineHeight = 16
-  const holdRowBottomPad = 14
+  const holdBarOffsetY = 8
+  const holdBarHeight = 6
+  const holdBarToPhaseGap = 24
+  const holdPhaseLineHeight = 18
+  const holdRowBottomPad = 16
 
   const holdRows = holdTendencies.map((tendency) => {
     ctx.font = holdLabelFont
-    const areaLines = wrapCanvasLines(ctx, tendency.area, columnWidth - 68)
+    const areaLines = wrapCanvasLines(ctx, tendency.area, columnWidth - 84)
     ctx.font = holdMetaFont
+    const sampleText = `${formatHoldSample(tendency, rounds, weaponFilter)} · ${formatRoundRefs(tendency.rounds)}`
     const phaseText = `Phase split · ${formatPhaseSplit(tendency.phases, tendency.count)}`
-    const phaseLines = wrapCanvasLines(ctx, phaseText, columnWidth)
-    const areaHeight = areaLines.length * 18
-    const sampleText = `${formatHoldSample(tendency, rounds)} · ${formatRoundRefs(tendency.rounds)}`
-    phaseLines.unshift(...wrapCanvasLines(ctx, sampleText, columnWidth))
+    const phaseLines = [
+      ...wrapCanvasLines(ctx, sampleText, columnWidth),
+      ...wrapCanvasLines(ctx, phaseText, columnWidth),
+    ]
+    const areaHeight = areaLines.length * 20
     return {
       ...tendency,
       areaLines,
@@ -742,49 +1017,57 @@ export async function renderPngBriefBlob(params) {
   const insightLines =
     holdRows.length === 0
       ? []
-      : getInsightLines(matchData, rounds).flatMap((line) => wrapCanvasLines(ctx, line, columnWidth))
-  const insightHeight = insightLines.length * holdPhaseLineHeight + 12
+      : getInsightLines(matchData, rounds, weaponFilter).flatMap((line) =>
+          wrapCanvasLines(ctx, line, columnWidth),
+        )
+  const insightHeight = insightLines.length * holdPhaseLineHeight + 16
 
   const holdBodyHeight =
     holdRows.length === 0
-      ? 48
+      ? 56
       : holdRows.reduce((total, row) => total + row.height, 0) + insightHeight
 
   const calloutRows = counterPlayPlan.map((item) => {
-    const meta = `${strategyLabel(item.strategyType).toUpperCase()} · ${formatSample(item.rounds.length, rounds.length, opNoun).toUpperCase()} · ${formatRoundRefs(item.rounds)}`
+    const meta = `${strategyLabel(item.strategyType).toUpperCase()} · ${formatSample(
+      item.rounds.length,
+      rounds.length,
+      opNoun,
+    ).toUpperCase()} · ${formatRoundRefs(item.rounds)}`
     ctx.font = calloutMetaFont
-    const metaLines = wrapCanvasLines(ctx, meta, columnWidth - 16)
+    const metaLines = wrapCanvasLines(ctx, meta, columnWidth - 18)
     ctx.font = calloutFont
-    const textLines = wrapCanvasLines(ctx, item.callout, columnWidth - 16)
+    const textLines = wrapCanvasLines(ctx, item.callout, columnWidth - 18)
     return {
       ...item,
       metaLines,
       textLines,
-      height: metaLines.length * 14 + textLines.length * 18 + 16,
+      height: metaLines.length * 16 + textLines.length * 20 + 18,
     }
   })
 
-  const dropRowHeight = 58
-  const heroBlockHeight = drops.length > 0 ? drops.length * dropRowHeight : 34
+  const dropRowHeight = 64
+  const heroBlockHeight = drops.length > 0 ? drops.length * dropRowHeight : 40
   const calloutBlockHeight =
-    calloutRows.length > 0 ? calloutRows.reduce((total, item) => total + item.height, 0) : 34
-  const bodyHeight = Math.max(66 + holdBodyHeight + 18, 72 + heroBlockHeight + calloutBlockHeight + 20)
+    calloutRows.length > 0 ? calloutRows.reduce((total, item) => total + item.height, 0) : 40
+  const bodyHeight = Math.max(76 + holdBodyHeight + 20, 86 + heroBlockHeight + calloutBlockHeight + 24)
 
-  const headerRuleY = 78
-  const headlineTop = 94
-  const scopeTop = headlineTop + headlineLines.length * 38 + 8
-  const kpiTop = scopeTop + scopeLines.length * 17 + 22
-  const kpiHeight = 108
-  const bodyTop = kpiTop + kpiHeight + 32
-  const footerY = bodyTop + bodyHeight + 34
-  const logicalHeight = Math.max(675, footerY + 36)
+  const headerRuleY = 84
+  const headlineTop = 104
+  const scopeTop = headlineTop + headlineLines.length * 44 + 8
+  const kpiTop = scopeTop + scopeLines.length * 20 + 22
+  const kpiHeight = 114
+  const arsenalTop = kpiTop + kpiHeight + 26
+  const arsenalHeight = 96
+  const bodyTop = arsenalTop + arsenalHeight + 30
+  const footerY = bodyTop + bodyHeight + 38
+  const logicalHeight = Math.max(minH, footerY + 42)
 
   canvas.width = W * scale
   canvas.height = logicalHeight * scale
   ctx = canvas.getContext('2d')
   ctx.scale(scale, scale)
 
-  // Deep underwater navy editorial backdrop
+  // Deep underwater navy backdrop matching Page 3
   const background = ctx.createLinearGradient(0, 0, W, logicalHeight)
   background.addColorStop(0, '#04101E')
   background.addColorStop(0.6, '#061526')
@@ -792,78 +1075,187 @@ export async function renderPngBriefBlob(params) {
   ctx.fillStyle = background
   ctx.fillRect(0, 0, W, logicalHeight)
 
-  // Subtle top-right ocean light falloff
-  const oceanGlow = ctx.createRadialGradient(W * 0.9, -40, 20, W * 0.9, -40, 520)
+  const oceanGlow = ctx.createRadialGradient(W * 0.9, -40, 20, W * 0.9, -40, 680)
   oceanGlow.addColorStop(0, 'rgba(62, 206, 236, 0.14)')
   oceanGlow.addColorStop(0.55, 'rgba(14, 73, 123, 0.08)')
   oceanGlow.addColorStop(1, 'rgba(4, 16, 30, 0)')
   ctx.fillStyle = oceanGlow
   ctx.fillRect(0, 0, W, logicalHeight)
 
-  // Crisp left accent edge
+  // Left accent edge
   const edgeRail = ctx.createLinearGradient(0, 0, 0, logicalHeight)
   edgeRail.addColorStop(0, '#6BF0CC')
   edgeRail.addColorStop(0.45, '#1F4C86')
   edgeRail.addColorStop(1, '#0B2444')
   ctx.fillStyle = edgeRail
-  ctx.fillRect(0, 0, 4, logicalHeight)
+  ctx.fillRect(0, 0, 5, logicalHeight)
 
-  // Compact Page 3 brand mark (lowercase parallax + wave SVG, ~20px height)
+  // Header brand wordmark + twin wave (clean geometric sans-serif)
   ctx.fillStyle = '#FFFFFF'
-  ctx.font = '600 19px "Syne", system-ui, sans-serif'
+  ctx.font = `700 22px ${UI_FONT_FAMILY}`
   const wordmark = 'parallax'
   const wordmarkX = padding
-  const wordmarkY = 55
+  const wordmarkY = 54
   ctx.fillText(wordmark, wordmarkX, wordmarkY)
-  drawBrandWave(ctx, wordmarkX + ctx.measureText(wordmark).width + 7, 43, 0.84)
+  drawBrandWave(ctx, wordmarkX + ctx.measureText(wordmark).width + 8, 41, 0.94)
 
-  // Dynamic source pill top-right
-  ctx.font = '600 10px "Manrope", system-ui, -apple-system, sans-serif'
-  const sourceWidth = ctx.measureText(sourceLabel).width + 22
+  // Header right badges: Weapon Filter badge + Source badge
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  const sourceWidth = ctx.measureText(sourceBadge).width + 24
   const sourceX = W - padding - sourceWidth
-  drawRoundedRect(ctx, sourceX, 36, sourceWidth, 24, 4)
+  drawRoundedRect(ctx, sourceX, 34, sourceWidth, 26, 5)
   ctx.fillStyle = isSynthetic ? 'rgba(14, 73, 123, 0.48)' : 'rgba(0, 107, 88, 0.25)'
   ctx.fill()
   ctx.strokeStyle = isSynthetic ? 'rgba(160, 202, 255, 0.4)' : 'rgba(107, 240, 204, 0.48)'
   ctx.lineWidth = 1
   ctx.stroke()
   ctx.fillStyle = isSynthetic ? '#A0CAFF' : '#6BF0CC'
-  ctx.fillText(sourceLabel, sourceX + 11, 51.5)
+  ctx.fillText(sourceBadge, sourceX + 12, 51)
+
+  const weaponWidth = ctx.measureText(weaponBadge).width + 24
+  const weaponX = sourceX - 12 - weaponWidth
+  drawRoundedRect(ctx, weaponX, 34, weaponWidth, 26, 5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.05)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.fillStyle = '#D3E4F8'
+  ctx.fillText(weaponBadge, weaponX + 12, 51)
 
   drawHairline(ctx, padding, headerRuleY, W - padding, headerRuleY)
 
-  // Dominant 32px bold match headline + subtle filter subtitle
+  // Headline + Scope subtitle
   ctx.fillStyle = '#FFFFFF'
   ctx.font = headlineFont
   headlineLines.forEach((line, index) =>
-    ctx.fillText(line, padding, headlineTop + (index + 1) * 38),
+    ctx.fillText(line, padding, headlineTop + (index + 1) * 44 - 6),
   )
   ctx.fillStyle = '#9FB2C5'
   ctx.font = scopeFont
   scopeLines.forEach((line, index) =>
-    ctx.fillText(line, padding, scopeTop + (index + 1) * 17),
+    ctx.fillText(line, padding, scopeTop + (index + 1) * 20 - 4),
   )
 
-  // 4-column hairline KPI strip with large tabular numerals & exact denominators
+  // 4-Column KPI Strip
   drawHairline(ctx, padding, kpiTop, W - padding, kpiTop)
   drawHairline(ctx, padding, kpiTop + kpiHeight, W - padding, kpiTop + kpiHeight)
   const kpiWidth = contentWidth / kpiItems.length
   kpiItems.forEach((item, index) => {
     const x = padding + index * kpiWidth
-    const insetX = index === 0 ? 0 : 20
+    const insetX = index === 0 ? 0 : 24
+    const maxCellW = kpiWidth - insetX - 16
     if (index > 0) drawHairline(ctx, x, kpiTop + 14, x, kpiTop + kpiHeight - 14)
 
     ctx.fillStyle = '#9FB2C5'
-    ctx.font = '600 11px "Manrope", system-ui, -apple-system, sans-serif'
-    ctx.fillText(item.label, x + insetX, kpiTop + 26)
+    ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
+    ctx.fillText(getClippedSingleLine(ctx, item.label, maxCellW), x + insetX, kpiTop + 28)
 
     ctx.fillStyle = item.color
-    ctx.font = '700 38px "Outfit", system-ui, sans-serif'
-    ctx.fillText(item.value, x + insetX, kpiTop + 69)
+    ctx.font = `700 40px ${UI_FONT_FAMILY}`
+    ctx.fillText(getClippedSingleLine(ctx, item.value, maxCellW), x + insetX, kpiTop + 74)
 
-    ctx.fillStyle = 'rgba(159, 178, 197, 0.85)'
-    ctx.font = '400 11px "Manrope", system-ui, -apple-system, sans-serif'
-    ctx.fillText(item.sub, x + insetX, kpiTop + 92)
+    ctx.fillStyle = 'rgba(159, 178, 197, 0.88)'
+    ctx.font = `500 12px ${UI_FONT_FAMILY}`
+    ctx.fillText(getClippedSingleLine(ctx, item.sub, maxCellW), x + insetX, kpiTop + 98)
+  })
+
+  // Compact Band: Left = Sniper Arsenal Mix bar (Op / Outlaw / Marshal / Ult), Right = Economy Tier Buy Rates
+  drawHairline(ctx, W / 2, arsenalTop, W / 2, arsenalTop + arsenalHeight - 14)
+  drawHairline(ctx, padding, arsenalTop + arsenalHeight, W - padding, arsenalTop + arsenalHeight)
+
+  ctx.fillStyle = '#5EEAD4'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('SNIPER ARSENAL MIX', leftX, arsenalTop + 14)
+
+  const barY = arsenalTop + 28
+  const barH = 10
+  drawRoundedRect(ctx, leftX, barY, columnWidth, barH, 5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.fill()
+
+  if (rounds.length > 0) {
+    let segX = leftX
+    const activeSegs = arsenalRows.filter((row) => row.count > 0)
+    ctx.save()
+    drawRoundedRect(ctx, leftX, barY, columnWidth, barH, 5)
+    ctx.clip()
+    activeSegs.forEach((seg, idx) => {
+      const w = (seg.count / rounds.length) * columnWidth
+      ctx.fillStyle = WEAPON_COLORS[seg.weapon] || '#5EEAD4'
+      ctx.fillRect(segX, barY, w - (idx < activeSegs.length - 1 ? 2 : 0), barH)
+      segX += w
+    })
+    ctx.restore()
+  }
+
+  const arsenalCellW = columnWidth / 4
+  arsenalRows.forEach((row, idx) => {
+    const cx = leftX + idx * arsenalCellW
+    const cy = arsenalTop + 58
+    ctx.fillStyle = WEAPON_COLORS[row.weapon] || '#5EEAD4'
+    ctx.beginPath()
+    ctx.arc(cx + 5, cy - 4, 4, 0, Math.PI * 2)
+    ctx.fill()
+
+    const shortLabel = WEAPON_SHORT_LABELS[row.weapon] || row.label
+    ctx.fillStyle = row.count > 0 ? '#E7F2FF' : '#6E849C'
+    ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
+    const txt = `${shortLabel} ${row.count} (${rounds.length > 0 ? `${row.sharePct}%` : '0%'})`
+    ctx.fillText(getClippedSingleLine(ctx, txt, arsenalCellW - 18), cx + 14, cy)
+
+    ctx.fillStyle = '#8EA4BE'
+    ctx.font = `400 11px ${UI_FONT_FAMILY}`
+    const sub =
+      row.count > 0 && row.duelsFought > 0
+        ? `${row.duelWinPct}% win`
+        : row.count > 0
+          ? `${row.totalKills}k`
+          : '0 rds'
+    ctx.fillText(sub, cx + 14, cy + 17)
+  })
+
+  // Right half of compact band: Economy Tier Buy Rates (Full Buy / Force / Bonus / Eco)
+  ctx.fillStyle = '#38BDF8'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('BUY RATE BY ECONOMY TIER', rightX, arsenalTop + 14)
+
+  const tierCellGap = 14
+  const tierCellW = (columnWidth - tierCellGap * 3) / 4
+  econRows.forEach((tier, idx) => {
+    const tx = rightX + idx * (tierCellW + tierCellGap)
+    const ty = arsenalTop + 34
+    const hasPlayed = tier.totalSideRounds > 0
+    const pctText = hasPlayed ? `${tier.buyRatePct}%` : '—'
+    const fillRatio = hasPlayed ? Math.max(0, Math.min(1, tier.buyRatePct / 100)) : 0
+
+    ctx.fillStyle = '#D3E4F8'
+    ctx.font = `600 12px ${UI_FONT_FAMILY}`
+    ctx.fillText(tier.label, tx, ty)
+
+    ctx.fillStyle = hasPlayed && tier.buyRatePct > 0 ? '#5EEAD4' : '#8EA4BE'
+    ctx.font = `700 12.5px ${UI_FONT_FAMILY}`
+    ctx.textAlign = 'right'
+    ctx.fillText(pctText, tx + tierCellW, ty)
+    ctx.textAlign = 'start'
+
+    drawRoundedRect(ctx, tx, ty + 8, tierCellW, 5, 2.5)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)'
+    ctx.fill()
+    if (fillRatio > 0) {
+      drawRoundedRect(ctx, tx, ty + 8, Math.max(6, tierCellW * fillRatio), 5, 2.5)
+      ctx.fillStyle = '#5EEAD4'
+      ctx.fill()
+    }
+
+    ctx.fillStyle = '#8EA4BE'
+    ctx.font = `400 11px ${UI_FONT_FAMILY}`
+    const subText = hasPlayed
+      ? `${tier.uniqueRounds} of ${tier.totalSideRounds} rds`
+      : tier.count > 0
+        ? `${tier.uniqueRounds} ${pluralize(tier.uniqueRounds, 'rd')}`
+        : '0 rounds'
+    ctx.fillText(getClippedSingleLine(ctx, subText, tierCellW), tx, ty + 30)
   })
 
   // 2-Column Editorial Body
@@ -871,45 +1263,49 @@ export async function renderPngBriefBlob(params) {
 
   // Left Column: Hold Tendencies + avg contact time & phase split
   ctx.fillStyle = '#6BF0CC'
-  ctx.font = '600 11px "Manrope", system-ui, -apple-system, sans-serif'
+  ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
   ctx.fillText(`TOP HOLD POSITIONS · FROM ${opCountLabel}`, leftX, bodyTop + 14)
 
   ctx.fillStyle = '#FBBF24'
-  ctx.font = '600 12px "Manrope", system-ui, -apple-system, sans-serif'
+  ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
   ctx.fillText(
-    getClippedSingleLine(ctx, `AVG CONTACT · ${formatContactProfileLine(rounds)}`, columnWidth),
+    getClippedSingleLine(
+      ctx,
+      `AVG CONTACT · ${formatContactProfileLine(rounds, weaponFilter)}`,
+      columnWidth,
+    ),
     leftX,
     bodyTop + 42,
   )
 
-  let holdY = bodyTop + 66
+  let holdY = bodyTop + 68
   if (holdRows.length === 0) {
     drawWrappedText(
       ctx,
-      wrapCanvasLines(ctx, 'No Operator hold positions match the current filters.', columnWidth),
+      wrapCanvasLines(ctx, 'No sniper hold positions match the current filters.', columnWidth),
       leftX,
-      holdY + 16,
-      20,
+      holdY + 18,
+      22,
       '#9FB2C5',
-      '500 14px "Manrope", system-ui, sans-serif',
+      `500 14px ${UI_FONT_FAMILY}`,
     )
   } else {
     holdRows.forEach((row, index) => {
-      drawWrappedText(ctx, row.areaLines, leftX, holdY + 15, 18, '#E7F2FF', holdLabelFont)
+      drawWrappedText(ctx, row.areaLines, leftX, holdY + 16, 20, '#E7F2FF', holdLabelFont)
 
       ctx.fillStyle = '#6BF0CC'
-      ctx.font = '700 13px "Manrope", system-ui, -apple-system, sans-serif'
+      ctx.font = `700 14px ${UI_FONT_FAMILY}`
       ctx.textAlign = 'right'
-      ctx.fillText(`${row.pct}%`, leftX + columnWidth, holdY + 15)
+      ctx.fillText(`${row.pct}%`, leftX + columnWidth, holdY + 16)
       ctx.textAlign = 'start'
 
-      const barY = holdY + row.areaHeight + holdBarOffsetY
+      const barYPos = holdY + row.areaHeight + holdBarOffsetY
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
-      ctx.fillRect(leftX, barY, columnWidth, holdBarHeight)
+      ctx.fillRect(leftX, barYPos, columnWidth, holdBarHeight)
       ctx.fillStyle = '#6BF0CC'
       ctx.fillRect(
         leftX,
-        barY,
+        barYPos,
         (columnWidth * Math.max(0, Math.min(100, row.pct))) / 100,
         holdBarHeight,
       )
@@ -918,7 +1314,7 @@ export async function renderPngBriefBlob(params) {
         ctx,
         row.phaseLines,
         leftX,
-        barY + holdBarHeight + holdBarToPhaseGap,
+        barYPos + holdBarHeight + holdBarToPhaseGap,
         holdPhaseLineHeight,
         '#9FB2C5',
         holdMetaFont,
@@ -933,28 +1329,28 @@ export async function renderPngBriefBlob(params) {
       ctx,
       insightLines,
       leftX,
-      holdY + 14,
+      holdY + 16,
       holdPhaseLineHeight,
       '#E7F2FF',
       holdMetaFont,
     )
   }
 
-  // Right Column: Hero-Drop Rows (portraits + weapon swap silhouettes) + Counter-Play Callouts
+  // Right Column: Hero-Drop Vulnerability + Counter-Play Callouts
   ctx.fillStyle = '#FBBF24'
-  ctx.font = '600 11px "Manrope", system-ui, -apple-system, sans-serif'
+  ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
   ctx.fillText(
     `HERO-DROPS · ${formatSample(drops.length, rounds.length, opNoun).toUpperCase()}`,
     rightX,
     bodyTop + 14,
   )
 
-  let heroY = bodyTop + 34
+  let heroY = bodyTop + 36
   if (drops.length === 0) {
     ctx.fillStyle = '#9FB2C5'
-    ctx.font = '500 13px "Manrope", system-ui, sans-serif'
-    ctx.fillText('No Hero-Drop events match the current filters.', rightX, heroY + 16)
-    heroY += 34
+    ctx.font = `500 13.5px ${UI_FONT_FAMILY}`
+    ctx.fillText('No Hero-Drop events match the current filters.', rightX, heroY + 18)
+    heroY += 40
   } else {
     drops.forEach((round, index) => {
       const drop = round.heroDrop
@@ -963,44 +1359,44 @@ export async function renderPngBriefBlob(params) {
       const droppedName = drop.droppedWeapon || 'Operator'
       const keptName = drop.keptWeapon || 'Classic'
 
-      drawCircularPortrait(ctx, visual.portrait, rightX, rowY + 6, 36, drop.dropperAgent)
+      drawCircularPortrait(ctx, visual.portrait, rightX, rowY + 6, 40, drop.dropperAgent)
 
-      const textMaxW = columnWidth - 47 - 156
+      const droppedBoxW = 74
+      const keptBoxW = isLargerWeapon(keptName) ? 62 : 44
+      const arrowGap = 24
+      const swapTotalW = droppedBoxW + arrowGap + keptBoxW
+      const textMaxW = columnWidth - 54 - swapTotalW - 14
+
       ctx.fillStyle = '#E7F2FF'
-      ctx.font = '600 13px "Manrope", system-ui, sans-serif'
+      ctx.font = `600 14px ${UI_FONT_FAMILY}`
       ctx.fillText(
         getClippedSingleLine(
           ctx,
           `R${round.roundNumber} · ${drop.dropperName || 'Unknown'} (${drop.dropperAgent || 'Agent'})`,
           textMaxW,
         ),
-        rightX + 47,
-        rowY + 21,
+        rightX + 54,
+        rowY + 23,
       )
       ctx.fillStyle = '#9FB2C5'
-      ctx.font = '400 11px "Manrope", system-ui, sans-serif'
+      ctx.font = `400 12px ${UI_FONT_FAMILY}`
       ctx.fillText(
         getClippedSingleLine(ctx, `Anchors ${drop.dropperArea || 'area unavailable'}`, textMaxW),
-        rightX + 47,
-        rowY + 38,
+        rightX + 54,
+        rowY + 42,
       )
 
-      // Crisp properly proportioned Operator -> Kept Weapon silhouettes flipped right
-      const droppedBoxW = 64
-      const keptBoxW = isLargerWeapon(keptName) ? 54 : 38
-      const arrowGap = 20
-      const swapTotalW = droppedBoxW + arrowGap + keptBoxW
       const droppedX = rightX + columnWidth - swapTotalW
       const keptX = droppedX + droppedBoxW + arrowGap
       const weaponY = rowY + 10
-      const weaponH = 22
+      const weaponH = 24
 
       drawWeaponAsset(ctx, visual.droppedImage, droppedX, weaponY, droppedBoxW, weaponH, droppedName, {
         flipX: true,
       })
 
       ctx.fillStyle = '#6C849C'
-      ctx.font = '600 11px "Manrope", system-ui, sans-serif'
+      ctx.font = `600 12px ${UI_FONT_FAMILY}`
       ctx.textAlign = 'center'
       ctx.fillText('→', droppedX + droppedBoxW + arrowGap / 2, weaponY + weaponH / 2 + 4)
 
@@ -1009,55 +1405,55 @@ export async function renderPngBriefBlob(params) {
       })
 
       ctx.fillStyle = '#7D94AB'
-      ctx.font = '500 8px "Manrope", system-ui, -apple-system, sans-serif'
-      ctx.fillText(droppedName.toUpperCase(), droppedX + droppedBoxW / 2, weaponY + weaponH + 12)
-      ctx.fillText(keptName.toUpperCase(), keptX + keptBoxW / 2, weaponY + weaponH + 12)
+      ctx.font = `500 9px ${UI_FONT_FAMILY}`
+      ctx.fillText(droppedName.toUpperCase(), droppedX + droppedBoxW / 2, weaponY + weaponH + 14)
+      ctx.fillText(keptName.toUpperCase(), keptX + keptBoxW / 2, weaponY + weaponH + 14)
       ctx.textAlign = 'start'
     })
     heroY += drops.length * dropRowHeight
   }
 
-  const calloutHeaderY = heroY + 14
+  const calloutHeaderY = heroY + 16
   drawHairline(ctx, rightX, calloutHeaderY - 10, rightX + columnWidth, calloutHeaderY - 10)
   ctx.fillStyle = '#6BF0CC'
-  ctx.font = '600 11px "Manrope", system-ui, -apple-system, sans-serif'
-  ctx.fillText(`COUNTER-PLAY GAMEPLAN · ${calloutRows.length} UNIQUE`, rightX, calloutHeaderY + 8)
+  ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
+  ctx.fillText(`COUNTER-PLAY GAMEPLAN · ${calloutRows.length} UNIQUE`, rightX, calloutHeaderY + 10)
 
-  let calloutY = calloutHeaderY + 24
+  let calloutY = calloutHeaderY + 28
   if (calloutRows.length === 0) {
     drawWrappedText(
       ctx,
-      wrapCanvasLines(ctx, 'No counter-play callouts match the current filters.', columnWidth - 16),
-      rightX + 12,
-      calloutY + 14,
-      18,
+      wrapCanvasLines(ctx, 'No counter-play callouts match the current filters.', columnWidth - 18),
+      rightX + 14,
+      calloutY + 16,
+      20,
       '#9FB2C5',
-      '500 13px "Manrope", system-ui, sans-serif',
+      `500 13.5px ${UI_FONT_FAMILY}`,
     )
   } else {
     calloutRows.forEach((item) => {
       const itemColor =
         normalized(item.strategyType) === 'exploit_weak_anchor' ? '#FBBF24' : '#6BF0CC'
       ctx.fillStyle = itemColor
-      ctx.fillRect(rightX, calloutY + 2, 3, item.height - 12)
+      ctx.fillRect(rightX, calloutY + 2, 3, item.height - 14)
       const metaEnd = drawWrappedText(
         ctx,
         item.metaLines,
-        rightX + 12,
-        calloutY + 10,
-        14,
+        rightX + 14,
+        calloutY + 12,
+        16,
         itemColor,
         calloutMetaFont,
       )
-      drawWrappedText(ctx, item.textLines, rightX + 12, metaEnd + 4, 18, '#E7F2FF', calloutFont)
+      drawWrappedText(ctx, item.textLines, rightX + 14, metaEnd + 4, 20, '#E7F2FF', calloutFont)
       calloutY += item.height
     })
   }
 
   // Footer
-  drawHairline(ctx, padding, footerY - 18, W - padding, footerY - 18)
+  drawHairline(ctx, padding, footerY - 20, W - padding, footerY - 20)
   ctx.fillStyle = '#6C849C'
-  ctx.font = '400 11px "Manrope", system-ui, sans-serif'
+  ctx.font = `400 11.5px ${UI_FONT_FAMILY}`
   ctx.fillText(
     'Generated locally by Parallax · Zero backend upload · Unofficial fan project; not endorsed by Riot Games.',
     padding,

@@ -2,8 +2,8 @@
   "Ascent": {
     "image": "/assets/maps/ascent.png",
     "transform": {
-      "xMultiplier": 0.00007,
-      "yMultiplier": -0.00007,
+      "xMultiplier": 7e-05,
+      "yMultiplier": -7e-05,
       "xScalarToAdd": 0.813895,
       "yScalarToAdd": 0.573242
     },
@@ -144,26 +144,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 35.01,
-        "y": 14.25
+        "x": 31.12,
+        "y": 14.8
       },
       {
         "label": "B Site",
-        "x": 28.55,
-        "y": 73.73
+        "x": 27.19,
+        "y": 79.32
       },
       {
         "label": "Mid",
-        "x": 45.66,
-        "y": 45.9
+        "x": 49.34,
+        "y": 48.45
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 80.47,
+        "y": 58.17
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 12.5,
+        "y": 43.8
       }
     ]
   },
   "Split": {
     "image": "/assets/maps/split.png",
     "transform": {
-      "xMultiplier": 0.000078,
-      "yMultiplier": -0.000078,
+      "xMultiplier": 7.8e-05,
+      "yMultiplier": -7.8e-05,
       "xScalarToAdd": 0.842188,
       "yScalarToAdd": 0.697578
     },
@@ -316,26 +336,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 31.48,
-        "y": 18.37
+        "x": 32.71,
+        "y": 9.33
       },
       {
         "label": "B Site",
-        "x": 35.35,
-        "y": 86.66
+        "x": 32.13,
+        "y": 81.91
       },
       {
         "label": "Mid",
         "x": 49.81,
         "y": 53.66
       }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 84.68,
+        "y": 54.6
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 14.29,
+        "y": 52.73
+      }
     ]
   },
   "Fracture": {
     "image": "/assets/maps/fracture.png",
     "transform": {
-      "xMultiplier": 0.000078,
-      "yMultiplier": -0.000078,
+      "xMultiplier": 7.8e-05,
+      "yMultiplier": -7.8e-05,
       "xScalarToAdd": 0.556952,
       "yScalarToAdd": 1.155886
     },
@@ -476,21 +516,41 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 82.01,
-        "y": 52.21
+        "x": 87.53,
+        "y": 50.46
       },
       {
         "label": "B Site",
-        "x": 9.35,
-        "y": 51.8
+        "x": 9.89,
+        "y": 52.16
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 48.62,
+        "y": 81.69
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 44.08,
+        "y": 45.44
       }
     ]
   },
   "Bind": {
     "image": "/assets/maps/bind.png",
     "transform": {
-      "xMultiplier": 0.000059,
-      "yMultiplier": -0.000059,
+      "xMultiplier": 5.9e-05,
+      "yMultiplier": -5.9e-05,
       "xScalarToAdd": 0.576941,
       "yScalarToAdd": 0.967566
     },
@@ -643,21 +703,41 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 73.41,
-        "y": 33.34
+        "x": 72.5,
+        "y": 32.7
       },
       {
         "label": "B Site",
-        "x": 29.19,
-        "y": 31.22
+        "x": 29.21,
+        "y": 27.31
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 60.05,
+        "y": 90.73
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 51.69,
+        "y": 10.37
       }
     ]
   },
   "Breeze": {
     "image": "/assets/maps/breeze.png",
     "transform": {
-      "xMultiplier": 0.00007,
-      "yMultiplier": -0.00007,
+      "xMultiplier": 7e-05,
+      "yMultiplier": -7e-05,
       "xScalarToAdd": 0.465123,
       "yScalarToAdd": 0.833078
     },
@@ -804,26 +884,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 90.79,
-        "y": 49.53
+        "x": 89.0,
+        "y": 44.93
       },
       {
         "label": "B Site",
-        "x": 6.96,
-        "y": 38.16
+        "x": 12.42,
+        "y": 27.17
       },
       {
         "label": "Mid",
-        "x": 51.45,
-        "y": 50.75
+        "x": 53.43,
+        "y": 51.03
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 44.94,
+        "y": 87.96
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 62.32,
+        "y": 13.41
       }
     ]
   },
   "Abyss": {
     "image": "/assets/maps/abyss.png",
     "transform": {
-      "xMultiplier": 0.000081,
-      "yMultiplier": -0.000081,
+      "xMultiplier": 8.1e-05,
+      "yMultiplier": -8.1e-05,
       "xScalarToAdd": 0.5,
       "yScalarToAdd": 0.5
     },
@@ -970,26 +1070,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 48.38,
-        "y": 15.17
+        "x": 41.43,
+        "y": 9.79
       },
       {
         "label": "B Site",
-        "x": 40.48,
-        "y": 85.84
+        "x": 37.55,
+        "y": 91.7
       },
       {
         "label": "Mid",
-        "x": 48.7,
-        "y": 51.7
+        "x": 45.3,
+        "y": 52.83
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 90.09,
+        "y": 42.62
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 10.44,
+        "y": 42.62
       }
     ]
   },
   "Lotus": {
     "image": "/assets/maps/lotus.png",
     "transform": {
-      "xMultiplier": 0.000072,
-      "yMultiplier": -0.000072,
+      "xMultiplier": 7.2e-05,
+      "yMultiplier": -7.2e-05,
       "xScalarToAdd": 0.454789,
       "yScalarToAdd": 0.917752
     },
@@ -1166,26 +1286,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 85.49,
-        "y": 36.08
+        "x": 88.67,
+        "y": 31.61
       },
       {
         "label": "B Site",
-        "x": 50.29,
-        "y": 45.93
+        "x": 46.95,
+        "y": 42.98
       },
       {
         "label": "C Site",
-        "x": 14.76,
-        "y": 43.7
+        "x": 11.64,
+        "y": 46.3
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 51.08,
+        "y": 82.01
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 62.13,
+        "y": 19.81
       }
     ]
   },
   "Sunset": {
     "image": "/assets/maps/sunset.png",
     "transform": {
-      "xMultiplier": 0.000078,
-      "yMultiplier": -0.000078,
+      "xMultiplier": 7.8e-05,
+      "yMultiplier": -7.8e-05,
       "xScalarToAdd": 0.5,
       "yScalarToAdd": 0.515625
     },
@@ -1296,26 +1436,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 74.96,
-        "y": 43.76
+        "x": 81.98,
+        "y": 37.53
       },
       {
         "label": "B Site",
-        "x": 4.37,
-        "y": 56.24
+        "x": 13.05,
+        "y": 39.02
       },
       {
         "label": "Mid",
-        "x": 40.59,
-        "y": 55.85
+        "x": 47.11,
+        "y": 49.9
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 53.53,
+        "y": 91.91
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 37.97,
+        "y": 29.48
       }
     ]
   },
   "Pearl": {
     "image": "/assets/maps/pearl.png",
     "transform": {
-      "xMultiplier": 0.000078,
-      "yMultiplier": -0.000078,
+      "xMultiplier": 7.8e-05,
+      "yMultiplier": -7.8e-05,
       "xScalarToAdd": 0.480469,
       "yScalarToAdd": 0.916016
     },
@@ -1480,26 +1640,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 83.2,
-        "y": 37.2
+        "x": 84.88,
+        "y": 31.48
       },
       {
         "label": "B Site",
-        "x": 21,
-        "y": 42.5
+        "x": 18.56,
+        "y": 40.05
       },
       {
         "label": "Mid",
-        "x": 52,
-        "y": 62
+        "x": 52.57,
+        "y": 62.0
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 52.55,
+        "y": 88.92
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 56.3,
+        "y": 9.27
       }
     ]
   },
   "Icebox": {
     "image": "/assets/maps/icebox.png",
     "transform": {
-      "xMultiplier": 0.000072,
-      "yMultiplier": -0.000072,
+      "xMultiplier": 7.2e-05,
+      "yMultiplier": -7.2e-05,
       "xScalarToAdd": 0.460214,
       "yScalarToAdd": 0.304687
     },
@@ -1658,26 +1838,46 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 69.06,
-        "y": 76.55
+        "x": 72.6,
+        "y": 80.72
       },
       {
         "label": "B Site",
-        "x": 64.56,
-        "y": 18.05
+        "x": 61.3,
+        "y": 21.63
       },
       {
         "label": "Mid",
-        "x": 59.64,
-        "y": 56.03
+        "x": 60.77,
+        "y": 53.76
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 17.78,
+        "y": 59.05
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 87.78,
+        "y": 55.57
       }
     ]
   },
   "Haven": {
     "image": "/assets/maps/haven.png",
     "transform": {
-      "xMultiplier": 0.000075,
-      "yMultiplier": -0.000075,
+      "xMultiplier": 7.5e-05,
+      "yMultiplier": -7.5e-05,
       "xScalarToAdd": 1.09345,
       "yScalarToAdd": 0.642728
     },
@@ -1812,23 +2012,43 @@
     "siteLabels": [
       {
         "label": "A Site",
-        "x": 40.15,
-        "y": 16.95
+        "x": 37.62,
+        "y": 14.0
       },
       {
         "label": "B Site",
-        "x": 40.11,
-        "y": 50.14
+        "x": 39.39,
+        "y": 49.78
       },
       {
         "label": "C Site",
-        "x": 41.77,
-        "y": 82.11
+        "x": 35.73,
+        "y": 84.01
       },
       {
         "label": "Mid",
         "x": 62.99,
-        "y": 54.47
+        "y": 61.84
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 90.47,
+        "y": 50.26
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 12.4,
+        "y": 40.6
       }
     ]
   }

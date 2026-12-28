@@ -308,161 +308,141 @@ export function createDepthParallaxCity({ onLoaded } = {}) {
 }
 
 /**
- * Single clean stereographic hexagonal glass dome hemisphere:
- * - Centered on the exact X center of the circular city island (+0.225), radius ~1.04x city perimeter
- * - Clipped cleanly at baseRimY in fragment shader with smooth bottom fade
- * - Delicate stereographic hex lines with fwidth anti-aliasing, strongest at the rim
- * - Crystal-clear center with synchronized upper-right caustics and glass reflections
+ * Liquid Water Caustic + Fresnel Glass Dome Shader:
+ * - Centered quad aligned over the circular city island (+0.225, -0.60), radius ~1.03x perimeter
+ * - Analytic hemisphere normal tilted inside fragment shader to match isometric camera
+ * - Dual-layer waterCaustic filaments + Fresnel rim, additive blended over diorama
  */
 export function createStationaryGeodesicDome(lightField) {
   const domeGroup = new THREE.Group()
-  const radius = 3.34
-  const baseRimY = 0.02
+  const radius = 3.42
+  const diameter = radius * 2
 
-  domeGroup.position.set(0.225, -0.60, 0.04)
-  domeGroup.rotation.x = 0.42
+  domeGroup.position.set(0.22, -0.38, 0.04)
 
-  const uniforms = {
-    ...lightField,
-    uRadius: { value: radius },
-    uBaseRimY: { value: baseRimY },
-  }
-
-  const glassGeo = new THREE.SphereGeometry(radius, 64, 48)
+  const glassGeo = new THREE.PlaneGeometry(diameter, diameter)
   const glassMat = new THREE.ShaderMaterial({
-    uniforms,
+    uniforms: {
+      uTime: lightField.uTime,
+    },
     transparent: true,
     depthWrite: false,
     depthTest: true,
     blending: THREE.AdditiveBlending,
     side: THREE.FrontSide,
     vertexShader: /* glsl */ `
-      varying vec3 vViewPos;
-      varying vec3 vViewNormal;
-      varying vec3 vLocalPos;
+      varying vec2 vUv;
       void main() {
-        vLocalPos = position;
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vViewPos = mvPos.xyz;
-        vViewNormal = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * mvPos;
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
+      precision highp float;
+
       uniform float uTime;
-      uniform vec2 uResolution;
-      uniform vec2 uLightSrc;
-      uniform float uRadius;
-      uniform float uBaseRimY;
-      varying vec3 vViewPos;
-      varying vec3 vViewNormal;
-      varying vec3 vLocalPos;
-      ${GLSL_LIGHT_FIELD}
+      varying vec2 vUv;
 
-      float liquidCaustics(vec2 p, float t) {
-        vec2 warpUv = p * 2.0 + vec2(-t * 0.018, -t * 0.014);
-        float warpX = valueNoise(warpUv + vec2(1.7, 4.2));
-        float warpY = valueNoise(warpUv * 1.31 + vec2(5.1, 0.8));
-        vec2 q = p * 4.2 + (vec2(warpX, warpY) - 0.5) * 0.68
-               + vec2(-t * 0.032, -t * 0.025);
-        float waveA = sin(q.x * 2.0 + q.y * 1.35
-                        + sin(q.y * 1.28 + t * 0.15) * 0.46 + t * 0.16);
-        float waveB = sin(q.y * 2.15 - q.x * 1.12
-                        + sin(q.x * 1.58 - t * 0.12) * 0.38 - t * 0.13);
-        float interference = waveA * 0.58 + waveB * 0.42;
-        float softRidge = exp(-4.5 * abs(interference));
-        float crossingGlow = exp(-4.5 * abs(waveA)) * exp(-4.5 * abs(waveB)) * 0.58;
-        return clamp(max(softRidge, crossingGlow), 0.0, 1.0);
-      }
+      float waterCaustic(vec2 uv, float time) {
+        vec2 p = mod(uv * 6.2831853, 6.2831853) - 250.0;
+        vec2 i = p;
+        float c = 1.0;
+        float inten = 0.005;
 
-      float hexDist(vec2 p) {
-        p = abs(p);
-        float c = dot(p, normalize(vec2(1.0, 1.7320508)));
-        return max(c, p.x);
-      }
+        for (int n = 0; n < 5; n++) {
+          float t = time * (1.0 - (3.5 / float(n + 1)));
+          i = p + vec2(
+            cos(t - i.x) + sin(t + i.y),
+            sin(t - i.y) + cos(t + i.x)
+          );
+          float sx = max(abs(sin(i.x + t)), 0.00025);
+          float cy = max(abs(cos(i.y + t)), 0.00025);
+          c += 1.0 / length(vec2((p.x * inten) / sx, (p.y * inten) / cy));
+        }
 
-      float hexEdgeDist(vec2 uv) {
-        vec2 r = vec2(1.0, 1.7320508);
-        vec2 h = r * 0.5;
-        vec2 a = mod(uv, r) - h;
-        vec2 b = mod(uv - h, r) - h;
-        vec2 gv = dot(a, a) < dot(b, b) ? a : b;
-        return 0.5 - hexDist(gv);
+        c /= 5.0;
+        c = 1.17 - pow(c, 1.4);
+        // Higher exponent keeps caustic filaments razor-crisp instead of milky
+        return clamp(pow(abs(c), 10.5), 0.0, 1.5);
       }
 
       void main() {
-        if (vLocalPos.y < uBaseRimY) discard;
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
 
-        float bottomFade = smoothstep(uBaseRimY, uBaseRimY + 0.14, vLocalPos.y);
+        float sphereMask = 1.0 - smoothstep(0.986, 1.0, r);
+        if (sphereMask <= 0.001) {
+          gl_FragColor = vec4(0.0);
+          return;
+        }
 
-        // Softly clear the lower-front gate area so no rim band crosses the front stone wall
-        float frontGateMask = smoothstep(0.32 * uRadius, 0.70 * uRadius, vLocalPos.z)
-                            * (1.0 - smoothstep(0.04 * uRadius, 0.40 * uRadius, vLocalPos.y))
-                            * (1.0 - smoothstep(0.20 * uRadius, 0.60 * uRadius, abs(vLocalPos.x)));
-        float frontGateFade = 1.0 - frontGateMask;
+        float z = sqrt(max(0.0, 1.0 - r * r));
+        vec3 N = vec3(p.x, p.y, z);
 
-        vec3 N = normalize(vViewNormal);
-        vec3 V = normalize(-vViewPos);
-        vec2 screenUv = gl_FragCoord.xy / max(uResolution, vec2(1.0));
-        vec2 screenAspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
-        vec2 sourceDelta = (uLightSrc - screenUv) * screenAspect;
-        vec3 L = normalize(vec3(sourceDelta, 0.72));
-        float ndotv = clamp(dot(N, V), 0.0, 1.0);
-        float rimCoord = 1.0 - ndotv;
-        float lightFacing = pow(max(dot(N, L), 0.0), 2.2);
-        float fresnelRim = pow(rimCoord, 3.2);
+        // Aligned directly with the diagonal top-right sun rays
+        vec3 L = normalize(vec3(0.78, 0.58, 0.22));
 
-        // The reflected ripples and the background rays share one wave phase and light source.
-        float lightFieldAngle = lightAngle(screenUv, uResolution, uLightSrc);
-        float lightWave = rayShaftPattern(lightFieldAngle, uTime);
+        // Strict directional ray mask: peak on upper-right (12:30–3:30), 0 on left side
+        float ndotl = dot(N, L);
+        float raySide = smoothstep(0.18, 0.92, ndotl);
+        float rayFocus = pow(raySide, 1.8);
 
-        // Spherical normal projection keeps the smooth fluid swells wrapped around the glass.
-        vec2 sphericalUv = N.xy / (0.48 + max(N.z, -0.25) * 0.82);
-        float upperArcMask = smoothstep(0.40, 0.68, screenUv.x)
-                           * smoothstep(0.48, 0.74, screenUv.y)
-                           * smoothstep(-0.08, 0.42, N.y);
-        float rimMask = smoothstep(0.12, 0.46, rimCoord);
-        float lowerFade = smoothstep(uBaseRimY, uBaseRimY + 0.30 * uRadius, vLocalPos.y);
-        float topCrestMask = upperArcMask * rimMask * lowerFade
-                           * smoothstep(0.10, 0.72, dot(N, L));
-        float ripplePattern = liquidCaustics(sphericalUv, uTime);
-        float rippleBrightness = ripplePattern * topCrestMask
-                               * mix(0.60, 1.35, lightWave) * 0.55;
+        // Tilt normal by ~25 deg to match 3/4 dome perspective
+        float cs = 0.9063;
+        float sn = 0.4226;
+        vec3 Nw = vec3(
+          N.x,
+          N.y * cs + N.z * sn,
+          -N.y * sn + N.z * cs
+        );
 
-        // Unbroken stereographic hexagonal grid with fwidth anti-aliasing
-        vec3 p = normalize(vLocalPos);
-        vec2 hexUv = (p.xz / (0.72 + max(p.y, -0.3))) * 4.2;
-        float d = hexEdgeDist(hexUv);
-        float fw = max(fwidth(d), 0.002);
-        float hexLine = 1.0 - smoothstep(0.018 - fw, 0.018 + fw, d);
-        float hexDensityFade = 1.0 - smoothstep(0.032, 0.09, fw);
-        float hexOpacity = mix(0.045, 0.004, smoothstep(0.08, 0.82, ndotv))
-                         * smoothstep(0.32, 0.62, screenUv.y)
-                         * smoothstep(0.10, 0.46, rimCoord)
-                         * hexDensityFade;
+        // Slightly finer foreshortened UVs across the curved dome shell
+        vec2 domeUV = vec2(Nw.x * 0.55, Nw.z * 0.90) / (Nw.y + 0.58);
 
-        vec3 colRipple = srgbToLinear(vec3(203.0, 235.0, 255.0) / 255.0);
-        vec3 colFresnel = srgbToLinear(vec3(155.0, 216.0, 248.0) / 255.0);
-        vec3 colHex = srgbToLinear(vec3(94.0, 170.0, 205.0) / 255.0);
-        float rimBrightness = fresnelRim * lightFacing * upperArcMask * 0.08;
-        float outerGlint = smoothstep(0.88, 0.994, rimCoord) * lightFacing * upperArcMask * 0.30;
-        float lowerRim = fresnelRim * (1.0 - upperArcMask) * (1.0 - lowerFade) * 0.06;
+        float t1 = uTime * 0.28;
+        float c1 = waterCaustic(domeUV, t1);
+        float c2 = waterCaustic(domeUV * 1.35 + vec2(0.18, -0.11), t1 * 0.85 + 2.1);
+        float caustic = c1 * 0.80 + c2 * 0.35;
 
-        vec3 halfVector = normalize(L + V);
-        float specularAngle = max(dot(N, halfVector), 0.0);
-        float shoulderMask = upperArcMask * smoothstep(0.16, 0.56, lightFacing);
-        float glossySpecular = (pow(specularAngle, 56.0) * 0.42
-                              + pow(specularAngle, 24.0) * 0.08)
-                              * shoulderMask * mix(0.76, 1.0, lightWave);
+        // Keep buildings crystal-clear in the center; curved elliptical base seat at 8/4 o'clock
+        float rim = 1.0 - N.z;
+        // Curved elliptical seat matching the 3/4 isometric circular base of the city
+        // Side flanks seat cleanly at y ≈ -0.18; front center fades out well above the gate
+        float baseCurveY = -0.18 + 0.16 * (1.0 - p.x * p.x);
+        float rimBottomFade = smoothstep(baseCurveY - 0.10, baseCurveY + 0.14, p.y);
 
-        vec3 additiveColor = (
-          colRipple * rippleBrightness
-          + colFresnel * (rimBrightness + outerGlint + lowerRim)
-          + colFresnel * glossySpecular
-          + colHex * (hexLine * hexOpacity)
-        ) * bottomFade * frontGateFade;
+        // Extra hard guard so zero glass/rim ever renders below the outer stone base
+        rimBottomFade *= smoothstep(-0.34, -0.16, p.y);
+        float outerBand = smoothstep(0.32, 0.82, rim);
+        float crownBand = smoothstep(0.24, 0.78, p.y) * smoothstep(0.18, 0.65, rim);
 
-        gl_FragColor = vec4(min(additiveColor, vec3(0.85)), 1.0);
+        // Shimmer strictly gated by rayFocus (zero shimmer on the left shadow flank)
+        float causticMask = clamp(outerBand * 0.85 + crownBand * 0.60, 0.0, 1.0) * rayFocus * rimBottomFade;
+
+        // Razor-thin glass shell: quiet faint edge on left, bright refractive highlight on top-right
+        float edgeLine = smoothstep(0.972, 0.993, r) * sphereMask * rimBottomFade;
+        float fresnel = pow(rim, 4.8) * rimBottomFade;
+        float innerArc = smoothstep(0.86, 0.92, r) * (1.0 - smoothstep(0.92, 0.965, r)) * rayFocus * rimBottomFade;
+
+        vec3 cyanTint = vec3(0.30, 0.76, 1.00);
+        vec3 iceWhite = vec3(0.84, 0.96, 1.00);
+        vec3 pureWhite = vec3(1.00, 1.00, 1.00);
+
+        vec3 col = vec3(0.0);
+        // Minimal clear glass tint (no milky halo)
+        col += cyanTint * fresnel * (0.06 + 0.24 * rayFocus);
+        // Delicate glass outline all around, brightening smoothly where rays strike
+        col += mix(cyanTint, pureWhite, 0.30 + 0.55 * rayFocus) * edgeLine * (0.18 + 0.72 * rayFocus);
+        // Subtle secondary upper-right refractive sheen
+        col += iceWhite * innerArc * 0.22;
+        // Crisp dancing caustic filaments strictly on the ray-facing side
+        col += mix(cyanTint, iceWhite, clamp(caustic, 0.0, 1.0)) * caustic * causticMask * 0.82;
+        col += pureWhite * pow(caustic, 2.0) * causticMask * 0.55;
+
+        col *= sphereMask;
+        float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   })

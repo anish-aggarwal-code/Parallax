@@ -1,8 +1,14 @@
-import { useMemo } from 'react'
-import { ArrowUp } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUp, Check, Copy } from 'lucide-react'
+import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter'
 import RoundPills, { SampleSize } from './RoundEvidence'
 import {
+  formatTakeawaysMarkdown,
+  generateTakeaways,
+} from '../utils/generateTakeaways'
+import {
   SMALL_SAMPLE_SIZE,
+  countUniqueRounds,
   formatSample,
   getHoldAreas,
   getRoundKey,
@@ -10,6 +16,19 @@ import {
 } from '../utils/matchAnalytics'
 
 const OPERATOR_COLORS = ['#5EEAD4', '#38BDF8', '#818CF8', '#60A5FA']
+const WEAPON_COLORS = {
+  operator: '#5EEAD4',
+  outlaw: '#38BDF8',
+  marshal: '#A78BFA',
+  tour_de_force: '#EAB308',
+}
+const ECONOMY_DISPLAY_ORDER = ['full_buy', 'force', 'bonus', 'eco']
+const ECONOMY_NOUNS = {
+  full_buy: ['full buy', 'full buys'],
+  force: ['force round', 'force rounds'],
+  bonus: ['bonus round', 'bonus rounds'],
+  eco: ['eco round', 'eco rounds'],
+}
 
 function formatClock(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '0:00'
@@ -27,19 +46,52 @@ function outcomeLabel(outcome) {
   return outcome || 'Duel'
 }
 
+function dominantTierSniperLabel(weaponCounts) {
+  if (!weaponCounts || typeof weaponCounts !== 'object') return 'None'
+  const active = ['operator', 'tour_de_force', 'outlaw', 'marshal']
+    .map((id) => ({ id, count: weaponCounts[id] || 0 }))
+    .filter((entry) => entry.count > 0)
+    .sort((a, b) => b.count - a.count)
+  if (active.length === 0) return 'None'
+  return active
+    .slice(0, 2)
+    .map((entry) => SNIPER_WEAPON_LABELS[entry.id] || entry.id)
+    .join(' / ')
+}
+
 export default function ScoutingRead({
+  matchData = null,
+  filters = null,
   filteredRounds = [],
   summary,
+  kpis = null,
   openingDuels,
   operatorSplit,
+  weaponBreakdown = [],
+  economyBreakdown = [],
+  heroDropRounds = null,
+  selectedWeapon = 'ALL',
+  selectedEconomyTier = 'ALL',
   opNoun,
   activeKey,
   selectedMap,
   sideLabel,
+  opponentName = '',
   activeFilterTags = [],
+  onToggleWeaponFilter,
+  onToggleEconomyTierFilter,
   onInspect,
   onBackToMap,
+  onOpenExport,
 }) {
+  const [copiedBrief, setCopiedBrief] = useState(false)
+  const copyTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+    }
+  }, [])
   const totalRounds = filteredRounds.length
 
   const holdAreas = useMemo(() => getHoldAreas(filteredRounds), [filteredRounds])
@@ -99,12 +151,92 @@ export default function ScoutingRead({
     }
   }, [filteredRounds, summary.avgContactTimeSec])
 
+  const arsenalTotalRounds = useMemo(
+    () => weaponBreakdown.reduce((total, row) => total + (row.count || 0), 0),
+    [weaponBreakdown],
+  )
+  const orderedEconomyBreakdown = useMemo(() => {
+    const byId = new Map(economyBreakdown.map((row) => [row.economyTier, row]))
+    return ECONOMY_DISPLAY_ORDER.map((id) => byId.get(id)).filter(Boolean)
+  }, [economyBreakdown])
+  const halfTotalPlayed = useMemo(
+    () => orderedEconomyBreakdown.reduce((total, row) => total + (row.totalSideRounds || 0), 0),
+    [orderedEconomyBreakdown],
+  )
+  const arsenalNoun = useMemo(() => {
+    const allArsenalRounds = weaponBreakdown.flatMap((row) => row.rounds || [])
+    const isShared =
+      allArsenalRounds.length > 0 &&
+      countUniqueRounds(allArsenalRounds) !== allArsenalRounds.length
+    return isShared ? 'sniper hold' : 'sniper round'
+  }, [weaponBreakdown])
+  const isOperatorOnlyFilter = String(selectedWeapon || '').trim().toLowerCase() === 'operator'
+  const shareHeading = isOperatorOnlyFilter ? 'Operator share' : 'Sniper share'
+
   const subtitleParts = [
     selectedMap,
     sideLabel,
-    `${totalRounds} ${pluralize(totalRounds, opNoun === 'Op hold' ? 'Operator hold' : 'Operator round')}`,
+    `${totalRounds} ${pluralize(totalRounds, opNoun)}`,
     ...activeFilterTags,
   ].filter(Boolean)
+
+  const takeaways = useMemo(
+    () =>
+      generateTakeaways({
+        matchData,
+        filters: filters || {
+          map: selectedMap || 'ALL',
+          side: 'ALL',
+          weaponFilter: selectedWeapon,
+          economyTier: selectedEconomyTier,
+        },
+        filteredRounds,
+        summary,
+        kpis,
+        openingDuels,
+        operatorSplit,
+        weaponBreakdown,
+        economyBreakdown,
+        heroDropRounds,
+        opNoun,
+      }),
+    [
+      matchData,
+      filters,
+      selectedMap,
+      selectedWeapon,
+      selectedEconomyTier,
+      filteredRounds,
+      summary,
+      kpis,
+      openingDuels,
+      operatorSplit,
+      weaponBreakdown,
+      economyBreakdown,
+      heroDropRounds,
+      opNoun,
+    ],
+  )
+
+  const handleCopyTakeaways = async () => {
+    const markdown = formatTakeawaysMarkdown({
+      takeaways,
+      opponentName: opponentName || matchData?.meta?.opponentTeam || '',
+      selectedMap,
+      sideLabel,
+      totalRounds,
+      opNoun,
+    })
+    if (!markdown) return
+    try {
+      await navigator.clipboard?.writeText(markdown)
+      setCopiedBrief(true)
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
+      copyTimerRef.current = window.setTimeout(() => setCopiedBrief(false), 2000)
+    } catch {
+      // Ignore clipboard write errors in restricted contexts
+    }
+  }
 
   return (
     <section
@@ -134,8 +266,275 @@ export default function ScoutingRead({
           </button>
         </div>
 
-        {/* 2-Column Bento Grid: Card A (7) + Card B (5) + Card C (12) */}
+        {/* 2-Column Bento Grid: Card D (12) + Card A (7) + Card B (5) + Card C (12) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Card D — Sniper Arsenal Mix & Buy Rate by Economy Tier */}
+          <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-0 lg:divide-x lg:divide-white/10">
+              {/* Left Half: Interactive Sniper Arsenal Mix */}
+              <div className="flex flex-col gap-4 lg:pr-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-2.5">
+                    <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                      Sniper arsenal
+                    </h3>
+                    {selectedWeapon !== 'ALL' && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleWeaponFilter?.('ALL')}
+                        className="text-[11px] font-medium text-[#5EEAD4] hover:text-white transition-colors cursor-pointer"
+                      >
+                        Show all
+                      </button>
+                    )}
+                  </div>
+                  <SampleSize total={arsenalTotalRounds}>
+                    {arsenalTotalRounds} {pluralize(arsenalTotalRounds, arsenalNoun)}
+                  </SampleSize>
+                </div>
+
+                {arsenalTotalRounds === 0 ? (
+                  <p className="text-sm text-[#8EA4BE] py-2">
+                    No sniper rounds recorded for this map side filter.
+                  </p>
+                ) : (
+                  <>
+                    {/* Sleek Segmented Proportional Bar */}
+                    <div
+                      role="group"
+                      aria-label="Sniper weapon share"
+                      className={`h-3 w-full rounded-full overflow-hidden flex bg-white/5 ${
+                        weaponBreakdown.filter((w) => w.count > 0).length > 1 ? 'gap-[2px]' : ''
+                      }`}
+                    >
+                      {weaponBreakdown
+                        .filter((item) => item.count > 0)
+                        .map((item) => {
+                          const color = WEAPON_COLORS[item.weapon] || '#5EEAD4'
+                          const isSelected = selectedWeapon === item.weapon
+                          const isDimmed = selectedWeapon !== 'ALL' && !isSelected
+                          return (
+                            <button
+                              key={item.weapon}
+                              type="button"
+                              onClick={() => onToggleWeaponFilter?.(item.weapon)}
+                              aria-pressed={isSelected}
+                              title={`${item.label} · ${item.sharePct}% (${item.count} of ${arsenalTotalRounds})`}
+                              aria-label={`Filter by ${item.label}, ${item.sharePct}% (${formatSample(
+                                item.count,
+                                arsenalTotalRounds,
+                                arsenalNoun,
+                              )})`}
+                              className={`h-full transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
+                                isDimmed ? 'opacity-35 hover:opacity-80' : 'opacity-100 hover:opacity-85'
+                              }`}
+                              style={{
+                                width: `${(item.count / arsenalTotalRounds) * 100}%`,
+                                backgroundColor: color,
+                              }}
+                            />
+                          )
+                        })}
+                    </div>
+
+                    {/* Interactive Per-Weapon Rows */}
+                    <div className="flex flex-col divide-y divide-white/[0.06]">
+                      {weaponBreakdown.map((item) => {
+                        const color = WEAPON_COLORS[item.weapon] || '#5EEAD4'
+                        const isSelected = selectedWeapon === item.weapon
+                        const isDimmed = selectedWeapon !== 'ALL' && !isSelected
+                        const isEmpty = item.count === 0
+                        const impactText = isEmpty
+                          ? '0 rounds'
+                          : item.duelsFought > 0
+                            ? `${item.duelWinPct}% duel win · ${item.totalKills} ${pluralize(
+                                item.totalKills,
+                                'kill',
+                              )}`
+                            : `${item.totalKills} ${pluralize(item.totalKills, 'kill')} · no duel`
+
+                        return (
+                          <button
+                            key={item.weapon}
+                            type="button"
+                            disabled={isEmpty && !isSelected}
+                            aria-pressed={isSelected}
+                            onClick={() => onToggleWeaponFilter?.(item.weapon)}
+                            className={`group flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-left transition-opacity rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
+                              isEmpty && !isSelected
+                                ? 'opacity-40 cursor-not-allowed'
+                                : isDimmed
+                                  ? 'opacity-55 hover:opacity-100 cursor-pointer'
+                                  : 'opacity-100 cursor-pointer'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-2.5 min-w-0">
+                              <span
+                                aria-hidden="true"
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{ backgroundColor: color }}
+                              />
+                              <span
+                                className={`text-sm font-semibold transition-colors ${
+                                  isSelected
+                                    ? 'text-[#5EEAD4]'
+                                    : isEmpty
+                                      ? 'text-[#8EA4BE]'
+                                      : 'text-white group-hover:text-[#5EEAD4]'
+                                }`}
+                              >
+                                {item.label}
+                              </span>
+                              {!isEmpty && (
+                                <span className="text-xs text-[#8EA4BE] tabular-nums">
+                                  {item.sharePct}% ·{' '}
+                                  {formatSample(item.count, arsenalTotalRounds, arsenalNoun)}
+                                </span>
+                              )}
+                            </span>
+
+                            <span
+                              className={`text-xs tabular-nums ${
+                                isEmpty
+                                  ? 'text-[#6E849C]'
+                                  : item.duelsFought > 0 && item.duelWinPct >= 50
+                                    ? 'text-[#CBD5E1]'
+                                    : 'text-[#8EA4BE]'
+                              }`}
+                            >
+                              {impactText}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Right Half: Buy Rate by Economy Tier */}
+              <div className="flex flex-col gap-4 lg:pl-8">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex items-baseline gap-2.5">
+                    <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                      Economy tiers
+                    </h3>
+                    {selectedEconomyTier !== 'ALL' && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleEconomyTierFilter?.('ALL')}
+                        className="text-[11px] font-medium text-[#5EEAD4] hover:text-white transition-colors cursor-pointer"
+                      >
+                        All tiers
+                      </button>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-[#8EA4BE] tabular-nums">
+                    {halfTotalPlayed > 0
+                      ? `${halfTotalPlayed} ${pluralize(halfTotalPlayed, 'played round')}`
+                      : 'Tier totals unavailable'}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-3">
+                  {orderedEconomyBreakdown.map((tier) => {
+                    const hasPlayedRounds = tier.totalSideRounds > 0
+                    const hasSniperRounds = tier.count > 0
+                    const isSelected = selectedEconomyTier === tier.economyTier
+                    const isDimmed = selectedEconomyTier !== 'ALL' && !isSelected
+                    const dominantLabel = dominantTierSniperLabel(tier.weaponCounts)
+                    const [singularNoun, pluralNoun] = ECONOMY_NOUNS[tier.economyTier] || [
+                      'round',
+                      'rounds',
+                    ]
+                    const tierNoun = tier.totalSideRounds === 1 ? singularNoun : pluralNoun
+                    const barWidth =
+                      hasPlayedRounds && tier.buyRatePct > 0
+                        ? Math.max(4, Math.min(100, tier.buyRatePct))
+                        : 0
+                    const canFilter = hasSniperRounds || isSelected
+
+                    return (
+                      <button
+                        key={tier.economyTier}
+                        type="button"
+                        disabled={!canFilter}
+                        aria-pressed={isSelected}
+                        onClick={() => canFilter && onToggleEconomyTierFilter?.(tier.economyTier)}
+                        className={`group w-full flex flex-col gap-1.5 text-left rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] transition-opacity ${
+                          !canFilter
+                            ? 'opacity-70 cursor-default'
+                            : isDimmed
+                              ? 'opacity-55 hover:opacity-100 cursor-pointer'
+                              : 'opacity-100 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                          <span className="inline-flex items-baseline gap-2 min-w-0">
+                            <span
+                              className={`text-sm font-medium transition-colors ${
+                                isSelected
+                                  ? 'text-[#5EEAD4]'
+                                  : canFilter
+                                    ? 'text-white group-hover:text-[#5EEAD4]'
+                                    : 'text-[#9FB2C5]'
+                              }`}
+                            >
+                              {tier.label}
+                            </span>
+                            <span className="text-[11px] text-[#6E849C] truncate">
+                              {hasSniperRounds ? dominantLabel : 'No sniper'}
+                            </span>
+                          </span>
+
+                          {hasPlayedRounds ? (
+                            <span className="inline-flex items-baseline gap-2 tabular-nums">
+                              <span
+                                className={`text-sm font-bold ${
+                                  tier.buyRatePct > 0 ? 'text-white' : 'text-[#8EA4BE]'
+                                }`}
+                              >
+                                {tier.buyRatePct}%
+                              </span>
+                              <SampleSize total={tier.totalSideRounds}>
+                                {tier.uniqueRounds} of {tier.totalSideRounds} {tierNoun}
+                              </SampleSize>
+                            </span>
+                          ) : hasSniperRounds ? (
+                            <span className="inline-flex items-baseline gap-2 tabular-nums">
+                              <span className="text-sm font-bold text-[#8EA4BE]">—</span>
+                              <SampleSize total={tier.uniqueRounds}>
+                                {tier.uniqueRounds} {pluralize(tier.uniqueRounds, opNoun)}
+                              </SampleSize>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-baseline gap-2 tabular-nums text-[#6E849C]">
+                              <span className="text-sm font-bold">—</span>
+                              <span className="text-[11px]">0 rounds</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${barWidth}%`,
+                              background:
+                                isSelected || tier.buyRatePct >= 50
+                                  ? 'linear-gradient(90deg, #14B8A6 0%, #5EEAD4 100%)'
+                                  : 'linear-gradient(90deg, #1E4B68 0%, #38BDF8 100%)',
+                            }}
+                          />
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          </article>
+
           {/* Card A — Hold Position Distribution */}
           <article className="lg:col-span-7 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -455,14 +854,14 @@ export default function ScoutingRead({
             </div>
           </article>
 
-          {/* Card C — Operator Roster Share & Opening Duels */}
+          {/* Card C — Sniper Roster Share & Opening Duels */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-0 lg:divide-x lg:divide-white/10">
-              {/* Left Half: Operator Share Segmented Stacked Bar */}
+              {/* Left Half: Sniper Share Segmented Stacked Bar */}
               <div className="flex flex-col gap-4 lg:pr-8">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <h3 className="font-display text-lg font-bold text-white tracking-tight">
-                    Operator share
+                    {shareHeading}
                   </h3>
                   <SampleSize total={totalRounds}>
                     {totalRounds} {pluralize(totalRounds, opNoun)}
@@ -471,14 +870,14 @@ export default function ScoutingRead({
 
                 {operatorSplit.length === 0 ? (
                   <p className="text-sm text-[#8EA4BE] py-2">
-                    No Operator sniper records for this filter.
+                    No {isOperatorOnlyFilter ? 'Operator' : 'sniper'} records for this filter.
                   </p>
                 ) : (
                   <>
                     {/* Single Segmented Horizontal Bar */}
                     <div
                       role="group"
-                      aria-label="Operator share by sniper"
+                      aria-label={`${shareHeading} by player`}
                       className={`h-3.5 w-full rounded-full overflow-hidden flex bg-white/5 ${
                         operatorSplit.length > 1 ? 'gap-[2px]' : ''
                       }`}
@@ -652,6 +1051,95 @@ export default function ScoutingRead({
                 )}
               </div>
             </div>
+          </article>
+
+          {/* Coaching Takeaways — Full-Width Clean Card Above Footer */}
+          <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
+              <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                Coaching takeaways
+              </h3>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                <span className="text-[#8EA4BE] tabular-nums">
+                  {selectedMap} {sideLabel} · {totalRounds} {pluralize(totalRounds, opNoun)}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={handleCopyTakeaways}
+                  disabled={takeaways.length === 0}
+                  className={`inline-flex items-center gap-1.5 bg-transparent border-0 text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded ${
+                    copiedBrief
+                      ? 'text-[#5EEAD4]'
+                      : 'text-[#CBD5E1] hover:text-[#5EEAD4]'
+                  }`}
+                >
+                  {copiedBrief ? (
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{copiedBrief ? 'Copied' : 'Copy brief'}</span>
+                </button>
+
+                {typeof onOpenExport === 'function' && (
+                  <button
+                    type="button"
+                    onClick={onOpenExport}
+                    className="bg-transparent border-0 text-xs font-medium text-[#8EA4BE] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded"
+                  >
+                    Export
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {takeaways.length === 0 ? (
+              <p className="text-sm text-[#8EA4BE] py-1">
+                No sniper rounds match this filter to summarize.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
+                {takeaways.map((item) => (
+                  <div key={item.id} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="inline-flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: item.accentColor }}
+                        />
+                        <span className="text-[11px] tracking-wider font-semibold text-slate-400 uppercase">
+                          {item.category}
+                        </span>
+                      </span>
+
+                      <SampleSize total={item.sampleSize}>{item.evidenceLabel}</SampleSize>
+                    </div>
+
+                    <p className="text-sm text-slate-200 leading-relaxed tabular-nums">
+                      {item.segments.map((seg, idx) =>
+                        seg.strong ? (
+                          <span key={idx} className="text-white font-medium">
+                            {seg.text}
+                          </span>
+                        ) : (
+                          seg.text
+                        ),
+                      )}
+                    </p>
+
+                    <RoundPills
+                      rounds={item.rounds}
+                      activeKey={activeKey}
+                      onInspect={onInspect}
+                      context={`for ${item.category.toLowerCase()}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </article>
         </div>
 
