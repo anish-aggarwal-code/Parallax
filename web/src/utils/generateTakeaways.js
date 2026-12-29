@@ -20,6 +20,12 @@ import {
   pluralize,
   sortRounds,
 } from './matchAnalytics.js'
+import {
+  assessStatisticalConfidence,
+  countSupportingMatches,
+  frameHeroDrop,
+  toConfidenceFields,
+} from './statisticalConfidence.js'
 
 const ECONOMY_TIER_LABELS = {
   eco: 'Eco',
@@ -229,7 +235,7 @@ export function generateTakeaways({
   const takeaways = []
   const totalRounds = rounds.length
 
-  // 1. WEAK ANCHOR (Rank #1 highest-confidence call when Hero-Drops > 0)
+  // 1. WEAK ANCHOR — calibrated to the observed sample before ranking.
   if (resolvedHeroDrops.length > 0) {
     const byArea = new Map()
     for (const round of resolvedHeroDrops) {
@@ -239,34 +245,22 @@ export function generateTakeaways({
     const sortedAreas = [...byArea.entries()].sort(
       (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
     )
-    const [topAnchorArea, topAnchorRounds] = sortedAreas[0]
+    const topAnchorRounds = sortedAreas[0][1]
 
-    const droppers = [...new Set(
-      topAnchorRounds.map((r) => String(r?.heroDrop?.dropperName || '').trim()).filter(Boolean),
-    )]
-    const droppedWeapons = [...new Set(
-      topAnchorRounds.map((r) => String(r?.heroDrop?.droppedWeapon || '').trim()).filter(Boolean),
-    )]
-    const keptWeapons = [...new Set(
-      topAnchorRounds.map((r) => String(r?.heroDrop?.keptWeapon || '').trim()).filter(Boolean),
-    )]
-
-    const dropperText = droppers.length > 0 ? droppers.join(' / ') : 'their dropper'
-    const droppedText = droppedWeapons.length > 0 ? droppedWeapons.join(' / ') : 'Operator'
-    const keptText = keptWeapons.length > 0 ? keptWeapons.join(' / ') : 'a sidearm'
     const dropSample = formatSample(topAnchorRounds.length, resolvedHeroDrops.length, 'Hero-Drop')
-
-    const s = buildSegments([
-      'Highest-confidence call — exploit ',
-      { text: topAnchorArea, strong: true },
-      ' on Hero-Drop rounds: ',
-      { text: dropperText, strong: true },
-      ` drops ${droppedText} and anchors with `,
-      { text: keptText, strong: true },
-      ' in ',
-      { text: dropSample, strong: true },
-      '.',
-    ])
+    const matchCount = countSupportingMatches(topAnchorRounds, scopedData?.meta?.matchCount || 1)
+    const confidence = assessStatisticalConfidence({
+      count: topAnchorRounds.length,
+      total: resolvedHeroDrops.length,
+      matchCount,
+    })
+    const confidenceCopy = frameHeroDrop(
+      confidence,
+      topAnchorRounds.length,
+      resolvedHeroDrops.length,
+      matchCount,
+    )
+    const s = buildSegments([confidenceCopy])
 
     takeaways.push({
       id: 'weak-anchor',
@@ -278,6 +272,12 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: topAnchorRounds,
+      ...toConfidenceFields(confidence),
+      confidenceSample: {
+        count: topAnchorRounds.length,
+        total: resolvedHeroDrops.length,
+        matchCount,
+      },
     })
   }
 
@@ -795,7 +795,50 @@ export function generateTakeaways({
     rounds: dedupeSortedRounds(angleRounds),
   })
 
+  const impactById = {
+    'weak-anchor': 1.8,
+    'primary-hold': 1.25,
+  }
+  const confidenceRank = {
+    established: 3,
+    emerging: 2,
+    observed_once: 1,
+    insufficient: 0,
+  }
+
   return takeaways
+    .map((takeaway) => {
+      if (takeaway.confidenceTier) return takeaway
+      const supportingRounds = Array.isArray(takeaway.rounds) ? takeaway.rounds : []
+      const matchCount = countSupportingMatches(
+        supportingRounds,
+        scopedData?.meta?.matchCount || 1,
+      )
+      const confidence = assessStatisticalConfidence({
+        count: supportingRounds.length,
+        total: totalRounds,
+        matchCount,
+      })
+      return {
+        ...takeaway,
+        ...toConfidenceFields(confidence),
+        confidenceSample: {
+          count: supportingRounds.length,
+          total: totalRounds,
+          matchCount,
+        },
+      }
+    })
+    .sort((a, b) => {
+      const tierDifference =
+        (confidenceRank[b.confidenceTier] || 0) - (confidenceRank[a.confidenceTier] || 0)
+      if (tierDifference !== 0) return tierDifference
+      const evidenceImpact =
+        b.confidence.score * (impactById[b.id] || 1) -
+        a.confidence.score * (impactById[a.id] || 1)
+      if (evidenceImpact !== 0) return evidenceImpact
+      return (impactById[b.id] || 1) - (impactById[a.id] || 1)
+    })
 }
 
 /**

@@ -556,7 +556,22 @@
           "category": "WEAK ANCHOR",
           "accentColor": "#EAB308",
           "evidenceLabel": "1 of 1 Hero-Drop",
-          "text": "Highest-confidence call — exploit B Site on Hero-Drop rounds: artzin drops Operator and anchors with Stinger in 1 of 1 Hero-Drop."
+          "text": "Observed once — investigate B Site on Hero-Drop rounds (1 of 1)",
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 1",
+            "score": 22,
+            "ci95": { "lowerPct": 21, "upperPct": 100 },
+            "isLowSample": true,
+            "isSingleMatch": true
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": { "lowerPct": 21, "upperPct": 100 },
+          "isWatchlist": true
         },
         {
           "id": "primary-hold",

@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
 
+import syntheticGridMatch from '../__fixtures__/syntheticGridMatch.json' with { type: 'json' }
 import {
   computeTimingWindow,
   getSampleMatchPayload,
@@ -19,9 +17,6 @@ import {
 import { generateTakeaways } from './generateTakeaways.js'
 import { buildFullSeriesMarkdown, buildMarkdownBrief } from './exportBrief.js'
 import { classifyAngleAggression } from './angleClassifier.js'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const ROOT = resolve(__dirname, '..', '..', '..')
 
 test('computes pure round-clock timingWindow boundaries across 0–20s, 20–40s, and 40s+', () => {
   assert.equal(computeTimingWindow(18), '0_20')
@@ -129,15 +124,17 @@ test('getTimingSummary and getMacroTendencySummary compute canonical window comp
   assert.equal(macro.windowComparison.postPlant.count, 2)
 })
 
-test('normalizes real MIBR GRID JSON without false Post-Plant labels and keeps Op-Death Loss 2/2', () => {
-  const rawMibr = fs.readFileSync(resolve(ROOT, 'parser', 'output', 'mibr_2775970.json'), 'utf8')
-  const parsed = parseAndValidateMatchText(rawMibr, 'mibr_2775970.json')
+test('normalizes synthetic event-profile JSON without false Post-Plant labels and keeps Op-Death Loss 2/2', () => {
+  const parsed = parseAndValidateMatchText(
+    JSON.stringify(syntheticGridMatch),
+    'synthetic-grid-match-profile.json',
+  )
   assert.equal(parsed.ok, true)
-  const mibr = parsed.payload.data
+  const synthetic = parsed.payload.data
 
-  // Old >35s Lotus rounds (R4=66s, R6=59s, R10=60s) had no spike plant evidence -> late_preplant (40_plus)
-  const lotus = mibr.rounds.filter((r) => r.map === 'Lotus')
-  assert.equal(lotus.length, 7)
+  // Late fabricated Lotus rounds without spike-plant records remain late_preplant.
+  const lotus = synthetic.rounds.filter((r) => r.map === 'Lotus')
+  assert.equal(lotus.length, 4)
   assert.ok(lotus.every((r) => r.spikePlanted === false))
   assert.ok(
     lotus
@@ -155,20 +152,20 @@ test('normalizes real MIBR GRID JSON without false Post-Plant labels and keeps O
       .every((r) => r.phase === 'opening' && r.timingWindow === '0_20'),
   )
 
-  const pearlDefKpis = getPage3Kpis(mibr, { map: 'Pearl', side: 'defense' })
-  assert.equal(pearlDefKpis.opDeaths, 2)
-  assert.equal(pearlDefKpis.opDeathLosses, 2)
-  assert.equal(pearlDefKpis.opDeathLossPct, 100)
+  const lotusDefKpis = getPage3Kpis(synthetic, { map: 'Lotus', side: 'defense' })
+  assert.equal(lotusDefKpis.opDeaths, 2)
+  assert.equal(lotusDefKpis.opDeathLosses, 2)
+  assert.equal(lotusDefKpis.opDeathLossPct, 100)
 
   const lotusMd = buildMarkdownBrief({
-    matchData: mibr,
+    matchData: synthetic,
     filters: { map: 'Lotus', side: 'defense' },
-    kpis: getPage3Kpis(mibr, { map: 'Lotus', side: 'defense' }),
+    kpis: lotusDefKpis,
     filteredRounds: lotus,
   })
   assert.match(lotusMd, /### Contact Timing \(0–20s vs 20–40s\)/)
-  assert.match(lotusMd, /\| 40s\+ Pre-Plant \| 43% \(3 of 7/)
-  assert.match(lotusMd, /\| Post-Plant \(Spike down\) \| 0% \(0 of 7/)
+  assert.match(lotusMd, /\| 40s\+ Pre-Plant \| 50% \(2 of 4/)
+  assert.match(lotusMd, /\| Post-Plant \(Spike down\) \| 0% \(0 of 4/)
 })
 
 test('emits spike_plant milestone only on planted rounds, timing takeaway, and export Markdown table', () => {

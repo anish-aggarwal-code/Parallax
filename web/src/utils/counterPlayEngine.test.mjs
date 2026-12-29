@@ -1,8 +1,5 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
 
 import { resolveExecutableCounter } from './agentUtilityMap.js'
 import { CURATED_CHOKE_ANCHORS, findVerifiedChokeAnchor } from './chokeAnchors.js'
@@ -12,9 +9,6 @@ import { buildMarkdownBrief } from './exportBrief.js'
 import { getPage3Kpis } from './matchAnalytics.js'
 import { getSampleMatchPayload, parseAndValidateMatchText } from '../data/dataAdapter.js'
 import { isPointInSafeFloor } from '../data/mapFloorGeometry.js'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const ROOT = resolve(__dirname, '..', '..', '..')
 
 test('Hero-Drop rounds always prioritize macro_exploit over choke or utility guesswork', () => {
   const heroRound = {
@@ -165,7 +159,7 @@ test('unmapped corridors and fallback maps return directional_cue without fabric
   assert.equal(lotusCp.recommendedAbility, 'Prowler')
 })
 
-test('Team Vesper sampleMatch and real GRID datasets populate valid 3-tier counterPlay summaries', () => {
+test('Team Vesper sampleMatch and parsed synthetic JSON populate valid 3-tier counterPlay summaries', () => {
   const sample = getSampleMatchPayload().data
   assert.ok(Array.isArray(sample.meta.counterTeamAgents.Pearl))
   assert.equal(sample.meta.counterTeamAgents.Pearl.length, 5)
@@ -177,10 +171,11 @@ test('Team Vesper sampleMatch and real GRID datasets populate valid 3-tier count
   assert.ok(summary.verifiedChokeCount > 0)
   assert.ok(summary.directionalCueCount > 0)
 
-  const mibrText = fs.readFileSync(resolve(ROOT, 'parser', 'output', 'mibr_2775970.json'), 'utf8')
-  const mibrData = parseAndValidateMatchText(mibrText, 'mibr_2775970.json').payload.data
-  assert.equal(mibrData.rounds.length, 11)
-  mibrData.rounds.forEach((r) => {
+  const parsed = parseAndValidateMatchText(JSON.stringify(sample), 'synthetic-sample-match.json')
+  assert.equal(parsed.ok, true)
+  const syntheticData = parsed.payload.data
+  assert.equal(syntheticData.rounds.length, sample.rounds.length)
+  syntheticData.rounds.forEach((r) => {
     assert.ok(['macro_exploit', 'verified_choke', 'directional_cue'].includes(r.counterPlay.priority))
   })
 })

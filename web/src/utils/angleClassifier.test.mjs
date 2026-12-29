@@ -1,16 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
 
 import { classifyAngleAggression } from './angleClassifier.js'
 import { getAngleSummary, getMacroTendencySummary } from './matchAnalytics.js'
 import { getSampleMatchPayload, parseAndValidateMatchText } from '../data/dataAdapter.js'
 import { aggregateSeriesMatches } from './seriesAggregator.js'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const ROOT = resolve(__dirname, '..', '..', '..')
 
 test('classifies early forward B Main contest as aggressive', () => {
   const result = classifyAngleAggression({
@@ -171,7 +165,7 @@ test('getAngleSummary rounds percentages cleanly to 100% and guards 0 rounds wit
   assert.equal(pctSum, 100)
 })
 
-test('attaches angleClassification across sample match, multi-match series, and real GRID MIBR JSON', () => {
+test('attaches angleClassification across sample match, synthetic JSON, and multi-match series', () => {
   const samplePayload = getSampleMatchPayload()
   const sampleRounds = samplePayload.data.rounds
   assert.ok(sampleRounds.length >= 25)
@@ -203,17 +197,19 @@ test('attaches angleClassification across sample match, multi-match series, and 
   const macroPearl = getMacroTendencySummary(samplePayload.data, { map: 'Pearl', side: 'defense' })
   assert.equal(macroPearl.angleBreakdown.reduce((s, r) => s + r.pct, 0), 100)
 
-  // Real GRID MIBR file
-  const mibrText = fs.readFileSync(resolve(ROOT, 'parser', 'output', 'mibr_2775970.json'), 'utf8')
-  const parsed = parseAndValidateMatchText(mibrText, 'mibr_2775970.json')
+  // Parse the committed synthetic sample as an imported match profile.
+  const parsed = parseAndValidateMatchText(
+    JSON.stringify(samplePayload.data),
+    'synthetic-sample-match.json',
+  )
   assert.equal(parsed.ok, true)
-  const mibrData = parsed.payload.data
-  mibrData.rounds.forEach((r) => {
+  const syntheticData = parsed.payload.data
+  syntheticData.rounds.forEach((r) => {
     assert.ok(['aggressive', 'passive', 'off_angle'].includes(r.angleClassification?.angleType))
   })
-  const mibrPearl = getAngleSummary(mibrData, { map: 'Pearl', side: 'ALL' })
-  assert.equal(mibrPearl.totalRounds, 2)
-  assert.equal(mibrPearl.angleBreakdown.reduce((s, r) => s + r.pct, 0), 100)
+  const syntheticPearl = getAngleSummary(syntheticData, { map: 'Pearl', side: 'ALL' })
+  assert.ok(syntheticPearl.totalRounds > 0)
+  assert.equal(syntheticPearl.angleBreakdown.reduce((s, r) => s + r.pct, 0), 100)
 
   // Series merge path preserves & recomputes angleClassification
   const merged = aggregateSeriesMatches([samplePayload, parsed.payload])

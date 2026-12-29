@@ -534,6 +534,8 @@ function buildAggregateSideMarkdown(view) {
     view.counterTeamAgents?.length > 0
       ? view.counterTeamAgents.join(', ')
       : 'Not available in pre-parsed case study JSON'
+  const watchlistTakeaways = view.takeaways.filter((item) => item.isWatchlist)
+  const primaryTakeaways = view.takeaways.filter((item) => !item.isWatchlist)
 
   return [
     `## ${view.mapName} — ${view.sideLabel}`,
@@ -552,9 +554,17 @@ function buildAggregateSideMarkdown(view) {
     '',
     '### Coaching Takeaways',
     '',
-    ...(view.takeaways.length > 0
-      ? view.takeaways.map((t) => `- **${t.category} (${t.evidenceLabel}):** ${t.text}`)
+    ...(primaryTakeaways.length > 0
+      ? primaryTakeaways.map((t) => `- **${t.category} (${t.evidenceLabel}):** ${t.text}`)
       : ['- No sniper rounds recorded on this side.']),
+    ...(watchlistTakeaways.length > 0
+      ? [
+          '',
+          '### Watchlist — Observed Once (Investigate Further)',
+          '',
+          ...watchlistTakeaways.map((t) => `- **${t.category} (${t.evidenceLabel}):** ${t.text}`),
+        ]
+      : []),
     '',
     '### Sniper Arsenal Breakdown',
     '',

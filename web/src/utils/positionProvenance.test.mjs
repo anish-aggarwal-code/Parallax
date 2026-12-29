@@ -1,9 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import fs from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, resolve } from 'node:path'
 
+import syntheticGridMatch from '../__fixtures__/syntheticGridMatch.json' with { type: 'json' }
 import {
   getSampleMatchPayload,
   normalizeMatchProfile,
@@ -18,9 +16,6 @@ import {
 } from './matchAnalytics.js'
 import { buildFullSeriesMarkdown, buildMarkdownBrief } from './exportBrief.js'
 import { classifyAngleAggression } from './angleClassifier.js'
-
-const __dirname = dirname(fileURLToPath(import.meta.url))
-const ROOT = resolve(__dirname, '..', '..', '..')
 
 test('event-only rounds never fabricate setupPos and mark first_contact + holdDurationMeasured=false', () => {
   const normalized = normalizeMatchProfile({
@@ -133,7 +128,7 @@ test('positionProvenance.mode resolves cleanly to first_contact_only, mixed, and
   assert.equal(verified.firstContactOnlyCount, 0)
   assert.equal(verified.holdDurationMeasured, false)
 
-  // Sample Match should be mixed; MIBR should be first_contact_only; Cloud9 should be setup_verified
+  // The committed sample is mixed; a fabricated event-only profile stays first_contact_only.
   const sample = getSampleMatchPayload().data
   const sampleProv = getPositionProvenanceSummary(sample, { map: 'ALL', side: 'ALL' })
   assert.equal(sampleProv.mode, 'mixed')
@@ -144,24 +139,28 @@ test('positionProvenance.mode resolves cleanly to first_contact_only, mixed, and
     'mixed',
   )
 
-  const mibrText = fs.readFileSync(resolve(ROOT, 'parser', 'output', 'mibr_2775970.json'), 'utf8')
-  const mibrData = parseAndValidateMatchText(mibrText, 'mibr_2775970.json').payload.data
-  const mibrProv = getPositionProvenanceSummary(mibrData, { map: 'ALL', side: 'ALL' })
-  assert.equal(mibrProv.mode, 'first_contact_only')
-  assert.equal(mibrProv.setupVerifiedCount, 0)
-  assert.equal(mibrProv.firstContactOnlyCount, mibrData.rounds.length)
-  assert.equal(mibrProv.holdDurationMeasured, false)
+  const parsedSynthetic = parseAndValidateMatchText(
+    JSON.stringify(syntheticGridMatch),
+    'synthetic-grid-match-profile.json',
+  )
+  assert.equal(parsedSynthetic.ok, true)
+  const eventOnlyData = parsedSynthetic.payload.data
+  const eventOnlyProv = getPositionProvenanceSummary(eventOnlyData, { map: 'ALL', side: 'ALL' })
+  assert.equal(eventOnlyProv.mode, 'first_contact_only')
+  assert.equal(eventOnlyProv.setupVerifiedCount, 0)
+  assert.equal(eventOnlyProv.firstContactOnlyCount, eventOnlyData.rounds.length)
+  assert.equal(eventOnlyProv.holdDurationMeasured, false)
 
   // Markdown & Full Series exports include Methodology provenance line
-  const lotusRounds = mibrData.rounds.filter((r) => r.map === 'Lotus' && r.side === 'defense')
-  const mibrMd = buildMarkdownBrief({
-    matchData: mibrData,
+  const lotusRounds = eventOnlyData.rounds.filter((r) => r.map === 'Lotus' && r.side === 'defense')
+  const syntheticMd = buildMarkdownBrief({
+    matchData: eventOnlyData,
     filters: { map: 'Lotus', side: 'defense' },
-    kpis: getPage3Kpis(mibrData, { map: 'Lotus', side: 'defense' }),
+    kpis: getPage3Kpis(eventOnlyData, { map: 'Lotus', side: 'defense' }),
     filteredRounds: lotusRounds,
   })
-  assert.match(mibrMd, /> \*\*Methodology:\*\* Positions reflect first-contact events/)
-  assert.match(mibrMd, /Verified `Post-Plant` tags require an observed spike-plant event/)
+  assert.match(syntheticMd, /> \*\*Methodology:\*\* Positions reflect first-contact events/)
+  assert.match(syntheticMd, /Verified `Post-Plant` tags require an observed spike-plant event/)
 
   const sampleFullMd = buildFullSeriesMarkdown(sample)
   assert.match(sampleFullMd, /> \*\*Methodology:\*\* \d+ of \d+ rounds include pre-contact setup/)

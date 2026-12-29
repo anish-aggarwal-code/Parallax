@@ -227,6 +227,12 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense') {
     segments: [{ text: item.text || '', strong: false }],
     text: item.text || '',
     rounds: [],
+    confidence: item.confidence || null,
+    confidenceTier: item.confidenceTier || item.confidence?.tier || null,
+    confidenceLabel: item.confidenceLabel || item.confidence?.label || null,
+    confidenceGuidance: item.confidenceGuidance || item.confidence?.guidance || null,
+    ci95: item.ci95 || item.confidence?.ci95 || null,
+    isWatchlist: Boolean(item.isWatchlist),
   }))
 
   return {

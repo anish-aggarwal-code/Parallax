@@ -1,0 +1,129 @@
+{
+  "meta": {
+    "opponentTeam": "Team Beta",
+    "matchLabel": "Synthetic GRID-shaped event profile",
+    "isSynthetic": true,
+    "maps": ["Lotus"],
+    "mapRoundTotals": {
+      "Lotus": {
+        "attack": 2,
+        "defense": 2
+      }
+    },
+    "counterTeamAgents": {
+      "Lotus": ["Omen", "Sova", "Killjoy", "Jett", "Sage"]
+    }
+  },
+  "snipers": [
+    {
+      "playerId": "synthetic-player-001",
+      "name": "Nova",
+      "agent": "Jett"
+    }
+  ],
+  "rounds": [
+    {
+      "roundNumber": 1,
+      "sniperId": "synthetic-player-001",
+      "sniperWeapon": "operator",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "opening",
+      "economy": "full-buy",
+      "targetArea": "A Main",
+      "position": { "x": 35, "y": 50 },
+      "sightlineEnd": { "x": 55, "y": 50 },
+      "outcome": "death",
+      "timeSec": 15,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "spikePlanted": false,
+      "positionBasis": "first_contact",
+      "setupPos": null,
+      "counterPlay": {
+        "callout": "Smoke A Main",
+        "strategyType": "utility_deny",
+        "utilityType": "smoke",
+        "utilityTimeSec": 8,
+        "utilityPos": { "x": 44, "y": 50 },
+        "repeekPos": { "x": 55, "y": 50 }
+      }
+    },
+    {
+      "roundNumber": 2,
+      "sniperId": "synthetic-player-001",
+      "sniperWeapon": "operator",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "mid",
+      "economy": "full-buy",
+      "targetArea": "B Main",
+      "position": { "x": 40, "y": 60 },
+      "sightlineEnd": { "x": 60, "y": 60 },
+      "outcome": "death",
+      "timeSec": 30,
+      "killsInRound": 0,
+      "opponentWonRound": true,
+      "spikePlanted": false,
+      "positionBasis": "first_contact",
+      "setupPos": null,
+      "counterPlay": {
+        "callout": "Clear B Main in pairs",
+        "strategyType": "directional_cue",
+        "utilityType": "flash",
+        "utilityTimeSec": 24
+      }
+    },
+    {
+      "roundNumber": 3,
+      "sniperId": "synthetic-player-001",
+      "sniperWeapon": "operator",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "late_preplant",
+      "economy": "full-buy",
+      "targetArea": "C Main",
+      "position": { "x": 45, "y": 40 },
+      "sightlineEnd": { "x": 65, "y": 40 },
+      "outcome": "kill",
+      "timeSec": 52,
+      "killsInRound": 1,
+      "opponentWonRound": false,
+      "spikePlanted": false,
+      "positionBasis": "first_contact",
+      "setupPos": null,
+      "counterPlay": {
+        "callout": "Clear C Main with recon",
+        "strategyType": "directional_cue",
+        "utilityType": "recon",
+        "utilityTimeSec": 44
+      }
+    },
+    {
+      "roundNumber": 4,
+      "sniperId": "synthetic-player-001",
+      "sniperWeapon": "operator",
+      "map": "Lotus",
+      "side": "defense",
+      "phase": "late_preplant",
+      "economy": "full-buy",
+      "targetArea": "A Link",
+      "position": { "x": 50, "y": 30 },
+      "sightlineEnd": { "x": 70, "y": 30 },
+      "outcome": "no_contact",
+      "timeSec": 58,
+      "killsInRound": 0,
+      "opponentWonRound": false,
+      "spikePlanted": false,
+      "positionBasis": "first_contact",
+      "setupPos": null,
+      "counterPlay": {
+        "callout": "Hold the A Link angle",
+        "strategyType": "directional_cue",
+        "utilityType": "recon",
+        "utilityTimeSec": 50
+      }
+    }
+  ],
+  "counterPlan": {}
+}

@@ -7,6 +7,12 @@
 
 import { resolveExecutableCounter } from './agentUtilityMap.js'
 import { findVerifiedChokeAnchor } from './chokeAnchors.js'
+import {
+  assessStatisticalConfidence,
+  countSupportingMatches,
+  frameHeroDrop,
+  toConfidenceFields,
+} from './statisticalConfidence.js'
 
 const HERO_DROP_ELIGIBLE_WEAPONS = new Set(['operator', 'outlaw'])
 
@@ -44,6 +50,21 @@ export function isHeroDropRound(round) {
   if (round?.heroDrop === true) return true
   const econ = norm(round?.economy)
   return econ === 'hero-drop' || econ === 'hero drop'
+}
+
+export function assessHeroDropConfidence(round, matchData = null) {
+  const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : [round]
+  const supportingRounds = allRounds.filter(isHeroDropRound)
+  const observedRounds = supportingRounds.length > 0 ? supportingRounds : [round]
+  const count = observedRounds.length
+  const total = count
+  const matchCount = countSupportingMatches(observedRounds, matchData?.meta?.matchCount || 1)
+  const confidence = assessStatisticalConfidence({ count, total, matchCount })
+
+  return {
+    ...toConfidenceFields(confidence),
+    confidenceSample: { count, total, matchCount },
+  }
 }
 
 function getCounterAgentsForRound(round, matchData = null, overrideAgents = null) {
@@ -154,14 +175,24 @@ export function resolveRoundCounterPlay(round, context = {}) {
       typeof existing.callout === 'string' && existing.callout.trim()
         ? existing.callout.trim()
         : `Avoid ${sniperName}'s ${targetArea} ${weaponDisplay}; pressure ${dropperArea} against ${dropperName}'s ${keptWeapon}.`
+    const confidenceAssessment = assessHeroDropConfidence(round, context?.matchData)
+    const { count, total, matchCount } = confidenceAssessment.confidenceSample
 
     return {
       ...existing,
+      ...confidenceAssessment,
       callout,
       strategyType: 'exploit_weak_anchor',
       priority: 'macro_exploit',
       placementBasis: 'macro_exploit',
       confidence: 'high',
+      statisticalConfidence: confidenceAssessment.confidence,
+      confidenceCopy: frameHeroDrop(
+        confidenceAssessment.confidence,
+        count,
+        total,
+        matchCount,
+      ),
       anchorId: null,
       anchorName: null,
       recommendedAgent: null,
