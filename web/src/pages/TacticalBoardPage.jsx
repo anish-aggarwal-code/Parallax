@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowDown,
   ArrowRight,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -35,6 +36,8 @@ import {
   CANONICAL_ECONOMY_TIERS,
   CANONICAL_SNIPER_WEAPONS,
   SNIPER_WEAPON_LABELS,
+  getMibrAggregatePayload,
+  getSampleMatchPayload,
   importMatchFiles,
   resolveRoundTimingAndPhase,
   saveLastImportedMatch,
@@ -42,6 +45,11 @@ import {
 import valorantAgents from '../data/valorantAgents.json'
 import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
+import {
+  buildAggregateBoardView,
+  isAggregateCaseStudyData,
+  resolveAggregateDefaultSide,
+} from '../utils/aggregateCaseStudyAdapter'
 import { ANGLE_LABELS, classifyAngleAggression } from '../utils/angleClassifier'
 import {
   aggregateSeriesMatches,
@@ -283,6 +291,7 @@ export default function TacticalBoardPage({
   onSeriesPayload,
 }) {
   const matchData = payload?.data
+  const isAggregateMode = isAggregateCaseStudyData(matchData)
   const availableMaps = useMemo(() => {
     const metaMaps = Array.isArray(matchData?.meta?.maps) ? matchData.meta.maps : []
     if (metaMaps.length > 0) return metaMaps
@@ -294,8 +303,11 @@ export default function TacticalBoardPage({
 
   const defaultMap = availableMaps[0] || 'Pearl'
   const defaultSide = useMemo(
-    () => resolveInitialSide(matchData, defaultMap),
-    [matchData, defaultMap],
+    () =>
+      isAggregateMode
+        ? resolveAggregateDefaultSide(matchData)
+        : resolveInitialSide(matchData, defaultMap),
+    [isAggregateMode, matchData, defaultMap],
   )
 
   const [selectedMap, setSelectedMap] = useState(defaultMap)
@@ -313,6 +325,7 @@ export default function TacticalBoardPage({
 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [importMenuOpen, setImportMenuOpen] = useState(false)
+  const [datasetMenuOpen, setDatasetMenuOpen] = useState(false)
   const [importError, setImportError] = useState(null)
   const [isDraggingSeries, setIsDraggingSeries] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -326,6 +339,7 @@ export default function TacticalBoardPage({
 
   const filtersRef = useRef(null)
   const importMenuRef = useRef(null)
+  const datasetMenuRef = useRef(null)
   const seriesFileInputRef = useRef(null)
   const importModeRef = useRef('append')
   const seriesDragDepthRef = useRef(0)
@@ -672,7 +686,7 @@ export default function TacticalBoardPage({
     return () => cancelAnimationFrame(rafId)
   }, [isPlaying, speedIndex, selectedRound, activeRoundKey, defaultStartTime, timeline.durationSec])
 
-  // Close filters & import menus on outside click / Escape
+  // Close filters, import, & dataset switcher menus on outside click / Escape
   useEffect(() => {
     const onDocClick = (e) => {
       if (filtersOpen && filtersRef.current && !filtersRef.current.contains(e.target)) {
@@ -681,11 +695,15 @@ export default function TacticalBoardPage({
       if (importMenuOpen && importMenuRef.current && !importMenuRef.current.contains(e.target)) {
         setImportMenuOpen(false)
       }
+      if (datasetMenuOpen && datasetMenuRef.current && !datasetMenuRef.current.contains(e.target)) {
+        setDatasetMenuOpen(false)
+      }
     }
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setFiltersOpen(false)
         setImportMenuOpen(false)
+        setDatasetMenuOpen(false)
       }
     }
     document.addEventListener('click', onDocClick)
@@ -694,7 +712,7 @@ export default function TacticalBoardPage({
       document.removeEventListener('click', onDocClick)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [filtersOpen, importMenuOpen])
+  }, [filtersOpen, importMenuOpen, datasetMenuOpen])
 
   const handleSeriesFilesSelected = useCallback(
     async (inputFiles, mode = 'auto') => {
@@ -702,6 +720,7 @@ export default function TacticalBoardPage({
       if (list.length === 0) return
 
       setImportMenuOpen(false)
+      setDatasetMenuOpen(false)
       setImportError(null)
       const res = await importMatchFiles(list)
       if (!res.ok) {
@@ -709,7 +728,9 @@ export default function TacticalBoardPage({
         return
       }
 
-      const currentIsSample = Boolean(payload?.data?.meta?.isSynthetic)
+      const currentIsSample = Boolean(
+        payload?.data?.meta?.isSynthetic || isAggregateCaseStudyData(payload?.data),
+      )
       const currentTeam = payload?.data?.meta?.opponentTeam || ''
       const matchesSameTeam =
         !currentIsSample &&
@@ -990,8 +1011,31 @@ export default function TacticalBoardPage({
     [timeline.durationSec, setCurrentTime],
   )
 
-  const exportParams = useMemo(
-    () => ({
+  const aggregateView = useMemo(
+    () => (isAggregateMode ? buildAggregateBoardView(matchData, selectedSide) : null),
+    [isAggregateMode, matchData, selectedSide],
+  )
+
+  const exportParams = useMemo(() => {
+    if (isAggregateMode && aggregateView) {
+      return {
+        matchData,
+        filters: {
+          map: aggregateView.mapName,
+          side: selectedSide === 'attack' || selectedSide === 'defense' ? selectedSide : 'defense',
+          sniperId: 'ALL',
+          weaponFilter: 'ALL',
+          economyTier: 'ALL',
+          timingWindow: 'ALL',
+          phase: 'ALL',
+          economy: 'ALL',
+        },
+        kpis: aggregateView.kpis,
+        filteredRounds: [],
+        sniperMap: {},
+      }
+    }
+    return {
       matchData,
       filters: {
         map: selectedMap,
@@ -1006,22 +1050,23 @@ export default function TacticalBoardPage({
       kpis,
       filteredRounds,
       sniperMap,
-    }),
-    [
-      matchData,
-      selectedMap,
-      selectedSide,
-      selectedSniperId,
-      selectedWeapon,
-      selectedEconomyTier,
-      selectedTimingWindow,
-      selectedPhase,
-      selectedEconomy,
-      kpis,
-      filteredRounds,
-      sniperMap,
-    ],
-  )
+    }
+  }, [
+    isAggregateMode,
+    aggregateView,
+    matchData,
+    selectedMap,
+    selectedSide,
+    selectedSniperId,
+    selectedWeapon,
+    selectedEconomyTier,
+    selectedTimingWindow,
+    selectedPhase,
+    selectedEconomy,
+    kpis,
+    filteredRounds,
+    sniperMap,
+  ])
 
   const activeFiltersCount =
     (selectedWeapon !== 'ALL' ? 1 : 0) +
@@ -1123,7 +1168,7 @@ export default function TacticalBoardPage({
         {/* SCREEN 1: Uncluttered first viewport — min-h-screen (never hard-clips vertically) */}
         <div
           id="tactical-board"
-          className="min-h-screen flex flex-col justify-between"
+          className={isAggregateMode ? 'flex flex-col' : 'min-h-screen flex flex-col justify-between'}
         >
           {/* Top Navigation Bar */}
           <header className="shrink-0 w-full border-b border-white/10">
@@ -1161,19 +1206,125 @@ export default function TacticalBoardPage({
                 </svg>
               </button>
 
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-sm sm:text-base font-bold text-white truncate">
-                  {opponentTeam}
-                </span>
-                {matchCount > 1 && (
+              <div ref={datasetMenuRef} className="relative flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={datasetMenuOpen}
+                  onClick={() => {
+                    setFiltersOpen(false)
+                    setImportMenuOpen(false)
+                    setDatasetMenuOpen((prev) => !prev)
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm sm:text-base font-bold text-white hover:text-[#6BF0CC] transition-colors cursor-pointer min-w-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4]"
+                >
+                  <span className="truncate">
+                    {isAggregateMode ? 'MIBR · VCT' : opponentTeam}
+                  </span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 text-[#8EA4BE] shrink-0 transition-transform duration-150 ${
+                      datasetMenuOpen ? 'rotate-180' : ''
+                    }`}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                {!isAggregateMode && matchCount > 1 && (
                   <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#5EEAD4]/10 border border-[#5EEAD4]/25 text-[10px] font-semibold tracking-wider text-[#5EEAD4] uppercase whitespace-nowrap tabular-nums">
                     {`${matchCount}-Match Series`}
                   </span>
                 )}
-                {isSynthetic && (
-                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 text-[10px] font-semibold tracking-wider text-[#96C4FE] uppercase whitespace-nowrap tabular-nums">
-                    Sample Data
+                {isAggregateMode ? (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#006B58]/25 border border-[#5EEAD4]/35 text-[10px] font-semibold tracking-wider text-[#6BF0CC] uppercase whitespace-nowrap tabular-nums">
+                    VCT Aggregate
                   </span>
+                ) : (
+                  isSynthetic && (
+                    <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 text-[10px] font-semibold tracking-wider text-[#96C4FE] uppercase whitespace-nowrap tabular-nums">
+                      Sample Data
+                    </span>
+                  )
+                )}
+
+                {datasetMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Switch scouting dataset"
+                    className="absolute left-0 top-full mt-2 w-80 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-[#8AB8F1]/25 shadow-2xl p-1.5 z-50 flex flex-col gap-1"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setDatasetMenuOpen(false)
+                        if (!isAggregateMode) {
+                          onTrySample?.(getMibrAggregatePayload())
+                        }
+                      }}
+                      className={`w-full flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                        isAggregateMode
+                          ? 'bg-[#133252]/90 text-white'
+                          : 'text-[#E7F2FF] hover:bg-[#133252]'
+                      }`}
+                    >
+                      <span className="flex flex-col min-w-0">
+                        <span className="text-xs sm:text-sm font-semibold">MIBR · Pearl</span>
+                        <span className="text-[11px] text-[#8FA5BA]">
+                          Real VCT aggregate report (GRID-compliant)
+                        </span>
+                      </span>
+                      {isAggregateMode && (
+                        <Check className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setDatasetMenuOpen(false)
+                        if (!(isSynthetic && !isAggregateMode)) {
+                          onTrySample?.(getSampleMatchPayload())
+                        }
+                      }}
+                      className={`w-full flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                        isSynthetic && !isAggregateMode
+                          ? 'bg-[#133252]/90 text-white'
+                          : 'text-[#E7F2FF] hover:bg-[#133252]'
+                      }`}
+                    >
+                      <span className="flex flex-col min-w-0">
+                        <span className="text-xs sm:text-sm font-semibold">Team Vesper</span>
+                        <span className="text-[11px] text-[#8FA5BA]">
+                          Interactive synthetic round replay (Pearl &amp; Ascent)
+                        </span>
+                      </span>
+                      {isSynthetic && !isAggregateMode && (
+                        <Check className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
+                      )}
+                    </button>
+
+                    <div className="h-px bg-white/10 my-0.5" aria-hidden="true" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        importModeRef.current = 'replace'
+                        setDatasetMenuOpen(false)
+                        seriesFileInputRef.current?.click()
+                      }}
+                      className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#D3E4F8] hover:text-[#6BF0CC] hover:bg-[#133252] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="flex flex-col min-w-0">
+                        <span>Import local GRID file</span>
+                        <span className="text-[11px] text-[#8FA5BA] font-normal">
+                          Single match or Bo3 series .json replay
+                        </span>
+                      </span>
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
@@ -1212,9 +1363,11 @@ export default function TacticalBoardPage({
                     >
                       <Plus className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
                       <span className="flex flex-col min-w-0">
-                        <span>Add match to series</span>
+                        <span>{isAggregateMode ? 'Import local GRID match(es)' : 'Add match to series'}</span>
                         <span className="text-[11px] text-[#8FA5BA] font-normal">
-                          Append 1+ .json maps cleanly
+                          {isAggregateMode
+                            ? 'Open round-by-round local replay'
+                            : 'Append 1+ .json maps cleanly'}
                         </span>
                       </span>
                     </button>
@@ -1296,6 +1449,174 @@ export default function TacticalBoardPage({
           </div>
         </header>
 
+        {isAggregateMode && aggregateView ? (
+          <main className="w-full max-w-[1440px] mx-auto px-5 md:px-8 pt-6 pb-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            {/* Left Column: VCT Match Scouting Header, Attack/Defense Tabs, KPI Strip, Hero-Drop & Countering Comp */}
+            <section
+              aria-label="VCT aggregate match scouting summary"
+              className="lg:col-span-7 flex flex-col gap-5"
+            >
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight leading-none">
+                      {aggregateView.teamName} · {aggregateView.mapName}
+                    </h1>
+                    {aggregateView.opponentName && (
+                      <span className="text-sm font-medium text-[#8EA4BE]">
+                        vs {aggregateView.opponentName}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#8EA4BE] tabular-nums">
+                    {aggregateView.tournament} · {aggregateView.sideLabel} ({aggregateView.kpis.totalOpRounds}{' '}
+                    {pluralize(aggregateView.kpis.totalOpRounds, 'sniper round')} of{' '}
+                    {aggregateView.kpis.totalSideRounds} played)
+                  </p>
+                </div>
+
+                {/* Unboxed Attack / Defense Side Tabs matching Screen 1 */}
+                <div role="tablist" aria-label="Side filter" className="inline-flex items-center gap-5 shrink-0">
+                  {['attack', 'defense'].map((sideId) => {
+                    const isSelected = selectedSide === sideId
+                    const label = sideId === 'attack' ? 'Attack' : 'Defense'
+                    const Icon = sideId === 'attack' ? Swords : Shield
+                    const activeUnderline =
+                      sideId === 'attack' ? 'bg-[#FF7B72]' : 'bg-[#6BF0CC]'
+                    const iconColor =
+                      sideId === 'attack'
+                        ? isSelected
+                          ? 'text-[#FF7B72]'
+                          : 'text-slate-400 group-hover:text-slate-200'
+                        : isSelected
+                          ? 'text-[#6BF0CC]'
+                          : 'text-slate-400 group-hover:text-slate-200'
+                    return (
+                      <button
+                        key={sideId}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setSelectedSide(sideId)}
+                        className={`group relative pb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold transition-colors cursor-pointer bg-transparent border-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] ${
+                          isSelected ? 'text-white' : 'text-slate-400 hover:text-slate-100'
+                        }`}
+                      >
+                        <Icon className={`w-3.5 h-3.5 shrink-0 transition-colors ${iconColor}`} aria-hidden="true" />
+                        <span>{label}</span>
+                        {isSelected && (
+                          <span
+                            aria-hidden="true"
+                            className={`absolute bottom-0 left-0 right-0 h-[2px] rounded-full ${activeUnderline}`}
+                          />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <KpiStrip
+                kpis={aggregateView.kpis}
+                opNoun={aggregateView.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'}
+                weaponFilter="ALL"
+              />
+
+              {/* Hero-Drop / Weak Anchor Callout & Countering Comp Roster Line */}
+              <div className="pt-2.5 border-t border-white/10 flex flex-col gap-2 text-xs sm:text-[13px]">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+                  <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full shrink-0 self-center ${
+                        aggregateView.heroDropSummary?.totalHeroDrops > 0
+                          ? 'bg-[#EAB308]'
+                          : 'bg-slate-500'
+                      }`}
+                    />
+                    <span className="font-semibold text-white">Hero-drop weak anchor:</span>
+                    {aggregateView.heroDropSummary?.totalHeroDrops > 0 ? (
+                      <span className="text-[#CBD5E1]">
+                        {aggregateView.heroDropSummary.weakAnchorSites
+                          .map((s) => s.area)
+                          .join(', ')}{' '}
+                        ·{' '}
+                        {aggregateView.heroDropSummary.downgradePatterns
+                          .map(
+                            (p) =>
+                              `${p.dropperAgent} dropped ${p.droppedWeapon} → kept ${p.keptWeapon}`,
+                          )
+                          .join(', ')}
+                      </span>
+                    ) : (
+                      <span className="text-[#8EA4BE]">
+                        No Hero-Drop handoffs exposed on {aggregateView.sideLabel}
+                      </span>
+                    )}
+                  </div>
+                  {aggregateView.heroDropSummary?.totalHeroDrops > 0 && (
+                    <span className="text-[11px] font-medium text-[#EAB308]/90 shrink-0">
+                      {formatSample(
+                        aggregateView.heroDropSummary.totalHeroDrops,
+                        aggregateView.kpis.totalOpRounds,
+                        'sniper round',
+                      )}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-baseline gap-2 text-xs text-[#8EA4BE] tabular-nums">
+                  <span className="font-semibold text-[#CBD5E1]">Countering Comp:</span>
+                  {aggregateView.counterTeamAgents?.length > 0 ? (
+                    <span className="text-white font-medium">
+                      {aggregateView.counterTeamAgents.join(' · ')}
+                    </span>
+                  ) : (
+                    <span>
+                      Opposing 5-agent roster omitted in pre-parsed case study JSON (surface role requirements honestly)
+                    </span>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* Right Column: Calm GRID Compliance Card */}
+            <aside
+              aria-label="GRID data compliance and local replay options"
+              className="lg:col-span-5 rounded-xl bg-[#07182B]/75 border border-white/10 p-5 flex flex-col gap-3.5"
+            >
+              <span className="text-[11px] font-semibold tracking-wider uppercase text-[#5EEAD4]/90">
+                Aggregate VCT output · Local replay ready
+              </span>
+              <p className="text-xs sm:text-[13px] text-[#CBD5E1] leading-relaxed">
+                Live aggregate scouting output from real VCT Americas GRID telemetry. Per
+                GRID&apos;s hackathon data license, raw event logs aren&apos;t redistributed
+                publicly—drop your local GRID file via Import match (or switch to Team Vesper)
+                for frame-by-frame isometric replay.
+              </p>
+              <div className="pt-1 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => {
+                    importModeRef.current = 'replace'
+                    seriesFileInputRef.current?.click()
+                  }}
+                  className="bg-transparent border-0 p-0 text-[#5EEAD4] hover:text-white underline underline-offset-4 decoration-[#5EEAD4]/45 hover:decoration-white transition-colors cursor-pointer"
+                >
+                  Import local GRID JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTrySample?.(getSampleMatchPayload())}
+                  className="bg-transparent border-0 p-0 text-[#CBD5E1] hover:text-white underline underline-offset-4 decoration-white/25 hover:decoration-white transition-colors cursor-pointer"
+                >
+                  Open interactive replay (Team Vesper)
+                </button>
+              </div>
+            </aside>
+          </main>
+        ) : (
+        <>
         {/* Screen 1 Middle: 2-Column Split (both columns aligned flush at the top) */}
         <main className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-5 md:px-8 pt-3 pb-2 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch">
           {/* Left Column (lg:col-span-7): Map Stage, Filter Bar & Legend */}
@@ -2378,56 +2699,93 @@ export default function TacticalBoardPage({
             </div>
           </div>
         </footer>
+        </>
+        )}
         </div>
 
         {/* SCREEN 2: Full-Width Visual Scouting Breakdown */}
-        <ScoutingRead
-          matchData={scopedMatchData}
-          filters={analyticsFilters}
-          filteredRounds={filteredRounds}
-          summary={macroTendency}
-          kpis={kpis}
-          openingDuels={openingDuels}
-          operatorSplit={operatorSplit}
-          weaponBreakdown={weaponBreakdown}
-          economyBreakdown={economyBreakdown}
-          angleBreakdown={angleSummary.angleBreakdown}
-          timingSummary={timingSummary}
-          heroDropRounds={heroDropRounds}
-          selectedWeapon={selectedWeapon}
-          selectedEconomyTier={selectedEconomyTier}
-          selectedAngleType={selectedAngleType}
-          selectedTimingWindow={selectedTimingWindow}
-          opNoun={opNoun}
-          activeKey={activeRoundKey}
-          selectedMap={selectedMap}
-          sideLabel={sideDisplayLabel}
-          opponentName={matchData?.meta?.opponentTeam || ''}
-          activeFilterTags={activeFilterTags}
-          onToggleWeaponFilter={(weaponId) => {
-            setIsPlaying(false)
-            setSelectedRoundKey(null)
-            setSelectedWeapon((prev) => (prev === weaponId ? 'ALL' : weaponId))
-          }}
-          onToggleEconomyTierFilter={(tierId) => {
-            setIsPlaying(false)
-            setSelectedRoundKey(null)
-            setSelectedEconomyTier((prev) => (prev === tierId ? 'ALL' : tierId))
-          }}
-          onToggleAngleFilter={(angleId) => {
-            setIsPlaying(false)
-            setSelectedRoundKey(null)
-            setSelectedAngleType((prev) => (prev === angleId ? 'ALL' : angleId))
-          }}
-          onToggleTimingFilter={(timingId) => {
-            setIsPlaying(false)
-            setSelectedRoundKey(null)
-            setSelectedTimingWindow((prev) => (prev === timingId ? 'ALL' : timingId))
-          }}
-          onInspect={inspectFromBreakdown}
-          onBackToMap={scrollToTop}
-          onOpenExport={() => setExportOpen(true)}
-        />
+        {isAggregateMode && aggregateView ? (
+          <ScoutingRead
+            aggregateMode
+            matchData={matchData}
+            filters={{
+              map: aggregateView.mapName,
+              side: selectedSide === 'attack' || selectedSide === 'defense' ? selectedSide : 'defense',
+              weaponFilter: 'ALL',
+              economyTier: 'ALL',
+            }}
+            filteredRounds={[]}
+            holdAreas={aggregateView.holdAreas}
+            externalTakeaways={aggregateView.takeaways}
+            summary={aggregateView.macroTendency}
+            kpis={aggregateView.kpis}
+            openingDuels={aggregateView.openingDuels}
+            operatorSplit={aggregateView.operatorSplit}
+            weaponBreakdown={aggregateView.weaponBreakdown}
+            economyBreakdown={aggregateView.economyBreakdown}
+            angleBreakdown={aggregateView.angleSummary.angleBreakdown}
+            timingSummary={aggregateView.timingSummary}
+            opNoun={aggregateView.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'}
+            selectedMap={aggregateView.mapName}
+            sideLabel={aggregateView.sideLabel}
+            opponentName={
+              aggregateView.opponentName
+                ? `${aggregateView.teamName} (vs ${aggregateView.opponentName})`
+                : aggregateView.teamName
+            }
+            activeFilterTags={['Aggregate VCT']}
+            onBackToMap={scrollToTop}
+            onOpenExport={() => setExportOpen(true)}
+          />
+        ) : (
+          <ScoutingRead
+            matchData={scopedMatchData}
+            filters={analyticsFilters}
+            filteredRounds={filteredRounds}
+            summary={macroTendency}
+            kpis={kpis}
+            openingDuels={openingDuels}
+            operatorSplit={operatorSplit}
+            weaponBreakdown={weaponBreakdown}
+            economyBreakdown={economyBreakdown}
+            angleBreakdown={angleSummary.angleBreakdown}
+            timingSummary={timingSummary}
+            heroDropRounds={heroDropRounds}
+            selectedWeapon={selectedWeapon}
+            selectedEconomyTier={selectedEconomyTier}
+            selectedAngleType={selectedAngleType}
+            selectedTimingWindow={selectedTimingWindow}
+            opNoun={opNoun}
+            activeKey={activeRoundKey}
+            selectedMap={selectedMap}
+            sideLabel={sideDisplayLabel}
+            opponentName={matchData?.meta?.opponentTeam || ''}
+            activeFilterTags={activeFilterTags}
+            onToggleWeaponFilter={(weaponId) => {
+              setIsPlaying(false)
+              setSelectedRoundKey(null)
+              setSelectedWeapon((prev) => (prev === weaponId ? 'ALL' : weaponId))
+            }}
+            onToggleEconomyTierFilter={(tierId) => {
+              setIsPlaying(false)
+              setSelectedRoundKey(null)
+              setSelectedEconomyTier((prev) => (prev === tierId ? 'ALL' : tierId))
+            }}
+            onToggleAngleFilter={(angleId) => {
+              setIsPlaying(false)
+              setSelectedRoundKey(null)
+              setSelectedAngleType((prev) => (prev === angleId ? 'ALL' : angleId))
+            }}
+            onToggleTimingFilter={(timingId) => {
+              setIsPlaying(false)
+              setSelectedRoundKey(null)
+              setSelectedTimingWindow((prev) => (prev === timingId ? 'ALL' : timingId))
+            }}
+            onInspect={inspectFromBreakdown}
+            onBackToMap={scrollToTop}
+            onOpenExport={() => setExportOpen(true)}
+          />
+        )}
       </div>
 
       {/* Non-destructive import validation banner when adding/dropping invalid files */}

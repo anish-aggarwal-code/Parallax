@@ -1,4 +1,5 @@
 import { clampToPlayableFloor, isPointInSafeFloor } from './mapFloorGeometry.js'
+import mibrAggregateCaseStudy from './mibrAggregateCaseStudy.json' with { type: 'json' }
 import sampleMatch from './sampleMatch.json' with { type: 'json' }
 import { buildRoundAngleClassification } from '../utils/angleClassifier.js'
 import { canonicalizeAgentName } from '../utils/agentUtilityMap.js'
@@ -976,6 +977,34 @@ export function getSampleMatchPayload() {
     isSample: true,
     importedAt: new Date().toISOString(),
     data: normalizeMatchProfile(structuredClone(sampleMatch)),
+  }
+}
+
+/**
+ * Return the built-in strictly aggregate real VCT MIBR case study payload (zero raw GRID telemetry).
+ */
+export function getMibrAggregatePayload() {
+  const cloned = structuredClone(mibrAggregateCaseStudy)
+  return {
+    filename: 'mibrAggregateCaseStudy.json',
+    isSample: true,
+    isAggregateCaseStudy: true,
+    importedAt: new Date().toISOString(),
+    data: {
+      ...cloned,
+      meta: {
+        opponentTeam: cloned.teamName || 'MIBR',
+        vsTeam: cloned.opponentName || null,
+        matchLabel: cloned.tournament || 'VCT Americas (GRID Match)',
+        isSynthetic: false,
+        isAggregateCaseStudy: true,
+        maps: [cloned.mapName || 'Pearl'],
+        counterTeamAgents:
+          Array.isArray(cloned.counterTeamAgents) && cloned.counterTeamAgents.length > 0
+            ? { [cloned.mapName || 'Pearl']: cloned.counterTeamAgents }
+            : {},
+      },
+    },
   }
 }
 

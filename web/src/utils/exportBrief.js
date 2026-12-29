@@ -1,6 +1,10 @@
 import { SNIPER_WEAPON_LABELS, getCounterTeamAgents } from '../data/dataAdapter.js'
 import valorantAgents from '../data/valorantAgents.json' with { type: 'json' }
 import valorantWeapons from '../data/valorantWeapons.json' with { type: 'json' }
+import {
+  buildAggregateBoardView,
+  isAggregateCaseStudyData,
+} from './aggregateCaseStudyAdapter.js'
 import { generateTakeaways } from './generateTakeaways.js'
 import {
   buildPositionProvenance,
@@ -339,8 +343,8 @@ function formatCounterPlayExecution(cp) {
 
   const agent = cp.recommendedAgent
   const ability = cp.recommendedAbility
-  const status = cp.abilityResolution?.status
-  const roleNeeded = cp.abilityResolution?.roleNeeded
+  const status = cp.abilityResolution?.status || cp.abilityStatus
+  const roleNeeded = cp.abilityResolution?.roleNeeded || cp.roleNeeded
   const tool = agent && ability ? `${agent} · ${ability}` : null
 
   if (cp.placementBasis === 'verified_choke') {
@@ -505,7 +509,163 @@ export function buildFullSeriesFilename(matchData) {
   return `parallax-brief-${opponent}-full-series.md`
 }
 
+function buildAggregateSideMarkdown(view) {
+  const opNoun = view.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'
+  const sideTotal = view.sideStats.sampleSummary?.totalSideRounds || 0
+  const display = {
+    buyRate: sideTotal > 0 ? `${view.kpis.buyRatePct}%` : '—',
+    buyRateSub:
+      sideTotal > 0 ? formatSample(view.kpis.opBuyRounds, sideTotal, 'round') : 'unavailable',
+    duelWin: view.kpis.duelsFought > 0 ? `${view.kpis.duelWinPct}%` : '—',
+    duelWinSub: formatSample(view.kpis.duelWins, view.kpis.duelsFought, 'duel'),
+    avgKills: view.kpis.totalOpRounds > 0 ? `${view.kpis.avgKills}` : '—',
+    avgKillsSub: `${view.kpis.totalKills} ${pluralize(view.kpis.totalKills, 'kill')} in ${view.kpis.totalOpRounds} ${pluralize(view.kpis.totalOpRounds, 'sniper round')}`,
+    opDeathLoss: view.kpis.opDeaths > 0 ? `${view.kpis.opDeathLossPct}%` : '—',
+    opDeathLossSub: formatSample(view.kpis.opDeathLosses, view.kpis.opDeaths, 'death'),
+  }
+  const hd = view.heroDropSummary || {}
+  const hdSites = hd.weakAnchorSites || []
+  const hdPats = hd.downgradePatterns || []
+  const contactLine =
+    view.timingSummary.avgContactTimeSec !== null
+      ? `${view.timingSummary.avgContactTimeSec}s · ${view.timingSummary.aggressionProfile} (${view.timingSummary.knownTimingRounds} timed ${pluralize(view.timingSummary.knownTimingRounds, 'round')})`
+      : '— (0 timed rounds)'
+  const compText =
+    view.counterTeamAgents?.length > 0
+      ? view.counterTeamAgents.join(', ')
+      : 'Not available in pre-parsed case study JSON'
+
+  return [
+    `## ${view.mapName} — ${view.sideLabel}`,
+    '',
+    `- **Countering Comp:** ${compText}`,
+    `- **Matching Sniper Rounds:** ${view.kpis.totalOpRounds} ${pluralize(view.kpis.totalOpRounds, 'sniper round')} (${sideTotal} ${view.sideLabel.toLowerCase()} rounds played)`,
+    '',
+    '### Executive KPIs',
+    '',
+    '| Metric | Value | Sample |',
+    '| --- | --- | --- |',
+    `| Buy Rate | ${display.buyRate} | ${display.buyRateSub} |`,
+    `| Duel Win | ${display.duelWin} | ${display.duelWinSub} |`,
+    `| Avg Kills | ${display.avgKills} | ${display.avgKillsSub} |`,
+    `| Sniper-Death Loss | ${display.opDeathLoss} | ${display.opDeathLossSub} |`,
+    '',
+    '### Coaching Takeaways',
+    '',
+    ...(view.takeaways.length > 0
+      ? view.takeaways.map((t) => `- **${t.category} (${t.evidenceLabel}):** ${t.text}`)
+      : ['- No sniper rounds recorded on this side.']),
+    '',
+    '### Sniper Arsenal Breakdown',
+    '',
+    ...(view.kpis.totalOpRounds > 0
+      ? view.weaponBreakdown
+          .filter((w) => w.count > 0)
+          .map(
+            (w) =>
+              `- **${w.label}:** ${w.sharePct}% (${w.count} of ${view.kpis.totalOpRounds} ${opNoun}) · ${w.duelWinPct}% duel win · ${w.totalKills} ${pluralize(w.totalKills, 'kill')}`,
+          )
+      : ['- No sniper rounds recorded on this side.']),
+    '',
+    '### Economy-Tier Buy Rates',
+    '',
+    ...view.economyBreakdown.map((tier) => {
+      const dom = dominantTierSniperLabel(tier.weaponCounts)
+      return tier.totalTierRoundsKnown && tier.totalSideRounds > 0
+        ? `- **${tier.label}:** ${tier.buyRatePct}% (${tier.uniqueRounds} of ${tier.totalSideRounds} rounds)${tier.count > 0 ? ` — ${dom}` : ''}`
+        : tier.count > 0
+          ? `- **${tier.label}:** — (${tier.uniqueRounds} ${pluralize(tier.uniqueRounds, 'sniper round')}; tier totals unavailable) — ${dom}`
+          : `- **${tier.label}:** — (0 rounds)`
+    }),
+    '',
+    '### Angle Aggression',
+    '',
+    ...(view.kpis.totalOpRounds > 0
+      ? [
+          '| Angle Type | Frequency | Rounds | Duel Win |',
+          '| --- | --- | --- | --- |',
+          ...view.angleSummary.angleBreakdown.map(
+            (a) =>
+              `| ${a.label} | ${a.pct}% | ${a.count} of ${view.kpis.totalOpRounds} | ${a.duelTotal > 0 ? `${a.duelWinPct}% (${a.duelWins} of ${a.duelTotal})` : '—'} |`,
+          ),
+        ]
+      : ['No angle aggression rounds recorded on this side.']),
+    '',
+    '### Contact Timing (0–20s vs 20–40s)',
+    '',
+    ...(view.timingSummary.knownTimingRounds > 0
+      ? [
+          '| Window | Frequency | Top Hold | Duel Win |',
+          '| --- | --- | --- | --- |',
+          ...view.timingSummary.timingBreakdown.map(
+            (w) =>
+              `| ${w.label} | ${w.pct}% (${w.count} of ${view.timingSummary.knownTimingRounds}) | ${w.dominantArea || '—'} | ${w.duelTotal > 0 ? `${w.duelWinPct}% (${w.duelWins} of ${w.duelTotal})` : '—'} |`,
+          ),
+        ]
+      : ['No timed sniper contacts recorded on this side.']),
+    '',
+    `### Top Hold Positions (from ${view.kpis.totalOpRounds} ${pluralize(view.kpis.totalOpRounds, 'sniper round')})`,
+    '',
+    `- **Average contact:** ${contactLine}`,
+    ...(view.holdAreas.length > 0
+      ? view.holdAreas.map(
+          (h) => `- **${h.area}:** ${h.pct}% (${h.count} of ${view.kpis.totalOpRounds} ${opNoun})`,
+        )
+      : ['- No sniper hold zones recorded on this side.']),
+    '',
+    `### Hero-Drop Vulnerability (${hd.totalHeroDrops || 0} of ${view.kpis.totalOpRounds})`,
+    '',
+    ...(hd.totalHeroDrops > 0
+      ? [
+          `- **Weak Anchor:** ${hdSites.map((s) => `${s.area} (${s.count})`).join(', ')}`,
+          ...(hdPats.length > 0
+            ? hdPats.map(
+                (p) =>
+                  `- **Downgrade Pattern:** ${p.dropperAgent} · Dropped ${p.droppedWeapon} → Kept ${p.keptWeapon} (${p.count}x)`,
+              )
+            : []),
+        ]
+      : ['No Hero-Drop weapon handoffs recorded on this side.']),
+    '',
+    `### Counter-Play Calls (${view.topCounterPlayCalls.length})`,
+    '',
+    ...(view.topCounterPlayCalls.length > 0
+      ? view.topCounterPlayCalls.map(
+          (cp) =>
+            `- **${formatCounterPlayExecution(cp)} · ${cp.count} of ${view.kpis.totalOpRounds} ${opNoun}:** ${cp.callout}`,
+        )
+      : ['No counter-play calls recorded on this side.']),
+    '',
+  ]
+}
+
 export function buildFullSeriesMarkdown(matchData) {
+  if (isAggregateCaseStudyData(matchData)) {
+    const attackView = buildAggregateBoardView(matchData, 'attack')
+    const defenseView = buildAggregateBoardView(matchData, 'defense')
+    const team = matchData?.teamName || matchData?.meta?.opponentTeam || 'MIBR'
+    const vs = matchData?.opponentName ? ` (vs ${matchData.opponentName})` : ''
+    const totalMapRounds =
+      (attackView?.kpis?.totalOpRounds || 0) + (defenseView?.kpis?.totalOpRounds || 0)
+
+    return [
+      `# PARALLAX — VCT AGGREGATE CASE STUDY (${team}${vs})`,
+      '',
+      `- **Source:** VCT GRID Aggregate Case Study (zero raw telemetry redistributed)`,
+      `- **Tournament:** ${matchData?.tournament || 'VCT Americas (GRID Match)'}`,
+      `- **Map:** ${matchData?.mapName || 'Pearl'} (Attack & Defense Aggregate)`,
+      `- **Total Map Sniper Rounds:** ${totalMapRounds}`,
+      `- **Data Mode:** Aggregate Case Study (GRID-compliant; raw event feeds & round logs excluded)`,
+      '',
+      `> **Methodology:** ${matchData?.positionProvenanceSummary?.summaryText || 'Aggregate first-contact VCT scouting summary.'}`,
+      '',
+      ...(defenseView ? buildAggregateSideMarkdown(defenseView) : []),
+      ...(attackView ? buildAggregateSideMarkdown(attackView) : []),
+      '---',
+      '*Generated locally by Parallax · Match data provided by GRID · Not endorsed by Riot Games.*',
+    ].join('\n')
+  }
+
   const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
   const metaMaps = Array.isArray(matchData?.meta?.maps) ? matchData.meta.maps : []
   const mapNames = []
@@ -646,7 +806,7 @@ export function buildFullSeriesMarkdown(matchData) {
 
   lines.push(
     '---',
-    '*Generated locally by Parallax · Unofficial fan project; not endorsed by Riot Games.*',
+    '*Generated locally by Parallax · Match data provided by GRID · Not endorsed by Riot Games.*',
   )
   return lines.join('\n')
 }
@@ -660,6 +820,27 @@ export function buildMarkdownBrief(params) {
     heroDropRounds: providedHeroDropRounds = [],
     sniperMap = {},
   } = params
+
+  if (isAggregateCaseStudyData(matchData)) {
+    const requestedSide =
+      filters?.side && !isWildcard(filters.side) ? filters.side : 'defense'
+    const view = buildAggregateBoardView(matchData, requestedSide)
+    if (!view) return ''
+    const vsSuffix = view.opponentName ? ` (vs ${view.opponentName})` : ''
+    return [
+      `# ${view.teamName}${vsSuffix} — ${view.mapName} · ${view.sideLabel}`,
+      '> **[VCT AGGREGATE CASE STUDY]** Strictly aggregate stats from VCT Americas GRID telemetry (raw event streams excluded per GRID data license).',
+      '',
+      `- **Source:** VCT GRID Aggregate Case Study (zero raw telemetry redistributed)`,
+      `- **Tournament:** ${view.tournament}`,
+      `- **Provenance:** ${view.positionProvenance?.summaryText || ''}`,
+      '',
+      ...buildAggregateSideMarkdown(view),
+      '---',
+      '*Generated locally by Parallax · Match data provided by GRID · Not endorsed by Riot Games.*',
+    ].join('\n')
+  }
+
   const rounds = Array.isArray(filteredRounds) ? filteredRounds : []
   const drops = Array.isArray(filteredRounds)
     ? getFilteredHeroDrops(rounds)
@@ -804,7 +985,7 @@ export function buildMarkdownBrief(params) {
 
   lines.push(
     '---',
-    '*Generated locally by Parallax · Unofficial fan project; not endorsed by Riot Games.*',
+    '*Generated locally by Parallax · Match data provided by GRID · Not endorsed by Riot Games.*',
   )
   return lines.join('\n')
 }
@@ -1031,6 +1212,565 @@ function getClippedSingleLine(ctx, text, maxWidth) {
   return trimmed.length > 0 ? `${trimmed}…` : '—'
 }
 
+async function renderAggregatePngBriefBlob(matchData, filters) {
+  const requestedSide =
+    filters?.side && !isWildcard(filters.side) ? filters.side : 'defense'
+  const view = buildAggregateBoardView(matchData, requestedSide)
+  if (!view) throw new Error('Unable to build aggregate brief view.')
+  const roundsCount = view?.kpis?.totalOpRounds || 0
+  const sideTotal = view?.sideStats?.sampleSummary?.totalSideRounds || 0
+  const opNoun = roundsCount === 1 ? 'sniper round' : 'sniper rounds'
+  const syntheticDropRounds = []
+  if (view?.heroDropSummary?.totalHeroDrops > 0) {
+    const pat = view.heroDropSummary.downgradePatterns?.[0] || {}
+    const site = view.heroDropSummary.weakAnchorSites?.[0] || {}
+    syntheticDropRounds.push({
+      roundNumber: 'Agg',
+      heroDrop: {
+        dropperName: `${view.heroDropSummary.totalHeroDrops}x`,
+        dropperAgent: pat.dropperAgent || 'KAY/O',
+        droppedWeapon: pat.droppedWeapon || 'Operator',
+        keptWeapon: pat.keptWeapon || 'Stinger',
+        dropperArea: site.area || 'Weak Site',
+      },
+    })
+  }
+  const pseudoRounds = []
+  for (let i = 0; i < roundsCount; i += 1) {
+    pseudoRounds.push({ roundNumber: i + 1 })
+  }
+  const W = 1600
+  const minH = 900
+  const scale = 2
+  const padding = 64
+  const contentWidth = W - padding * 2
+  const columnGap = 56
+  const columnWidth = (contentWidth - columnGap) / 2
+  const leftX = padding
+  const rightX = leftX + columnWidth + columnGap
+
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    await document.fonts.ready
+  }
+
+  const dropAssets = await Promise.all(
+    syntheticDropRounds.map(async (item) => {
+      const d = item.heroDrop
+      const [portrait, droppedImage, keptImage] = await Promise.all([
+        loadLocalImage(valorantAgents[d.dropperAgent] || `/assets/agents/${assetSlug(d.dropperAgent)}.png`),
+        loadLocalImage(valorantWeapons[d.droppedWeapon] || `/assets/weapons/${assetSlug(d.droppedWeapon)}.png`),
+        loadLocalImage(valorantWeapons[d.keptWeapon] || `/assets/weapons/${assetSlug(d.keptWeapon)}.png`),
+      ])
+      return { portrait, droppedImage, keptImage }
+    }),
+  )
+
+  const canvas = document.createElement('canvas')
+  canvas.width = W * scale
+  canvas.height = minH * scale
+  let ctx = canvas.getContext('2d')
+
+  const headlineFont = `800 38px ${UI_FONT_FAMILY}`
+  const scopeFont = `500 13.5px ${UI_FONT_FAMILY}`
+  const holdLabelFont = `700 15px ${UI_FONT_FAMILY}`
+  const holdMetaFont = `500 13px ${UI_FONT_FAMILY}`
+  const calloutFont = `500 14px ${UI_FONT_FAMILY}`
+  const calloutMetaFont = `600 11px ${UI_FONT_FAMILY}`
+
+  const vsText = view?.opponentName ? ` (vs ${view.opponentName})` : ''
+  const headline = `${view?.teamName || 'MIBR'}${vsText} · ${view?.mapName || 'Pearl'} · ${view?.sideLabel || 'Defense'}`
+  const compText =
+    view?.counterTeamAgents?.length > 0
+      ? ` · Countering Comp: ${view.counterTeamAgents.join(', ')}`
+      : ''
+  const scopeText = `Scope: ${view?.tournament || 'VCT Americas (GRID Match)'} · VCT GRID Aggregate Case Study · All Snipers · ${roundsCount} ${pluralize(
+    roundsCount,
+    opNoun,
+  )} (${sideTotal} played)${compText}`
+
+  ctx.font = headlineFont
+  const headlineLines = wrapCanvasLines(ctx, headline, contentWidth)
+  ctx.font = scopeFont
+  const scopeLines = wrapCanvasLines(ctx, scopeText, contentWidth)
+
+  const holdBarOffsetY = 8
+  const holdBarHeight = 6
+  const holdBarToPhaseGap = 24
+  const holdPhaseLineHeight = 18
+  const holdRowBottomPad = 16
+
+  const holdRows = (view?.holdAreas || []).map((hold) => {
+    ctx.font = holdLabelFont
+    const areaLines = wrapCanvasLines(ctx, hold.area, columnWidth - 84)
+    ctx.font = holdMetaFont
+    const metaText = `${hold.count} of ${roundsCount} ${opNoun} · Aggregate first-contact zone`
+    const phaseLines = wrapCanvasLines(ctx, metaText, columnWidth)
+    const areaHeight = areaLines.length * 20
+    return {
+      ...hold,
+      areaLines,
+      phaseLines,
+      areaHeight,
+      height:
+        areaHeight +
+        holdBarOffsetY +
+        holdBarHeight +
+        holdBarToPhaseGap +
+        phaseLines.length * holdPhaseLineHeight +
+        holdRowBottomPad,
+    }
+  })
+
+  const rawInsights = [
+    `Opening duels: won ${view?.openingDuels?.wins || 0} of ${view?.openingDuels?.total || 0} opening duels`,
+    ...(view?.heroDropSummary?.totalHeroDrops > 0
+      ? [`Hero-Drop: ${view.heroDropSummary.summaryText}`]
+      : []),
+    ...(view?.operatorSplit || []).map(
+      (s) => `Sniper ${s.name} (${s.agent}): ${s.count} of ${s.total} ${pluralize(s.total, 'round')}`,
+    ),
+  ]
+  ctx.font = holdMetaFont
+  const insightLines =
+    holdRows.length === 0 ? [] : rawInsights.flatMap((line) => wrapCanvasLines(ctx, line, columnWidth))
+  const insightHeight = insightLines.length * holdPhaseLineHeight + 16
+  const holdBodyHeight =
+    holdRows.length === 0 ? 56 : holdRows.reduce((t, r) => t + r.height, 0) + insightHeight
+
+  const calloutRows = (view?.topCounterPlayCalls || []).map((cp, idx) => {
+    const priorityRank = cp.priority === 'macro_exploit' ? 0 : cp.priority === 'verified_choke' ? 1 : 2
+    const isSpotlight = idx === 0 && priorityRank <= 1
+    const execTag = formatCounterPlayExecution(cp).toUpperCase()
+    const meta = `${execTag} · ${formatSample(cp.count, roundsCount, opNoun).toUpperCase()}`
+    ctx.font = calloutMetaFont
+    const metaLines = wrapCanvasLines(ctx, meta, columnWidth - 28)
+    ctx.font = calloutFont
+    const textLines = wrapCanvasLines(ctx, cp.callout, columnWidth - 28)
+    return {
+      ...cp,
+      priorityRank,
+      isSpotlight,
+      metaLines,
+      textLines,
+      height: metaLines.length * 16 + textLines.length * 20 + (isSpotlight ? 24 : 18),
+    }
+  })
+
+  const dropRowHeight = 64
+  const heroBlockHeight = syntheticDropRounds.length > 0 ? syntheticDropRounds.length * dropRowHeight : 40
+  const calloutBlockHeight =
+    calloutRows.length > 0 ? calloutRows.reduce((t, r) => t + r.height, 0) : 40
+  const bodyHeight = Math.max(76 + holdBodyHeight + 20, 86 + heroBlockHeight + calloutBlockHeight + 24)
+
+  const headerRuleY = 84
+  const headlineTop = 104
+  const scopeTop = headlineTop + headlineLines.length * 44 + 8
+  const kpiTop = scopeTop + scopeLines.length * 20 + 22
+  const kpiHeight = 114
+  const arsenalTop = kpiTop + kpiHeight + 26
+  const arsenalHeight = 96
+  const angleBandTop = arsenalTop + arsenalHeight + 16
+  const angleBandHeight = 46
+  const timingBandTop = angleBandTop + angleBandHeight
+  const timingBandHeight = 44
+  const bodyTop = timingBandTop + timingBandHeight + 24
+  const footerY = bodyTop + bodyHeight + 38
+  const logicalHeight = Math.max(minH, footerY + 42)
+
+  canvas.width = W * scale
+  canvas.height = logicalHeight * scale
+  ctx = canvas.getContext('2d')
+  ctx.scale(scale, scale)
+
+  const bg = ctx.createLinearGradient(0, 0, W, logicalHeight)
+  bg.addColorStop(0, '#04101E')
+  bg.addColorStop(0.6, '#061526')
+  bg.addColorStop(1, '#081A2E')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, W, logicalHeight)
+
+  const edgeRail = ctx.createLinearGradient(0, 0, 0, logicalHeight)
+  edgeRail.addColorStop(0, '#6BF0CC')
+  edgeRail.addColorStop(0.45, '#1F4C86')
+  edgeRail.addColorStop(1, '#0B2444')
+  ctx.fillStyle = edgeRail
+  ctx.fillRect(0, 0, 5, logicalHeight)
+
+  ctx.fillStyle = '#FFFFFF'
+  ctx.font = `700 22px ${UI_FONT_FAMILY}`
+  ctx.fillText('parallax', padding, 54)
+  drawBrandWave(ctx, padding + ctx.measureText('parallax').width + 8, 41, 0.94)
+
+  const sourceBadge = 'VCT AGGREGATE'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  const sourceW = ctx.measureText(sourceBadge).width + 24
+  const sourceX = W - padding - sourceW
+  drawRoundedRect(ctx, sourceX, 34, sourceW, 26, 5)
+  ctx.fillStyle = 'rgba(0, 107, 88, 0.28)'
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(107, 240, 204, 0.5)'
+  ctx.lineWidth = 1
+  ctx.stroke()
+  ctx.fillStyle = '#6BF0CC'
+  ctx.fillText(sourceBadge, sourceX + 12, 51)
+
+  drawHairline(ctx, padding, headerRuleY, W - padding, headerRuleY)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.font = headlineFont
+  headlineLines.forEach((line, idx) => ctx.fillText(line, padding, headlineTop + (idx + 1) * 44 - 6))
+  ctx.fillStyle = '#9FB2C5'
+  ctx.font = scopeFont
+  scopeLines.forEach((line, idx) => ctx.fillText(line, padding, scopeTop + (idx + 1) * 20 - 4))
+
+  const kpis = view?.kpis || {}
+  const kpiItems = [
+    {
+      label: 'BUY RATE',
+      value: sideTotal > 0 ? `${kpis.buyRatePct}%` : '—',
+      sub: `${kpis.opBuyRounds || 0} of ${sideTotal} rounds`,
+      color: '#FFFFFF',
+    },
+    {
+      label: 'DUEL WIN',
+      value: kpis.duelsFought > 0 ? `${kpis.duelWinPct}%` : '—',
+      sub: `${kpis.duelWins || 0} of ${kpis.duelsFought || 0} duels`,
+      color: '#5EEAD4',
+    },
+    {
+      label: 'AVG KILLS',
+      value: roundsCount > 0 ? `${kpis.avgKills}` : '—',
+      sub: `${kpis.totalKills || 0} kills in ${roundsCount} ${opNoun}`,
+      color: '#FFFFFF',
+    },
+    {
+      label: 'SNIPER-DEATH LOSS',
+      value: kpis.opDeaths > 0 ? `${kpis.opDeathLossPct}%` : '—',
+      sub: `${kpis.opDeathLosses || 0} of ${kpis.opDeaths || 0} deaths`,
+      color: kpis.opDeaths > 0 && kpis.opDeathLossPct >= 50 ? '#F87171' : '#FFFFFF',
+    },
+  ]
+
+  drawHairline(ctx, padding, kpiTop, W - padding, kpiTop)
+  drawHairline(ctx, padding, kpiTop + kpiHeight, W - padding, kpiTop + kpiHeight)
+  const kpiWidth = contentWidth / 4
+  kpiItems.forEach((item, index) => {
+    const x = padding + index * kpiWidth
+    const insetX = index === 0 ? 0 : 24
+    const maxCellW = kpiWidth - insetX - 16
+    if (index > 0) drawHairline(ctx, x, kpiTop + 14, x, kpiTop + kpiHeight - 14)
+    ctx.fillStyle = '#9FB2C5'
+    ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
+    ctx.fillText(getClippedSingleLine(ctx, item.label, maxCellW), x + insetX, kpiTop + 28)
+    ctx.fillStyle = item.color
+    ctx.font = `700 40px ${UI_FONT_FAMILY}`
+    ctx.fillText(getClippedSingleLine(ctx, item.value, maxCellW), x + insetX, kpiTop + 74)
+    ctx.fillStyle = 'rgba(159, 178, 197, 0.88)'
+    ctx.font = `500 12px ${UI_FONT_FAMILY}`
+    ctx.fillText(getClippedSingleLine(ctx, item.sub, maxCellW), x + insetX, kpiTop + 98)
+  })
+
+  drawHairline(ctx, W / 2, arsenalTop, W / 2, arsenalTop + arsenalHeight - 14)
+  drawHairline(ctx, padding, arsenalTop + arsenalHeight, W - padding, arsenalTop + arsenalHeight)
+  ctx.fillStyle = '#5EEAD4'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('SNIPER ARSENAL MIX', leftX, arsenalTop + 14)
+  drawRoundedRect(ctx, leftX, arsenalTop + 28, columnWidth, 10, 5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.fill()
+  if (roundsCount > 0) {
+    let sx = leftX
+    const segs = (view?.weaponBreakdown || []).filter((w) => w.count > 0)
+    ctx.save()
+    drawRoundedRect(ctx, leftX, arsenalTop + 28, columnWidth, 10, 5)
+    ctx.clip()
+    segs.forEach((seg, idx) => {
+      const w = (seg.count / roundsCount) * columnWidth
+      ctx.fillStyle = WEAPON_COLORS[seg.weapon] || '#5EEAD4'
+      ctx.fillRect(sx, arsenalTop + 28, w - (idx < segs.length - 1 ? 2 : 0), 10)
+      sx += w
+    })
+    ctx.restore()
+  }
+  const arsenalCellW = columnWidth / 4
+  ;(view?.weaponBreakdown || []).forEach((row, idx) => {
+    const cx = leftX + idx * arsenalCellW
+    const cy = arsenalTop + 58
+    ctx.fillStyle = WEAPON_COLORS[row.weapon] || '#5EEAD4'
+    ctx.beginPath()
+    ctx.arc(cx + 5, cy - 4, 4, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = row.count > 0 ? '#E7F2FF' : '#6E849C'
+    ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
+    ctx.fillText(
+      getClippedSingleLine(
+        ctx,
+        `${WEAPON_SHORT_LABELS[row.weapon] || row.label} ${row.count} (${roundsCount > 0 ? `${row.sharePct}%` : '0%'})`,
+        arsenalCellW - 18,
+      ),
+      cx + 14,
+      cy,
+    )
+    ctx.fillStyle = '#8EA4BE'
+    ctx.font = `400 11px ${UI_FONT_FAMILY}`
+    ctx.fillText(row.count > 0 ? `${row.duelWinPct}% win` : '0 rds', cx + 14, cy + 17)
+  })
+
+  ctx.fillStyle = '#38BDF8'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('BUY RATE BY ECONOMY TIER', rightX, arsenalTop + 14)
+  const tierCellGap = 14
+  const tierCellW = (columnWidth - tierCellGap * 3) / 4
+  ;(view?.economyBreakdown || []).forEach((tier, idx) => {
+    const tx = rightX + idx * (tierCellW + tierCellGap)
+    const ty = arsenalTop + 34
+    const hasKnown = tier.totalTierRoundsKnown && tier.totalSideRounds > 0
+    ctx.fillStyle = '#D3E4F8'
+    ctx.font = `600 12px ${UI_FONT_FAMILY}`
+    ctx.fillText(tier.label, tx, ty)
+    ctx.fillStyle = hasKnown && tier.buyRatePct > 0 ? '#5EEAD4' : '#8EA4BE'
+    ctx.font = `700 12.5px ${UI_FONT_FAMILY}`
+    ctx.textAlign = 'right'
+    ctx.fillText(hasKnown ? `${tier.buyRatePct}%` : '—', tx + tierCellW, ty)
+    ctx.textAlign = 'start'
+    drawRoundedRect(ctx, tx, ty + 8, tierCellW, 5, 2.5)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.07)'
+    ctx.fill()
+    const fillRatio = hasKnown ? Math.max(0, Math.min(1, tier.buyRatePct / 100)) : 0
+    if (fillRatio > 0) {
+      drawRoundedRect(ctx, tx, ty + 8, Math.max(6, tierCellW * fillRatio), 5, 2.5)
+      ctx.fillStyle = '#5EEAD4'
+      ctx.fill()
+    }
+    ctx.fillStyle = '#8EA4BE'
+    ctx.font = `400 11px ${UI_FONT_FAMILY}`
+    ctx.fillText(
+      tier.count > 0 ? `${tier.uniqueRounds} ${pluralize(tier.uniqueRounds, 'rd')}` : '0 rounds',
+      tx,
+      ty + 30,
+    )
+  })
+
+  drawHairline(ctx, padding, angleBandTop + angleBandHeight, W - padding, angleBandTop + angleBandHeight)
+  ctx.fillStyle = '#9FB2C5'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('ANGLE AGGRESSION', leftX, angleBandTop + 25)
+  const angleBarX = leftX + 166
+  drawRoundedRect(ctx, angleBarX, angleBandTop + 17, 540, 9, 4.5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.fill()
+  if (roundsCount > 0) {
+    let sx = angleBarX
+    const activeA = (view?.angleSummary?.angleBreakdown || []).filter((a) => a.count > 0)
+    ctx.save()
+    drawRoundedRect(ctx, angleBarX, angleBandTop + 17, 540, 9, 4.5)
+    ctx.clip()
+    activeA.forEach((seg, idx) => {
+      const w = (seg.count / roundsCount) * 540
+      ctx.fillStyle = ANGLE_COLORS[seg.type] || '#38BDF8'
+      ctx.fillRect(sx, angleBandTop + 17, w - (idx < activeA.length - 1 ? 2 : 0), 9)
+      sx += w
+    })
+    ctx.restore()
+  }
+  let rx = angleBarX + 540 + 28
+  ;(view?.angleSummary?.angleBreakdown || []).forEach((item, idx) => {
+    const ty = angleBandTop + 25
+    if (idx > 0) {
+      ctx.fillStyle = '#475569'
+      ctx.font = `500 12.5px ${UI_FONT_FAMILY}`
+      ctx.fillText('·', rx - 16, ty)
+    }
+    ctx.fillStyle = ANGLE_COLORS[item.type] || '#38BDF8'
+    ctx.beginPath()
+    ctx.arc(rx + 4, ty - 4, 3.8, 0, Math.PI * 2)
+    ctx.fill()
+    const str = `${item.label} ${item.pct}%`
+    ctx.fillStyle = item.count > 0 ? '#E7F2FF' : '#8EA4BE'
+    ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
+    ctx.fillText(str, rx + 13, ty)
+    rx += ctx.measureText(str).width + 38
+  })
+
+  drawHairline(ctx, padding, timingBandTop + timingBandHeight, W - padding, timingBandTop + timingBandHeight)
+  ctx.fillStyle = '#9FB2C5'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('TIMING (0–20s vs 20–40s)', leftX, timingBandTop + 26)
+  const timingBarX = leftX + 206
+  drawRoundedRect(ctx, timingBarX, timingBandTop + 18, 410, 9, 4.5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.fill()
+  const timedTotal = view?.timingSummary?.knownTimingRounds || 0
+  if (timedTotal > 0) {
+    let sx = timingBarX
+    const activeT = (view?.timingSummary?.timingBreakdown || []).filter((w) => w.count > 0)
+    ctx.save()
+    drawRoundedRect(ctx, timingBarX, timingBandTop + 18, 410, 9, 4.5)
+    ctx.clip()
+    activeT.forEach((seg, idx) => {
+      const w = (seg.count / timedTotal) * 410
+      ctx.fillStyle = TIMING_PNG_COLORS[seg.id] || '#38BDF8'
+      ctx.fillRect(sx, timingBandTop + 18, w - (idx < activeT.length - 1 ? 2 : 0), 9)
+      sx += w
+    })
+    ctx.restore()
+  }
+  let trx = timingBarX + 410 + 24
+  const timingShort = { early_0_20: '0–20s', mid_20_40: '20–40s', late_40_plus: '40s+ Pre', post_plant: 'Post-Plant' }
+  ;(view?.timingSummary?.timingBreakdown || []).forEach((w, idx) => {
+    const ty = timingBandTop + 26
+    if (idx > 0) {
+      ctx.fillStyle = '#475569'
+      ctx.font = `500 12px ${UI_FONT_FAMILY}`
+      ctx.fillText('·', trx - 14, ty)
+    }
+    ctx.fillStyle = TIMING_PNG_COLORS[w.id] || '#38BDF8'
+    ctx.beginPath()
+    ctx.arc(trx + 4, ty - 4, 3.6, 0, Math.PI * 2)
+    ctx.fill()
+    const suffix = w.id === 'early_0_20' || w.id === 'mid_20_40' ? ` (${w.count}/${timedTotal})` : ''
+    const str = `${timingShort[w.id] || w.shortLabel} ${w.pct}%${suffix}`
+    ctx.fillStyle = w.count > 0 ? '#E7F2FF' : '#8EA4BE'
+    ctx.font = `600 12px ${UI_FONT_FAMILY}`
+    ctx.fillText(str, trx + 12, ty)
+    trx += ctx.measureText(str).width + 32
+  })
+
+  drawHairline(ctx, W / 2, bodyTop, W / 2, bodyTop + bodyHeight)
+  ctx.fillStyle = '#6BF0CC'
+  ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
+  ctx.fillText(`TOP HOLD ZONES · ${roundsCount} ${opNoun.toUpperCase()}`, leftX, bodyTop + 14)
+  const contactAvg = view?.timingSummary?.avgContactTimeSec
+  ctx.fillStyle = '#FBBF24'
+  ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
+  ctx.fillText(
+    contactAvg !== null ? `AVG CONTACT · ${contactAvg}s · ${view.timingSummary.aggressionProfile}` : 'AVG CONTACT · —',
+    leftX,
+    bodyTop + 42,
+  )
+
+  let holdY = bodyTop + 68
+  if (holdRows.length === 0) {
+    ctx.fillStyle = '#9FB2C5'
+    ctx.font = `500 14px ${UI_FONT_FAMILY}`
+    ctx.fillText('No sniper holds recorded on this side.', leftX, holdY + 18)
+  } else {
+    holdRows.forEach((row, index) => {
+      drawWrappedText(ctx, row.areaLines, leftX, holdY + 16, 20, '#E7F2FF', holdLabelFont)
+      ctx.fillStyle = '#6BF0CC'
+      ctx.font = `700 14px ${UI_FONT_FAMILY}`
+      ctx.textAlign = 'right'
+      ctx.fillText(`${row.pct}%`, leftX + columnWidth, holdY + 16)
+      ctx.textAlign = 'start'
+      const barYPos = holdY + row.areaHeight + holdBarOffsetY
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
+      ctx.fillRect(leftX, barYPos, columnWidth, holdBarHeight)
+      ctx.fillStyle = '#6BF0CC'
+      ctx.fillRect(leftX, barYPos, (columnWidth * row.pct) / 100, holdBarHeight)
+      drawWrappedText(ctx, row.phaseLines, leftX, barYPos + holdBarHeight + holdBarToPhaseGap, holdPhaseLineHeight, '#9FB2C5', holdMetaFont)
+      holdY += row.height
+      if (index < holdRows.length - 1) drawHairline(ctx, leftX, holdY - 10, leftX + columnWidth, holdY - 10)
+    })
+    drawHairline(ctx, leftX, holdY - 6, leftX + columnWidth, holdY - 6)
+    drawWrappedText(ctx, insightLines, leftX, holdY + 16, holdPhaseLineHeight, '#E7F2FF', holdMetaFont)
+  }
+
+  ctx.fillStyle = '#FBBF24'
+  ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
+  ctx.fillText(
+    `HERO-DROPS · ${view?.heroDropSummary?.totalHeroDrops || 0} OF ${roundsCount} ${opNoun.toUpperCase()}`,
+    rightX,
+    bodyTop + 14,
+  )
+  let heroY = bodyTop + 36
+  if (syntheticDropRounds.length === 0) {
+    ctx.fillStyle = '#9FB2C5'
+    ctx.font = `500 13.5px ${UI_FONT_FAMILY}`
+    ctx.fillText('No Hero-Drop events recorded on this side.', rightX, heroY + 18)
+    heroY += 40
+  } else {
+    syntheticDropRounds.forEach((item, index) => {
+      const d = item.heroDrop
+      const visual = dropAssets[index]
+      const rowY = heroY + index * dropRowHeight
+      drawCircularPortrait(ctx, visual.portrait, rightX, rowY + 6, 40, d.dropperAgent)
+      const droppedBoxW = 74
+      const keptBoxW = isLargerWeapon(d.keptWeapon) ? 62 : 44
+      const swapW = droppedBoxW + 24 + keptBoxW
+      const textMaxW = columnWidth - 54 - swapW - 14
+      ctx.fillStyle = '#E7F2FF'
+      ctx.font = `600 14px ${UI_FONT_FAMILY}`
+      ctx.fillText(getClippedSingleLine(ctx, `Aggregate Hero-Drop · ${d.dropperAgent}`, textMaxW), rightX + 54, rowY + 23)
+      ctx.fillStyle = '#9FB2C5'
+      ctx.font = `400 12px ${UI_FONT_FAMILY}`
+      ctx.fillText(getClippedSingleLine(ctx, `Anchors ${d.dropperArea}`, textMaxW), rightX + 54, rowY + 42)
+      const dx = rightX + columnWidth - swapW
+      const kx = dx + droppedBoxW + 24
+      drawWeaponAsset(ctx, visual.droppedImage, dx, rowY + 10, droppedBoxW, 24, d.droppedWeapon, { flipX: true })
+      ctx.fillStyle = '#6C849C'
+      ctx.font = `600 12px ${UI_FONT_FAMILY}`
+      ctx.textAlign = 'center'
+      ctx.fillText('→', dx + droppedBoxW + 12, rowY + 26)
+      drawWeaponAsset(ctx, visual.keptImage, kx, rowY + 10, keptBoxW, 24, d.keptWeapon, { flipX: true })
+      ctx.fillStyle = '#7D94AB'
+      ctx.font = `500 9px ${UI_FONT_FAMILY}`
+      ctx.fillText(d.droppedWeapon.toUpperCase(), dx + droppedBoxW / 2, rowY + 48)
+      ctx.fillText(d.keptWeapon.toUpperCase(), kx + keptBoxW / 2, rowY + 48)
+      ctx.textAlign = 'start'
+    })
+    heroY += syntheticDropRounds.length * dropRowHeight
+  }
+
+  const calloutHeaderY = heroY + 16
+  drawHairline(ctx, rightX, calloutHeaderY - 10, rightX + columnWidth, calloutHeaderY - 10)
+  ctx.fillStyle = '#6BF0CC'
+  ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
+  ctx.fillText(`COUNTER-PLAY GAMEPLAN · ${calloutRows.length} UNIQUE`, rightX, calloutHeaderY + 10)
+  let calloutY = calloutHeaderY + 28
+  if (calloutRows.length === 0) {
+    ctx.fillStyle = '#9FB2C5'
+    ctx.font = `500 13.5px ${UI_FONT_FAMILY}`
+    ctx.fillText('No counter-play callouts recorded on this side.', rightX + 14, calloutY + 16)
+  } else {
+    calloutRows.forEach((item) => {
+      const isMacro = item.priorityRank === 0
+      const isChoke = item.priorityRank === 1
+      const col = isMacro ? '#FBBF24' : isChoke ? '#5EEAD4' : '#38BDF8'
+      const boxH = item.height - 10
+      if (item.isSpotlight) {
+        drawRoundedRect(ctx, rightX, calloutY - 2, columnWidth, boxH, 6)
+        ctx.fillStyle = isMacro ? 'rgba(251, 191, 36, 0.08)' : 'rgba(94, 234, 212, 0.07)'
+        ctx.fill()
+      }
+      const padTop = item.isSpotlight ? 4 : 0
+      ctx.fillStyle = col
+      ctx.fillRect(rightX, calloutY + 2 + padTop, 3, boxH - (item.isSpotlight ? 12 : 4))
+      const metaEnd = drawWrappedText(ctx, item.metaLines, rightX + 14, calloutY + 12 + padTop, 16, col, calloutMetaFont)
+      drawWrappedText(ctx, item.textLines, rightX + 14, metaEnd + 4, 20, '#E7F2FF', calloutFont)
+      calloutY += item.height
+    })
+  }
+
+  drawHairline(ctx, padding, footerY - 20, W - padding, footerY - 20)
+  ctx.fillStyle = '#6C849C'
+  ctx.font = `400 11.5px ${UI_FONT_FAMILY}`
+  ctx.fillText(
+    getClippedSingleLine(
+      ctx,
+      'Aggregate VCT telemetry (zero raw GRID logs redistributed) · Amber = <4 sampled rounds · Match data provided by GRID · Not endorsed by Riot Games.',
+      contentWidth,
+    ),
+    padding,
+    footerY,
+  )
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) reject(new Error('Unable to rasterize PNG brief.'))
+      else resolve(blob)
+    }, 'image/png')
+  })
+}
+
 export async function renderPngBriefBlob(params) {
   const {
     matchData,
@@ -1039,6 +1779,11 @@ export async function renderPngBriefBlob(params) {
     filteredRounds,
     heroDropRounds: providedHeroDropRounds = [],
   } = params
+
+  if (isAggregateCaseStudyData(matchData)) {
+    return renderAggregatePngBriefBlob(matchData, filters)
+  }
+
   const rounds = Array.isArray(filteredRounds) ? filteredRounds : []
   const drops = Array.isArray(filteredRounds)
     ? getFilteredHeroDrops(rounds)
@@ -1773,10 +2518,10 @@ export async function renderPngBriefBlob(params) {
   ctx.font = `400 11.5px ${UI_FONT_FAMILY}`
   const pngFooterNote =
     provenance.mode === 'first_contact_only'
-      ? 'Coordinates reflect first-contact GRID events (not static setup duration) · Amber = <4 sampled rounds · Parallax isn\'t endorsed by Riot Games.'
+      ? 'Coordinates reflect first-contact GRID events (not static setup duration) · Amber = <4 sampled rounds · Match data provided by GRID · Not endorsed by Riot Games.'
       : provenance.mode === 'setup_verified'
-        ? 'Barrier-drop setup & first-contact GRID coordinates (hold duration unmeasured) · Amber = <4 sampled rounds · Parallax isn\'t endorsed by Riot Games.'
-        : `Combines verified setup & first-contact events (${provenance.setupVerifiedCount}/${provenance.totalRounds} setup-verified; hold duration unmeasured) · Amber = <4 sampled rounds`
+        ? 'Barrier-drop setup & first-contact GRID coordinates (hold duration unmeasured) · Amber = <4 sampled rounds · Match data provided by GRID · Not endorsed by Riot Games.'
+        : `Combines verified setup & first-contact events (${provenance.setupVerifiedCount}/${provenance.totalRounds} setup-verified) · Amber = <4 sampled rounds · Match data provided by GRID · Not endorsed by Riot Games.`
   ctx.fillText(getClippedSingleLine(ctx, pngFooterNote, contentWidth), padding, footerY)
 
   return new Promise((resolve, reject) => {

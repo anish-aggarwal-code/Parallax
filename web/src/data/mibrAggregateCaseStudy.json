@@ -1,0 +1,606 @@
+{
+  "dataMode": "aggregate_vct_case_study",
+  "licenseNotice": "Strictly aggregate summary statistics derived locally from GRID VCT telemetry; contains zero raw event feeds, round logs, or player coordinates.",
+  "teamName": "MIBR",
+  "opponentName": "Cloud9",
+  "tournament": "VCT Americas - Stage 1 2025 (Regular Season: Group B) · 2025-04-06",
+  "mapName": "Pearl",
+  "seriesContext": {
+    "mapsPlayed": [
+      "Pearl",
+      "Lotus",
+      "Haven"
+    ],
+    "totalSeriesSniperRounds": 11,
+    "totalMapSniperRounds": 2,
+    "totalMapHeroDrops": 1
+  },
+  "positionProvenanceSummary": {
+    "mode": "first_contact_only",
+    "setupVerifiedCount": 0,
+    "barrierSetupCount": 0,
+    "abilityAndContactCount": 0,
+    "firstContactOnlyCount": 2,
+    "totalRounds": 2,
+    "holdDurationMeasured": false,
+    "summaryText": "Positions reflect first-contact events (initial setup & hold duration not logged in event-only GRID feeds)."
+  },
+  "counterTeamAgents": [],
+  "sides": {
+    "Attack": {
+      "side": "attack",
+      "sideLabel": "Attack",
+      "sampleSummary": {
+        "totalSideRounds": 12,
+        "totalSniperRounds": 0,
+        "uniqueSniperRounds": 0,
+        "isLowSample": true,
+        "noSniperRounds": true
+      },
+      "positionProvenanceSummary": {
+        "mode": "first_contact_only",
+        "setupVerifiedCount": 0,
+        "barrierSetupCount": 0,
+        "abilityAndContactCount": 0,
+        "firstContactOnlyCount": 0,
+        "totalRounds": 0,
+        "holdDurationMeasured": false,
+        "summaryText": "No sniper rounds matched this filter."
+      },
+      "kpis": {
+        "buyRate": {
+          "pct": 0,
+          "count": 0,
+          "total": 12,
+          "label": "0 of 12 rounds"
+        },
+        "duelWinRate": {
+          "pct": 0,
+          "wins": 0,
+          "total": 0,
+          "label": "0 of 0 duels"
+        },
+        "avgKills": {
+          "value": 0,
+          "totalKills": 0,
+          "totalRounds": 0,
+          "label": "0 kills in 0 sniper rounds"
+        },
+        "sniperDeathLoss": {
+          "pct": 0,
+          "losses": 0,
+          "deaths": 0,
+          "label": "0 of 0 deaths"
+        }
+      },
+      "sniperArsenal": [
+        {
+          "weapon": "operator",
+          "label": "Operator",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        },
+        {
+          "weapon": "outlaw",
+          "label": "Outlaw",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        },
+        {
+          "weapon": "marshal",
+          "label": "Marshal",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        },
+        {
+          "weapon": "tour_de_force",
+          "label": "Tour de Force",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        }
+      ],
+      "economyTierBuyRates": [
+        {
+          "economyTier": "full_buy",
+          "label": "Full Buy",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        },
+        {
+          "economyTier": "force",
+          "label": "Force",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        },
+        {
+          "economyTier": "bonus",
+          "label": "Bonus",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        },
+        {
+          "economyTier": "eco",
+          "label": "Eco",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        }
+      ],
+      "holdZoneDistribution": [],
+      "timingBreakdown": {
+        "avgContactTimeSec": null,
+        "aggressionProfile": null,
+        "knownTimingRounds": 0,
+        "windows": [
+          {
+            "id": "early_0_20",
+            "label": "Opening (0–20s)",
+            "shortLabel": "0–20s",
+            "count": 0,
+            "pct": 0,
+            "duelWins": 0,
+            "duelTotal": 0,
+            "duelWinPct": 0,
+            "topZone": null
+          },
+          {
+            "id": "mid_20_40",
+            "label": "Mid-Round (20–40s)",
+            "shortLabel": "20–40s",
+            "count": 0,
+            "pct": 0,
+            "duelWins": 0,
+            "duelTotal": 0,
+            "duelWinPct": 0,
+            "topZone": null
+          },
+          {
+            "id": "late_40_plus",
+            "label": "Late Pre-Plant (40s+)",
+            "shortLabel": "40s+",
+            "count": 0,
+            "pct": 0,
+            "duelWins": 0,
+            "duelTotal": 0,
+            "duelWinPct": 0,
+            "topZone": null
+          },
+          {
+            "id": "post_plant",
+            "label": "Post-Plant",
+            "shortLabel": "Post-Plant",
+            "count": 0,
+            "pct": 0,
+            "duelWins": 0,
+            "duelTotal": 0,
+            "duelWinPct": 0,
+            "topZone": null
+          }
+        ]
+      },
+      "angleBreakdown": [
+        {
+          "type": "aggressive",
+          "label": "Aggressive",
+          "count": 0,
+          "pct": 0,
+          "duelWins": 0,
+          "duelTotal": 0,
+          "duelWinPct": 0
+        },
+        {
+          "type": "passive",
+          "label": "Passive",
+          "count": 0,
+          "pct": 0,
+          "duelWins": 0,
+          "duelTotal": 0,
+          "duelWinPct": 0
+        },
+        {
+          "type": "off_angle",
+          "label": "Off-angle",
+          "count": 0,
+          "pct": 0,
+          "duelWins": 0,
+          "duelTotal": 0,
+          "duelWinPct": 0
+        }
+      ],
+      "heroDropSummary": {
+        "totalHeroDrops": 0,
+        "totalSniperRounds": 0,
+        "heroDropRatePct": 0,
+        "weakAnchorSites": [],
+        "downgradePatterns": [],
+        "summaryText": "No Hero-Drop weapon handoffs recorded on this side."
+      },
+      "sniperShare": [],
+      "openingDuelsSummary": {
+        "wins": 0,
+        "lossesOrTraded": 0,
+        "total": 0,
+        "winPct": null
+      },
+      "topCounterPlayCalls": [],
+      "coachingTakeaways": []
+    },
+    "Defense": {
+      "side": "defense",
+      "sideLabel": "Defense",
+      "sampleSummary": {
+        "totalSideRounds": 10,
+        "totalSniperRounds": 2,
+        "uniqueSniperRounds": 2,
+        "isLowSample": true,
+        "noSniperRounds": false
+      },
+      "positionProvenanceSummary": {
+        "mode": "first_contact_only",
+        "setupVerifiedCount": 0,
+        "barrierSetupCount": 0,
+        "abilityAndContactCount": 0,
+        "firstContactOnlyCount": 2,
+        "totalRounds": 2,
+        "holdDurationMeasured": false,
+        "summaryText": "Positions reflect first-contact events (initial setup & hold duration not logged in event-only GRID feeds)."
+      },
+      "kpis": {
+        "buyRate": {
+          "pct": 20,
+          "count": 2,
+          "total": 10,
+          "label": "2 of 10 rounds"
+        },
+        "duelWinRate": {
+          "pct": 0,
+          "wins": 0,
+          "total": 2,
+          "label": "0 of 2 duels"
+        },
+        "avgKills": {
+          "value": 0,
+          "totalKills": 0,
+          "totalRounds": 2,
+          "label": "0 kills in 2 sniper rounds"
+        },
+        "sniperDeathLoss": {
+          "pct": 100,
+          "losses": 2,
+          "deaths": 2,
+          "label": "2 of 2 deaths"
+        }
+      },
+      "sniperArsenal": [
+        {
+          "weapon": "operator",
+          "label": "Operator",
+          "count": 2,
+          "sharePct": 100,
+          "duelWins": 0,
+          "duelsFought": 2,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0.0
+        },
+        {
+          "weapon": "outlaw",
+          "label": "Outlaw",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        },
+        {
+          "weapon": "marshal",
+          "label": "Marshal",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        },
+        {
+          "weapon": "tour_de_force",
+          "label": "Tour de Force",
+          "count": 0,
+          "sharePct": 0,
+          "duelWins": 0,
+          "duelsFought": 0,
+          "duelWinPct": 0,
+          "totalKills": 0,
+          "avgKills": 0
+        }
+      ],
+      "economyTierBuyRates": [
+        {
+          "economyTier": "full_buy",
+          "label": "Full Buy",
+          "count": 2,
+          "uniqueRounds": 2,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": [
+            {
+              "weapon": "operator",
+              "label": "Operator",
+              "count": 2
+            }
+          ]
+        },
+        {
+          "economyTier": "force",
+          "label": "Force",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        },
+        {
+          "economyTier": "bonus",
+          "label": "Bonus",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        },
+        {
+          "economyTier": "eco",
+          "label": "Eco",
+          "count": 0,
+          "uniqueRounds": 0,
+          "totalTierRounds": null,
+          "buyRatePct": null,
+          "dominantWeapons": []
+        }
+      ],
+      "holdZoneDistribution": [
+        {
+          "area": "A Site",
+          "count": 1,
+          "pct": 50
+        },
+        {
+          "area": "B Screen",
+          "count": 1,
+          "pct": 50
+        }
+      ],
+      "timingBreakdown": {
+        "avgContactTimeSec": 23,
+        "aggressionProfile": "Mid-Round Hold",
+        "knownTimingRounds": 2,
+        "windows": [
+          {
+            "id": "early_0_20",
+            "label": "Opening (0–20s)",
+            "shortLabel": "0–20s",
+            "count": 1,
+            "pct": 50,
+            "duelWins": 0,
+            "duelTotal": 1,
+            "duelWinPct": 0,
+            "topZone": "B Screen"
+          },
+          {
+            "id": "mid_20_40",
+            "label": "Mid-Round (20–40s)",
+            "shortLabel": "20–40s",
+            "count": 1,
+            "pct": 50,
+            "duelWins": 0,
+            "duelTotal": 1,
+            "duelWinPct": 0,
+            "topZone": "A Site"
+          },
+          {
+            "id": "late_40_plus",
+            "label": "Late Pre-Plant (40s+)",
+            "shortLabel": "40s+",
+            "count": 0,
+            "pct": 0,
+            "duelWins": 0,
+            "duelTotal": 0,
+            "duelWinPct": 0,
+            "topZone": null
+          },
+          {
+            "id": "post_plant",
+            "label": "Post-Plant",
+            "shortLabel": "Post-Plant",
+            "count": 0,
+            "pct": 0,
+            "duelWins": 0,
+            "duelTotal": 0,
+            "duelWinPct": 0,
+            "topZone": null
+          }
+        ]
+      },
+      "angleBreakdown": [
+        {
+          "type": "aggressive",
+          "label": "Aggressive",
+          "count": 0,
+          "pct": 0,
+          "duelWins": 0,
+          "duelTotal": 0,
+          "duelWinPct": 0
+        },
+        {
+          "type": "passive",
+          "label": "Passive",
+          "count": 2,
+          "pct": 100,
+          "duelWins": 0,
+          "duelTotal": 2,
+          "duelWinPct": 0
+        },
+        {
+          "type": "off_angle",
+          "label": "Off-angle",
+          "count": 0,
+          "pct": 0,
+          "duelWins": 0,
+          "duelTotal": 0,
+          "duelWinPct": 0
+        }
+      ],
+      "heroDropSummary": {
+        "totalHeroDrops": 1,
+        "totalSniperRounds": 2,
+        "heroDropRatePct": 50,
+        "weakAnchorSites": [
+          {
+            "area": "B Site",
+            "count": 1
+          }
+        ],
+        "downgradePatterns": [
+          {
+            "droppedWeapon": "Operator",
+            "keptWeapon": "Stinger",
+            "dropperAgent": "KAY/O",
+            "count": 1
+          }
+        ],
+        "summaryText": "1 of 2 sniper rounds featured a Hero-Drop (weak anchor: B Site, kept Stinger)"
+      },
+      "sniperShare": [
+        {
+          "playerId": "14",
+          "name": "aspas",
+          "agent": "Jett",
+          "count": 2,
+          "total": 2,
+          "sharePct": 100
+        }
+      ],
+      "openingDuelsSummary": {
+        "wins": 0,
+        "lossesOrTraded": 1,
+        "total": 1,
+        "winPct": 0
+      },
+      "topCounterPlayCalls": [
+        {
+          "priority": "macro_exploit",
+          "placementBasis": "macro_exploit",
+          "strategyType": "exploit_weak_anchor",
+          "utilityType": "smoke",
+          "anchorName": null,
+          "recommendedAgent": null,
+          "recommendedAbility": null,
+          "abilityStatus": null,
+          "roleNeeded": null,
+          "callout": "Smoke B Screen before crossing B Main; deny the defensive Operator angle.",
+          "count": 1,
+          "pct": 50
+        },
+        {
+          "priority": "verified_choke",
+          "placementBasis": "verified_choke",
+          "strategyType": "utility_deny",
+          "utilityType": "smoke",
+          "anchorName": "A Main Entrance",
+          "recommendedAgent": null,
+          "recommendedAbility": null,
+          "abilityStatus": "role_requirement",
+          "roleNeeded": "Requires Controller dome smoke",
+          "callout": "Requires Controller dome smoke (opposing match comp not available) on A Main Entrance at 0:08 to contest aspas's A Site line.",
+          "count": 1,
+          "pct": 50
+        }
+      ],
+      "coachingTakeaways": [
+        {
+          "id": "weak-anchor",
+          "category": "WEAK ANCHOR",
+          "accentColor": "#EAB308",
+          "evidenceLabel": "1 of 1 Hero-Drop",
+          "text": "Highest-confidence call — exploit B Site on Hero-Drop rounds: artzin drops Operator and anchors with Stinger in 1 of 1 Hero-Drop."
+        },
+        {
+          "id": "primary-hold",
+          "category": "PRIMARY HOLD",
+          "accentColor": "#5EEAD4",
+          "evidenceLabel": "2 of 2 sniper rounds",
+          "text": "Prepare Requires Controller dome smoke at A Main Entrance choke against A Site & B Screen mid-round (avg 0:23) — contested in 2 of 2 sniper rounds."
+        },
+        {
+          "id": "timing-split",
+          "category": "TIMING SPLIT",
+          "accentColor": "#38BDF8",
+          "evidenceLabel": "0–20s: 1 vs 20–40s: 1",
+          "text": "Balanced 0–20s vs 20–40s tempo — 50% (1 of 2) hit in 0–20s (B Screen) and 50% (1 of 2) in 20–40s (A Site); layer barrier-drop smoke with a 0:20+ mid-round re-clear."
+        },
+        {
+          "id": "opening-duels",
+          "category": "OPENING DUELS",
+          "accentColor": "#5EEAD4",
+          "evidenceLabel": "0 of 1 opening duel won",
+          "text": "Pressure early sniper angles — their snipers only converted 0 of 1 opening duel (0%)."
+        },
+        {
+          "id": "economy-trigger",
+          "category": "ECONOMY TRIGGER",
+          "accentColor": "#38BDF8",
+          "evidenceLabel": "2 of 2 sniper rounds",
+          "text": "Sniper buys stay locked to Full Buys (2 of 2 sniper rounds, 20% half buy rate) — breaking economy denies the Operator."
+        },
+        {
+          "id": "win-condition",
+          "category": "WIN CONDITION",
+          "accentColor": "#F87171",
+          "evidenceLabel": "2 of 2 sniper deaths",
+          "text": "Eliminating the sniper breaks their round — they lost 2 of 2 rounds (100%) when their sniper died."
+        },
+        {
+          "id": "angle-tendency",
+          "category": "ANGLE TENDENCY",
+          "accentColor": "#38BDF8",
+          "evidenceLabel": "2 of 2 sniper rounds",
+          "text": "Passive pixel-hold profile — 100% (2 of 2 sniper rounds) are deep site or late holds; save recon drone, dart, or flash for late site hits rather than burning utility early."
+        }
+      ]
+    }
+  }
+}

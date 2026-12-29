@@ -104,6 +104,9 @@ export default function ScoutingRead({
   matchData = null,
   filters = null,
   filteredRounds = [],
+  holdAreas: holdAreasProp = null,
+  externalTakeaways = null,
+  aggregateMode = false,
   summary,
   kpis = null,
   openingDuels,
@@ -139,17 +142,27 @@ export default function ScoutingRead({
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current)
     }
   }, [])
-  const totalRounds = filteredRounds.length
+  const totalRounds = aggregateMode ? (summary?.totalRounds ?? 0) : filteredRounds.length
   const matchCount = getMatchCount(matchData)
 
-  const holdAreas = useMemo(() => getHoldAreas(filteredRounds), [filteredRounds])
-  const escapeStats = useMemo(() => getEscapeBreakdown(filteredRounds), [filteredRounds])
-  const positionProvenance = useMemo(
-    () => buildPositionProvenance(filteredRounds),
-    [filteredRounds],
+  const holdAreas = useMemo(
+    () => (Array.isArray(holdAreasProp) ? holdAreasProp : getHoldAreas(filteredRounds)),
+    [holdAreasProp, filteredRounds],
   )
-  const holdProvenanceSubtitle =
-    positionProvenance.mode === 'first_contact_only'
+  const escapeStats = useMemo(
+    () => (aggregateMode ? { totalWithEscape: 0, items: [] } : getEscapeBreakdown(filteredRounds)),
+    [aggregateMode, filteredRounds],
+  )
+  const positionProvenance = useMemo(
+    () =>
+      aggregateMode && summary?.positionProvenance
+        ? summary.positionProvenance
+        : buildPositionProvenance(filteredRounds),
+    [aggregateMode, summary, filteredRounds],
+  )
+  const holdProvenanceSubtitle = aggregateMode
+    ? 'First-contact zones · aggregate VCT telemetry'
+    : positionProvenance.mode === 'first_contact_only'
       ? 'First-contact zones · event-only telemetry'
       : positionProvenance.mode === 'setup_verified'
         ? 'Verified setup & contact zones'
@@ -314,25 +327,29 @@ export default function ScoutingRead({
 
   const takeaways = useMemo(
     () =>
-      generateTakeaways({
-        matchData,
-        filters: filters || {
-          map: selectedMap || 'ALL',
-          side: 'ALL',
-          weaponFilter: selectedWeapon,
-          economyTier: selectedEconomyTier,
-        },
-        filteredRounds,
-        summary,
-        kpis,
-        openingDuels,
-        operatorSplit,
-        weaponBreakdown,
-        economyBreakdown,
-        heroDropRounds,
-        opNoun,
-      }),
+      aggregateMode && Array.isArray(externalTakeaways)
+        ? externalTakeaways
+        : generateTakeaways({
+            matchData,
+            filters: filters || {
+              map: selectedMap || 'ALL',
+              side: 'ALL',
+              weaponFilter: selectedWeapon,
+              economyTier: selectedEconomyTier,
+            },
+            filteredRounds,
+            summary,
+            kpis,
+            openingDuels,
+            operatorSplit,
+            weaponBreakdown,
+            economyBreakdown,
+            heroDropRounds,
+            opNoun,
+          }),
     [
+      aggregateMode,
+      externalTakeaways,
       matchData,
       filters,
       selectedMap,
@@ -395,7 +412,7 @@ export default function ScoutingRead({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-[#CBD5E1] hover:text-[#5EEAD4] transition-colors cursor-pointer"
           >
             <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Back to map</span>
+            <span>{aggregateMode ? 'Back to summary' : 'Back to map'}</span>
           </button>
         </div>
 
@@ -450,16 +467,21 @@ export default function ScoutingRead({
                             <button
                               key={item.weapon}
                               type="button"
-                              onClick={() => onToggleWeaponFilter?.(item.weapon)}
-                              aria-pressed={isSelected}
+                              disabled={aggregateMode}
+                              onClick={() => !aggregateMode && onToggleWeaponFilter?.(item.weapon)}
+                              aria-pressed={aggregateMode ? undefined : isSelected}
                               title={`${item.label} · ${item.sharePct}% (${item.count} of ${arsenalTotalRounds})`}
-                              aria-label={`Filter by ${item.label}, ${item.sharePct}% (${formatSample(
+                              aria-label={`${aggregateMode ? '' : 'Filter by '}${item.label}, ${item.sharePct}% (${formatSample(
                                 item.count,
                                 arsenalTotalRounds,
                                 arsenalNoun,
                               )})`}
-                              className={`h-full transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
-                                isDimmed ? 'opacity-35 hover:opacity-80' : 'opacity-100 hover:opacity-85'
+                              className={`h-full transition-opacity focus-visible:outline-2 focus-visible:outline-white ${
+                                aggregateMode
+                                  ? 'opacity-100 cursor-default'
+                                  : isDimmed
+                                    ? 'opacity-35 hover:opacity-80 cursor-pointer'
+                                    : 'opacity-100 hover:opacity-85 cursor-pointer'
                               }`}
                               style={{
                                 width: `${(item.count / arsenalTotalRounds) * 100}%`,
@@ -490,15 +512,19 @@ export default function ScoutingRead({
                           <button
                             key={item.weapon}
                             type="button"
-                            disabled={isEmpty && !isSelected}
-                            aria-pressed={isSelected}
-                            onClick={() => onToggleWeaponFilter?.(item.weapon)}
+                            disabled={aggregateMode || (isEmpty && !isSelected)}
+                            aria-pressed={aggregateMode ? undefined : isSelected}
+                            onClick={() => !aggregateMode && onToggleWeaponFilter?.(item.weapon)}
                             className={`group flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-left transition-opacity rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
-                              isEmpty && !isSelected
-                                ? 'opacity-40 cursor-not-allowed'
-                                : isDimmed
-                                  ? 'opacity-55 hover:opacity-100 cursor-pointer'
-                                  : 'opacity-100 cursor-pointer'
+                              aggregateMode
+                                ? isEmpty
+                                  ? 'opacity-40 cursor-default'
+                                  : 'opacity-100 cursor-default'
+                                : isEmpty && !isSelected
+                                  ? 'opacity-40 cursor-not-allowed'
+                                  : isDimmed
+                                    ? 'opacity-55 hover:opacity-100 cursor-pointer'
+                                    : 'opacity-100 cursor-pointer'
                             }`}
                           >
                             <span className="inline-flex items-center gap-2.5 min-w-0">
@@ -585,21 +611,25 @@ export default function ScoutingRead({
                       hasPlayedRounds && tier.buyRatePct > 0
                         ? Math.max(4, Math.min(100, tier.buyRatePct))
                         : 0
-                    const canFilter = hasSniperRounds || isSelected
+                    const canFilter = !aggregateMode && (hasSniperRounds || isSelected)
 
                     return (
                       <button
                         key={tier.economyTier}
                         type="button"
                         disabled={!canFilter}
-                        aria-pressed={isSelected}
+                        aria-pressed={aggregateMode ? undefined : isSelected}
                         onClick={() => canFilter && onToggleEconomyTierFilter?.(tier.economyTier)}
                         className={`group w-full flex flex-col gap-1.5 text-left rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] transition-opacity ${
-                          !canFilter
-                            ? 'opacity-70 cursor-default'
-                            : isDimmed
-                              ? 'opacity-55 hover:opacity-100 cursor-pointer'
-                              : 'opacity-100 cursor-pointer'
+                          aggregateMode
+                            ? hasSniperRounds
+                              ? 'opacity-100 cursor-default'
+                              : 'opacity-65 cursor-default'
+                            : !canFilter
+                              ? 'opacity-70 cursor-default'
+                              : isDimmed
+                                ? 'opacity-55 hover:opacity-100 cursor-pointer'
+                                : 'opacity-100 cursor-pointer'
                         }`}
                       >
                         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -698,53 +728,83 @@ export default function ScoutingRead({
 
                   return (
                     <div key={item.area} className="flex flex-col gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onInspect(item.rounds[0])}
-                        aria-label={`Inspect ${item.area}, ${item.pct}%, held in ${formatSample(
-                          item.count,
-                          totalRounds,
-                          opNoun,
-                        )}`}
-                        className="group w-full flex flex-col gap-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] rounded"
-                      >
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                          <span
-                            className={`text-sm font-medium transition-colors ${
-                              hasActiveRound
-                                ? 'text-[#5EEAD4]'
-                                : 'text-white group-hover:text-[#5EEAD4]'
-                            }`}
+                      {aggregateMode ? (
+                        <div className="w-full flex flex-col gap-1.5 text-left">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                            <span className="text-sm font-medium text-white">
+                              {item.area}
+                            </span>
+                            <span className="inline-flex items-baseline gap-2 tabular-nums">
+                              <span className="text-sm font-bold text-white">{item.pct}%</span>
+                              <SampleSize total={totalRounds}>
+                                {formatSample(item.count, totalRounds, opNoun)}
+                              </SampleSize>
+                            </span>
+                          </div>
+
+                          <div className="h-2.5 w-full rounded-full bg-white/5 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${barWidth}%`,
+                                background: isHighlighted
+                                  ? 'linear-gradient(90deg, #14B8A6 0%, #5EEAD4 100%)'
+                                  : 'linear-gradient(90deg, #1E4B68 0%, #3B7FA3 100%)',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onInspect?.(item.rounds[0])}
+                            aria-label={`Inspect ${item.area}, ${item.pct}%, held in ${formatSample(
+                              item.count,
+                              totalRounds,
+                              opNoun,
+                            )}`}
+                            className="group w-full flex flex-col gap-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] rounded"
                           >
-                            {item.area}
-                          </span>
-                          <span className="inline-flex items-baseline gap-2 tabular-nums">
-                            <span className="text-sm font-bold text-white">{item.pct}%</span>
-                            <SampleSize total={totalRounds}>
-                              {formatSample(item.count, totalRounds, opNoun)}
-                            </SampleSize>
-                          </span>
-                        </div>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                              <span
+                                className={`text-sm font-medium transition-colors ${
+                                  hasActiveRound
+                                    ? 'text-[#5EEAD4]'
+                                    : 'text-white group-hover:text-[#5EEAD4]'
+                                }`}
+                              >
+                                {item.area}
+                              </span>
+                              <span className="inline-flex items-baseline gap-2 tabular-nums">
+                                <span className="text-sm font-bold text-white">{item.pct}%</span>
+                                <SampleSize total={totalRounds}>
+                                  {formatSample(item.count, totalRounds, opNoun)}
+                                </SampleSize>
+                              </span>
+                            </div>
 
-                        <div className="h-2.5 w-full rounded-full bg-white/5 overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${barWidth}%`,
-                              background: isHighlighted
-                                ? 'linear-gradient(90deg, #14B8A6 0%, #5EEAD4 100%)'
-                                : 'linear-gradient(90deg, #1E4B68 0%, #3B7FA3 100%)',
-                            }}
+                            <div className="h-2.5 w-full rounded-full bg-white/5 overflow-hidden">
+                              <div
+                                className="h-full rounded-full transition-all duration-300"
+                                style={{
+                                  width: `${barWidth}%`,
+                                  background: isHighlighted
+                                    ? 'linear-gradient(90deg, #14B8A6 0%, #5EEAD4 100%)'
+                                    : 'linear-gradient(90deg, #1E4B68 0%, #3B7FA3 100%)',
+                                }}
+                              />
+                            </div>
+                          </button>
+
+                          <RoundPills
+                            rounds={item.rounds}
+                            activeKey={activeKey}
+                            onInspect={onInspect}
+                            context={`hold at ${item.area}`}
                           />
-                        </div>
-                      </button>
-
-                      <RoundPills
-                        rounds={item.rounds}
-                        activeKey={activeKey}
-                        onInspect={onInspect}
-                        context={`hold at ${item.area}`}
-                      />
+                        </>
+                      )}
                     </div>
                   )
                 })}
@@ -797,7 +857,8 @@ export default function ScoutingRead({
                   )}
                 </div>
 
-                {timingModel.dots.length === 0 ? (
+                {(!aggregateMode && timingModel.dots.length === 0) ||
+                (aggregateMode && resolvedTimingSummary.knownTimingRounds === 0) ? (
                   <p className="text-sm text-[#8EA4BE] py-4">
                     No contact timestamps recorded for this filter.
                   </p>
@@ -880,8 +941,9 @@ export default function ScoutingRead({
                         </div>
                       )}
 
-                      {/* Round Contact Dots */}
-                      {timingModel.dots.map(({ round, key, pct, lane, bucketId, phaseLabel }) => {
+                      {/* Round Contact Dots (omitted in aggregate-only mode) */}
+                      {!aggregateMode &&
+                        timingModel.dots.map(({ round, key, pct, lane, bucketId, phaseLabel }) => {
                         const isActive = key === activeKey
                         const isDimmedDot =
                           selectedTimingWindow !== 'ALL' && bucketId !== selectedTimingWindow
@@ -951,7 +1013,7 @@ export default function ScoutingRead({
                       const isEmpty = bucket.count === 0
                       const isSelected = selectedTimingWindow === bucket.id
                       const isDimmed = selectedTimingWindow !== 'ALL' && !isSelected
-                      const canSelect = !isEmpty || isSelected
+                      const canSelect = !aggregateMode && (!isEmpty || isSelected)
                       const barWidth =
                         bucket.pct > 0 ? Math.max(4, Math.min(100, bucket.pct)) : 0
                       const duelSummary =
@@ -1056,7 +1118,7 @@ export default function ScoutingRead({
                               )}
                             </span>
 
-                            {bucket.rounds.length > 0 && (
+                            {!aggregateMode && bucket.rounds.length > 0 && (
                               <RoundPills
                                 rounds={bucket.rounds}
                                 activeKey={activeKey}
@@ -1155,24 +1217,26 @@ export default function ScoutingRead({
                   {summary.weakAnchorAreas.map((anchor) => {
                     const droppers = [
                       ...new Set(
-                        anchor.rounds
+                        (anchor.rounds || [])
                           .map((r) => String(r?.heroDrop?.dropperName || '').trim())
                           .filter(Boolean),
                       ),
                     ]
                     const keptWeapons = [
                       ...new Set(
-                        anchor.rounds
+                        (anchor.rounds || [])
                           .map((r) => String(r?.heroDrop?.keptWeapon || '').trim())
                           .filter(Boolean),
                       ),
                     ]
-                    const patternLine = [
-                      droppers.length > 0 ? droppers.join(' / ') : null,
-                      keptWeapons.length > 0 ? keptWeapons.join(' / ') : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')
+                    const patternLine =
+                      anchor.patternSummary ||
+                      [
+                        droppers.length > 0 ? droppers.join(' / ') : null,
+                        keptWeapons.length > 0 ? keptWeapons.join(' / ') : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
 
                     return (
                       <div
@@ -1188,12 +1252,18 @@ export default function ScoutingRead({
                               </span>
                             )}
                           </div>
-                          <RoundPills
-                            rounds={anchor.rounds}
-                            activeKey={activeKey}
-                            onInspect={onInspect}
-                            context={`Hero-Drop anchor at ${anchor.area}`}
-                          />
+                          {aggregateMode ? (
+                            <span className="text-xs text-[#EAB308]/90 tabular-nums">
+                              {formatSample(anchor.count, summary.heroDropTotal, 'Hero-Drop')}
+                            </span>
+                          ) : (
+                            <RoundPills
+                              rounds={anchor.rounds}
+                              activeKey={activeKey}
+                              onInspect={onInspect}
+                              context={`Hero-Drop anchor at ${anchor.area}`}
+                            />
+                          )}
                         </div>
                         {patternLine && (
                           <span className="text-xs text-[#8EA4BE] tabular-nums">
@@ -1271,16 +1341,21 @@ export default function ScoutingRead({
                         <button
                           key={item.type}
                           type="button"
-                          onClick={() => onToggleAngleFilter?.(item.type)}
-                          aria-pressed={isSelected}
+                          disabled={aggregateMode}
+                          onClick={() => !aggregateMode && onToggleAngleFilter?.(item.type)}
+                          aria-pressed={aggregateMode ? undefined : isSelected}
                           title={`${item.label} · ${item.pct}% (${formatSample(
                             item.count,
                             angleTotalRounds,
                             angleNoun,
                           )})`}
-                          aria-label={`Filter by ${item.label}, ${item.pct}%`}
-                          className={`h-full transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
-                            isDimmed ? 'opacity-35 hover:opacity-80' : 'opacity-100 hover:opacity-85'
+                          aria-label={`${aggregateMode ? '' : 'Filter by '}${item.label}, ${item.pct}%`}
+                          className={`h-full transition-opacity focus-visible:outline-2 focus-visible:outline-white ${
+                            aggregateMode
+                              ? 'opacity-100 cursor-default'
+                              : isDimmed
+                                ? 'opacity-35 hover:opacity-80 cursor-pointer'
+                                : 'opacity-100 hover:opacity-85 cursor-pointer'
                           }`}
                           style={{
                             width: `${(item.count / angleTotalRounds) * 100}%`,
@@ -1298,7 +1373,7 @@ export default function ScoutingRead({
                     const isSelected = selectedAngleType === item.type
                     const isDimmed = selectedAngleType !== 'ALL' && !isSelected
                     const isEmpty = item.count === 0
-                    const canFilter = !isEmpty || isSelected
+                    const canFilter = !aggregateMode && (!isEmpty || isSelected)
                     const barWidth =
                       item.count > 0 ? Math.max(4, Math.min(100, item.pct)) : 0
 
@@ -1393,7 +1468,7 @@ export default function ScoutingRead({
                             )}
                           </span>
 
-                          {item.rounds.length > 0 && (
+                          {!aggregateMode && item.rounds.length > 0 && (
                             <RoundPills
                               rounds={item.rounds}
                               activeKey={activeKey}
@@ -1445,17 +1520,20 @@ export default function ScoutingRead({
                           <button
                             key={operator.sniperId}
                             type="button"
-                            onClick={() => onInspect(operator.rounds[0])}
+                            disabled={aggregateMode}
+                            onClick={() => !aggregateMode && onInspect?.(operator.rounds[0])}
                             title={`${operator.name} · ${pct}% (${operator.count} ${pluralize(
                               operator.count,
                               'rd',
                             )})`}
-                            aria-label={`Inspect ${operator.name}, ${pct}% (${formatSample(
+                            aria-label={`${aggregateMode ? '' : 'Inspect '}${operator.name}, ${pct}% (${formatSample(
                               operator.count,
                               operator.total,
                               opNoun,
                             )})`}
-                            className="h-full transition-opacity hover:opacity-85 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+                            className={`h-full transition-opacity focus-visible:outline-2 focus-visible:outline-white ${
+                              aggregateMode ? 'cursor-default' : 'hover:opacity-85 cursor-pointer'
+                            }`}
                             style={{
                               width: `${(operator.count / operator.total) * 100}%`,
                               backgroundColor: color,
@@ -1475,30 +1553,51 @@ export default function ScoutingRead({
                             key={operator.sniperId}
                             className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
                           >
-                            <button
-                              type="button"
-                              onClick={() => onInspect(operator.rounds[0])}
-                              className="inline-flex items-center gap-2.5 text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded"
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="w-2.5 h-2.5 rounded-full shrink-0"
-                                style={{ backgroundColor: color }}
-                              />
-                              <span className="text-sm font-semibold text-white group-hover:text-[#5EEAD4] transition-colors">
-                                {operator.name}
+                            {aggregateMode ? (
+                              <span className="inline-flex items-center gap-2.5 text-left">
+                                <span
+                                  aria-hidden="true"
+                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: color }}
+                                />
+                                <span className="text-sm font-semibold text-white">
+                                  {operator.name}
+                                </span>
+                                {operator.agent && (
+                                  <span className="text-xs text-[#8AB8F1]">{operator.agent}</span>
+                                )}
+                                <span className="text-xs text-[#8EA4BE] tabular-nums">
+                                  {pct}% ({formatSample(operator.count, operator.total, 'round')})
+                                </span>
                               </span>
-                              <span className="text-xs text-[#8EA4BE] tabular-nums">
-                                {pct}% ({operator.count} {pluralize(operator.count, 'rd')})
-                              </span>
-                            </button>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => onInspect?.(operator.rounds[0])}
+                                  className="inline-flex items-center gap-2.5 text-left group cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded"
+                                >
+                                  <span
+                                    aria-hidden="true"
+                                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: color }}
+                                  />
+                                  <span className="text-sm font-semibold text-white group-hover:text-[#5EEAD4] transition-colors">
+                                    {operator.name}
+                                  </span>
+                                  <span className="text-xs text-[#8EA4BE] tabular-nums">
+                                    {pct}% ({operator.count} {pluralize(operator.count, 'rd')})
+                                  </span>
+                                </button>
 
-                            <RoundPills
-                              rounds={operator.rounds}
-                              activeKey={activeKey}
-                              onInspect={onInspect}
-                              context={`with ${operator.name}`}
-                            />
+                                <RoundPills
+                                  rounds={operator.rounds}
+                                  activeKey={activeKey}
+                                  onInspect={onInspect}
+                                  context={`with ${operator.name}`}
+                                />
+                              </>
+                            )}
                           </div>
                         )
                       })}
@@ -1537,6 +1636,47 @@ export default function ScoutingRead({
                   <p className="text-sm text-[#8EA4BE] py-2">
                     No opening-phase duels recorded in this filter.
                   </p>
+                ) : aggregateMode ? (
+                  <div className="flex flex-col gap-3 pt-2">
+                    <div
+                      role="img"
+                      aria-label={`Opening duels: ${openingDuels.wins} won, ${openingDuels.lossesOrTraded ?? Math.max(0, openingDuels.total - openingDuels.wins)} lost or traded`}
+                      className="h-3 w-full rounded-full overflow-hidden flex bg-white/5 gap-[2px]"
+                    >
+                      {openingDuels.wins > 0 && (
+                        <div
+                          className="h-full bg-[#5EEAD4]"
+                          style={{ width: `${(openingDuels.wins / openingDuels.total) * 100}%` }}
+                        />
+                      )}
+                      {openingDuels.total - openingDuels.wins > 0 && (
+                        <div
+                          className="h-full bg-[#F87171]"
+                          style={{
+                            width: `${((openingDuels.total - openingDuels.wins) / openingDuels.total) * 100}%`,
+                          }}
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
+                      <span className="text-[#CBD5E1]">
+                        {openingDuels.wins} {pluralize(openingDuels.wins, 'win')} ·{' '}
+                        {openingDuels.total - openingDuels.wins} lost / traded
+                      </span>
+
+                      <div className="flex items-center gap-4 text-[11px] text-[#8EA4BE]">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#5EEAD4]" />
+                          Duel won
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#F87171]" />
+                          Duel lost / traded
+                        </span>
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <div className="flex flex-col gap-3 pt-2">
                     {/* Horizontal Node Track */}
@@ -1687,12 +1827,14 @@ export default function ScoutingRead({
                       )}
                     </p>
 
-                    <RoundPills
-                      rounds={item.rounds}
-                      activeKey={activeKey}
-                      onInspect={onInspect}
-                      context={`for ${item.category.toLowerCase()}`}
-                    />
+                    {!aggregateMode && (
+                      <RoundPills
+                        rounds={item.rounds}
+                        activeKey={activeKey}
+                        onInspect={onInspect}
+                        context={`for ${item.category.toLowerCase()}`}
+                      />
+                    )}
                   </div>
                 ))}
               </div>
@@ -1706,7 +1848,7 @@ export default function ScoutingRead({
             Muted amber counts indicate fewer than {SMALL_SAMPLE_SIZE} sampled rounds. ·{' '}
             {footerProvenanceNote}
           </span>
-          <span>Parallax isn&apos;t endorsed by Riot Games.</span>
+          <span>Match data provided by GRID · Not endorsed by Riot Games</span>
         </footer>
       </div>
     </section>

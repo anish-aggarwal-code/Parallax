@@ -238,14 +238,14 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               </div>
               <pre
                 ref={schemaCodeRef}
-                className="max-h-[240px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
+                className="max-h-[210px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
               >
                 {EXAMPLE_SCHEMA_TEXT}
               </pre>
             </div>
           </section>
 
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
             <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
                 Position telemetry note
@@ -264,6 +264,19 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               </h4>
               <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
                 Hero-Drop exploits are macro-derived priority calls. On Pearl and Ascent, flush smokes snap strictly to curated choke anchors validated against the countering roster; unmapped lanes fall back to directional cues.
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+                GRID data licensing &amp; reproducibility
+              </h4>
+              <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
+                Raw GRID feeds are never bundled or uploaded; imports run 100% client-side (or via{' '}
+                <span className="text-[#CBD5E1] font-medium">parser/parse_grid.py</span> pointing to{' '}
+                <span className="text-[#CBD5E1] font-medium">STL_DATA_DIR</span>). Built-in{' '}
+                <span className="text-[#CBD5E1] font-medium">MIBR · Pearl</span> ships aggregate stats only;{' '}
+                <span className="text-[#CBD5E1] font-medium">Team Vesper</span> provides synthetic replay.
               </p>
             </div>
           </section>

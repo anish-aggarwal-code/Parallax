@@ -76,8 +76,12 @@ export default function App() {
 
   const handleMatchLoaded = useCallback(
     (payload) => {
-      // "Try a sample" bypasses Page 2 and routes directly to Page 3
-      if (payload?.isSample) {
+      // Built-in interactive sample & aggregate VCT case study bypass Page 2 and open #board directly
+      if (
+        payload?.isSample ||
+        payload?.isAggregateCaseStudy ||
+        payload?.data?.dataMode === 'aggregate_vct_case_study'
+      ) {
         enterBoard(payload)
         return
       }

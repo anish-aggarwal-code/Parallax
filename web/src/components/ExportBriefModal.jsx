@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, Download, ImageDown, Loader2, X } from 'lucide-react'
+import { isAggregateCaseStudyData, resolveAggregateDefaultSide } from '../utils/aggregateCaseStudyAdapter'
 import {
   buildBriefFilename,
   buildFullSeriesFilename,
@@ -71,6 +72,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
   const activeUrlRef = useRef(null)
 
   const matchData = exportParams?.matchData
+  const isAggregate = isAggregateCaseStudyData(matchData)
   const filters = exportParams?.filters ?? EMPTY_FILTERS
   const filteredRounds = Array.isArray(exportParams?.filteredRounds)
     ? exportParams.filteredRounds
@@ -81,7 +83,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
   const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const mapLabel = formatScopeLabel(filters.map, 'All Maps')
-  const sideNorm = String(filters.side || 'all').trim().toLowerCase()
+  const sideNorm = String(filters.side || (isAggregate ? resolveAggregateDefaultSide(matchData) : 'all')).trim().toLowerCase()
   const sideLabel =
     sideNorm === 'defense' ? 'Defense' : sideNorm === 'attack' ? 'Attack' : 'Both Sides'
   const sideTextColor =
@@ -103,9 +105,24 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
 
   const isFullSeries = format === 'md' && mdScope === 'full'
 
+  const aggregateSideCount = isAggregate
+    ? sideNorm === 'attack'
+      ? matchData?.sides?.Attack?.sampleSummary?.totalSniperRounds || 0
+      : matchData?.sides?.Defense?.sampleSummary?.totalSniperRounds || 0
+    : 0
+  const aggregateTotalCount = isAggregate
+    ? (matchData?.sides?.Attack?.sampleSummary?.totalSniperRounds || 0) +
+      (matchData?.sides?.Defense?.sampleSummary?.totalSniperRounds || 0)
+    : 0
+
   const seriesOpRoundCount = useMemo(
-    () => (Array.isArray(matchData?.rounds) ? matchData.rounds.length : 0),
-    [matchData],
+    () =>
+      isAggregate
+        ? aggregateTotalCount
+        : Array.isArray(matchData?.rounds)
+          ? matchData.rounds.length
+          : 0,
+    [isAggregate, aggregateTotalCount, matchData],
   )
 
   const mdFilename = useMemo(
@@ -413,9 +430,15 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
             <span className="text-xs font-medium text-[#A6FFE6] tabular-nums">
               {isFullSeries
                 ? `${seriesOpRoundCount} ${seriesOpRoundCount === 1 ? 'round' : 'rounds'} total`
-                : `${filteredRounds.length} ${filteredRounds.length === 1 ? 'round' : 'rounds'} matched`}
+                : isAggregate
+                  ? `${aggregateSideCount} ${aggregateSideCount === 1 ? 'round' : 'rounds'} matched`
+                  : `${filteredRounds.length} ${filteredRounds.length === 1 ? 'round' : 'rounds'} matched`}
             </span>
-            {isSynthetic ? (
+            {isAggregate ? (
+              <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/40 text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
+                VCT Aggregate
+              </span>
+            ) : isSynthetic ? (
               <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/50 border border-[#A0CAFF]/35 text-[11px] font-semibold tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
                 Sample Match
               </span>
@@ -429,31 +452,37 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
 
         {/* Scrollable Modal Body */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
-          <div
-            role="group"
-            aria-label="Source rounds for this brief"
-            className="flex flex-col gap-1.5 pb-3"
-          >
-            <span className="text-xs text-[#BCCAC4]">
-              Verify a claim: open its source round on the Tactical Board
-            </span>
-            {sourceGroups.length === 0 && (
-              <span className="text-xs text-[#9FB2C5]">0 source rounds in this filter</span>
-            )}
-            {sourceGroups.map((group) => (
-              <div key={group.label} className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-medium text-[#9FB2C5] tabular-nums">
-                  {group.label} · {countUniqueRounds(group.rounds)}{' '}
-                  {pluralize(countUniqueRounds(group.rounds), isFullSeries ? 'sniper round' : opNoun)}
-                </span>
-                <RoundPills
-                  rounds={group.rounds}
-                  onInspect={inspect}
-                  context={`${group.label} from the coach brief`}
-                />
-              </div>
-            ))}
-          </div>
+          {!isAggregate ? (
+            <div
+              role="group"
+              aria-label="Source rounds for this brief"
+              className="flex flex-col gap-1.5 pb-3"
+            >
+              <span className="text-xs text-[#BCCAC4]">
+                Verify a claim: open its source round on the Tactical Board
+              </span>
+              {sourceGroups.length === 0 && (
+                <span className="text-xs text-[#9FB2C5]">0 source rounds in this filter</span>
+              )}
+              {sourceGroups.map((group) => (
+                <div key={group.label} className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-[#9FB2C5] tabular-nums">
+                    {group.label} · {countUniqueRounds(group.rounds)}{' '}
+                    {pluralize(countUniqueRounds(group.rounds), isFullSeries ? 'sniper round' : opNoun)}
+                  </span>
+                  <RoundPills
+                    rounds={group.rounds}
+                    onInspect={inspect}
+                    context={`${group.label} from the coach brief`}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-[#8EA4BE] pb-3">
+              Aggregate VCT scouting summary · individual GRID round inspection omitted per GRID data license.
+            </p>
+          )}
 
           {format === 'md' ? (
             <div className="flex flex-col gap-2">

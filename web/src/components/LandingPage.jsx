@@ -23,6 +23,7 @@ import {
 import {
   MAX_FILE_BYTES,
   downloadSampleMatchJson,
+  getMibrAggregatePayload,
   getSampleMatchPayload,
   importMatchFile,
   loadLastImportedMatch,
@@ -491,6 +492,14 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     completeImport(getSampleMatchPayload(), false)
   }, [completeImport])
 
+  const handleViewVctCaseStudy = useCallback(() => {
+    importRequestRef.current += 1
+    setParsingName(null)
+    setMenuOpen(false)
+    setGuideOpen(false)
+    completeImport(getMibrAggregatePayload(), false)
+  }, [completeImport])
+
   const handleLoadLastImported = useCallback(() => {
     setMenuOpen(false)
     const cached = loadLastImportedMatch()
@@ -863,16 +872,36 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                     )}
                   </div>
 
-                  {/* Secondary Action: one-click synthetic dashboard */}
+                  {/* Secondary Action: one-click synthetic sandbox */}
                   <button
                     type="button"
                     onClick={handleTrySample}
                     className="inline-flex items-center gap-2 px-5 min-h-[48px] rounded-md border border-[rgba(255,255,255,0.16)] max-lg:bg-[#020D1F]/45 text-[16px] font-bold text-white hover:bg-[#020D1F]/55 hover:border-white/30 transition-colors duration-150 cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                    <span>Try sample match</span>
+                    <span>Try interactive sample</span>
                   </button>
                 </div>
+
+                {/* Discovery link for real VCT aggregate case study */}
+                {!feedback && (
+                  <button
+                    type="button"
+                    onClick={handleViewVctCaseStudy}
+                    className="group inline-flex items-center gap-2.5 bg-transparent border-0 px-0 py-0.5 text-left text-[13.5px] sm:text-sm font-medium text-[#D3DFEC] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6EF2C1] rounded"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-2 h-2 rounded-full bg-[#6EF2C1] shrink-0 shadow-[0_0_8px_rgba(110,242,193,0.45)]"
+                    />
+                    <span className="underline underline-offset-4 decoration-[#6EF2C1]/45 group-hover:decoration-[#6EF2C1] transition-colors">
+                      View real VCT case study: MIBR · Pearl →
+                    </span>
+                    <span className="text-[11px] font-medium text-[#8FA5BA] tracking-wide uppercase">
+                      Aggregate
+                    </span>
+                  </button>
+                )}
 
                 {/* Loading indicator */}
                 <div role="status" className={parsingName ? 'max-w-full' : 'sr-only'}>
@@ -916,7 +945,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                           onClick={handleTrySample}
                           className="min-h-[32px] px-3 rounded-md bg-[#6EF2C1] hover:bg-[#82F5D6] text-[#051B28] text-[13px] font-bold transition-colors cursor-pointer"
                         >
-                          Try sample match
+                          Try interactive sample
                         </button>
                         <button
                           type="button"

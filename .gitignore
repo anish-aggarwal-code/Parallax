@@ -11,3 +11,14 @@ parser/output/*.json
 __pycache__/
 *.pyc
 page 5/
+
+# Cloud9 x JetBrains Sky's The Limit 2026 — GRID data must never be committed
+stl-hackathon-2026-grid-starter/
+*.zst
+*.jsonl
+*.parquet
+*.sqlite
+*.duckdb
+*events_*_grid*
+*mibr_*.json
+data-local/
