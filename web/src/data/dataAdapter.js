@@ -1,6 +1,8 @@
 import { clampToPlayableFloor, isPointInSafeFloor } from './mapFloorGeometry.js'
 import sampleMatch from './sampleMatch.json' with { type: 'json' }
 import { buildRoundAngleClassification } from '../utils/angleClassifier.js'
+import { canonicalizeAgentName } from '../utils/agentUtilityMap.js'
+import { resolveRoundCounterPlay } from '../utils/counterPlayEngine.js'
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 const LAST_MATCH_STORAGE_KEY = 'parallax_last_imported_match_v1'
@@ -466,6 +468,68 @@ export function inferEscapeProfile(round, sniperAgentMap = {}) {
  * Normalize a validated match_profile object so legacy and new multi-sniper datasets
  * expose consistent round.sniperWeapon, round.economyTier, and round.escapeProfile fields.
  */
+function normalizeCounterTeamAgentsMap(raw) {
+  if (!isPlainObject(raw)) return null
+  const normalized = {}
+  for (const [mapKey, agents] of Object.entries(raw)) {
+    const cleanMap = typeof mapKey === 'string' ? mapKey.trim() : ''
+    if (!cleanMap || !Array.isArray(agents)) continue
+    const deduped = []
+    const seen = new Set()
+    for (const rawAgent of agents) {
+      const canonical = canonicalizeAgentName(rawAgent)
+      if (canonical && !seen.has(canonical)) {
+        seen.add(canonical)
+        deduped.push(canonical)
+      }
+    }
+    if (deduped.length > 0) {
+      normalized[cleanMap] = deduped
+    }
+  }
+  return Object.keys(normalized).length > 0 ? normalized : {}
+}
+
+/**
+ * Retrieve the opposing (countering) team's agent roster for a given map.
+ */
+export function getCounterTeamAgents(matchData, mapName) {
+  if (!matchData) return []
+  const targetMap = typeof mapName === 'string' ? mapName.trim().toLowerCase() : ''
+  const rawMap = matchData?.meta?.counterTeamAgents
+
+  if (isPlainObject(rawMap)) {
+    if (targetMap && targetMap !== 'all') {
+      const matchedKey = Object.keys(rawMap).find(
+        (key) => key.trim().toLowerCase() === targetMap,
+      )
+      if (matchedKey && Array.isArray(rawMap[matchedKey])) {
+        return rawMap[matchedKey].map(canonicalizeAgentName).filter(Boolean)
+      }
+    } else if (!targetMap) {
+      const firstKey = Object.keys(rawMap)[0]
+      if (firstKey && Array.isArray(rawMap[firstKey])) {
+        return rawMap[firstKey].map(canonicalizeAgentName).filter(Boolean)
+      }
+    }
+  }
+
+  if (Array.isArray(matchData?.rounds) && targetMap && targetMap !== 'all') {
+    for (const round of matchData.rounds) {
+      if (
+        typeof round?.map === 'string' &&
+        round.map.trim().toLowerCase() === targetMap &&
+        Array.isArray(round?.counterTeamAgents) &&
+        round.counterTeamAgents.length > 0
+      ) {
+        return round.counterTeamAgents.map(canonicalizeAgentName).filter(Boolean)
+      }
+    }
+  }
+
+  return []
+}
+
 export function normalizeMatchProfile(data) {
   if (!isPlainObject(data)) return data
   const normalizedMeta = isPlainObject(data.meta) ? { ...data.meta } : data.meta
@@ -477,11 +541,21 @@ export function normalizeMatchProfile(data) {
       delete normalizedMeta.roundsByEconomyTier
     }
   }
+  if (normalizedMeta && 'counterTeamAgents' in normalizedMeta) {
+    const normalizedCounters = normalizeCounterTeamAgentsMap(normalizedMeta.counterTeamAgents)
+    if (normalizedCounters) {
+      normalizedMeta.counterTeamAgents = normalizedCounters
+    } else {
+      delete normalizedMeta.counterTeamAgents
+    }
+  }
   const sniperAgentMap = {}
+  const sniperMetaMap = {}
   if (Array.isArray(data.snipers)) {
     data.snipers.forEach((sniper) => {
       if (sniper?.playerId) {
         sniperAgentMap[sniper.playerId] = sniper.agent || ''
+        sniperMetaMap[sniper.playerId] = sniper
       }
     })
   }
@@ -516,7 +590,7 @@ export function normalizeMatchProfile(data) {
           economyTier,
           escapeProfile,
         })
-        return {
+        const enrichedRound = {
           ...round,
           phase,
           spikePlanted,
@@ -531,6 +605,19 @@ export function normalizeMatchProfile(data) {
           economyTier,
           escapeProfile,
           angleClassification,
+        }
+        const mapCounterAgents =
+          Array.isArray(round.counterTeamAgents) && round.counterTeamAgents.length > 0
+            ? round.counterTeamAgents.map(canonicalizeAgentName).filter(Boolean)
+            : getCounterTeamAgents({ meta: normalizedMeta }, enrichedRound.map)
+        const counterPlay = resolveRoundCounterPlay(enrichedRound, {
+          matchData: { meta: normalizedMeta },
+          sniperMap: sniperMetaMap,
+          counterTeamAgents: mapCounterAgents,
+        })
+        return {
+          ...enrichedRound,
+          counterPlay,
         }
       })
     : data.rounds
@@ -626,6 +713,17 @@ export function validateMatchProfile(data) {
       ok: false,
       title: 'Invalid meta section',
       detail: 'meta.roundsByEconomyTier must be an object keyed by map name when provided.',
+    }
+  }
+
+  if (
+    data.meta.counterTeamAgents !== undefined &&
+    !isPlainObject(data.meta.counterTeamAgents)
+  ) {
+    return {
+      ok: false,
+      title: 'Invalid meta section',
+      detail: 'meta.counterTeamAgents must be an object keyed by map name when provided.',
     }
   }
 

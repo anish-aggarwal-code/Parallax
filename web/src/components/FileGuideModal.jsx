@@ -213,18 +213,6 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
                   <li>All x and y coordinates within 0–100 bounds</li>
                 </ul>
               </div>
-
-              <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
-                  Position telemetry note
-                </h4>
-                <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
-                  Event-only GRID feeds log coordinates on combat events (<span className="text-[#CBD5E1] font-medium">first_contact</span>,{' '}
-                  <span className="text-[#CBD5E1] font-medium">setupPos: null</span>). When
-                  pre-contact setup or ability anchors exist, <span className="text-[#CBD5E1] font-medium">setupPos</span> stays
-                  distinct from <span className="text-[#CBD5E1] font-medium">contactPos</span> while hold duration remains unmeasured without tick telemetry.
-                </p>
-              </div>
             </div>
 
             <div className="lg:col-span-6 flex flex-col rounded-lg bg-[#040E1A] border border-[#3D4945]/70 overflow-hidden">
@@ -250,10 +238,33 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               </div>
               <pre
                 ref={schemaCodeRef}
-                className="max-h-[260px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
+                className="max-h-[240px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
               >
                 {EXAMPLE_SCHEMA_TEXT}
               </pre>
+            </div>
+          </section>
+
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Position telemetry note
+              </h4>
+              <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
+                Event-only GRID feeds log coordinates on combat events (<span className="text-[#CBD5E1] font-medium">first_contact</span>,{' '}
+                <span className="text-[#CBD5E1] font-medium">setupPos: null</span>). When
+                pre-contact setup or ability anchors exist, <span className="text-[#CBD5E1] font-medium">setupPos</span> stays
+                distinct from <span className="text-[#CBD5E1] font-medium">contactPos</span> while hold duration remains unmeasured without tick telemetry.
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+                Counter-utility methodology
+              </h4>
+              <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
+                Hero-Drop exploits are macro-derived priority calls. On Pearl and Ascent, flush smokes snap strictly to curated choke anchors validated against the countering roster; unmapped lanes fall back to directional cues.
+              </p>
             </div>
           </section>
         </div>

@@ -130,7 +130,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
 
   const renderKey = useMemo(() => {
     if (!isOpen || format !== 'png' || !exportParams) return null
-    return `${pngFilename}|${matchCount}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.timingWindow}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}`).join(',')}`
+    return `${pngFilename}|${matchCount}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.timingWindow}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}-${r.counterPlay?.priority || ''}-${r.counterPlay?.recommendedAgent || ''}`).join(',')}`
   }, [
     isOpen,
     format,

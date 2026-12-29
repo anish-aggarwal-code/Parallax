@@ -28,13 +28,6 @@ const ECONOMY_TIER_LABELS = {
   full_buy: 'Full Buy',
 }
 
-const UTILITY_VERBS = {
-  smoke: 'Smoke',
-  flash: 'Flash',
-  recon: 'Recon',
-  molly: 'Molly',
-}
-
 function normalized(value) {
   return String(value ?? '').trim().toLowerCase()
 }
@@ -67,21 +60,94 @@ function formatList(items) {
   return `${clean.slice(0, -1).join(', ')}, & ${clean[clean.length - 1]}`
 }
 
-function getPreferredUtilityVerb(primaryRounds, fallbackRounds) {
-  const pickFrom = (subset) => {
+function formatShortChokeName(anchorName) {
+  if (typeof anchorName !== 'string' || !anchorName.trim()) return 'choke'
+  const core = anchorName
+    .trim()
+    .replace(/\s+flush$/i, '')
+    .replace(/\s+choke$/i, '')
+    .trim()
+  return `${core} choke`
+}
+
+function resolvePrimaryUtilityCall(primaryRounds, fallbackRounds) {
+  const rankStatus = (s) => (s === 'executable' ? 3 : s === 'adapted' ? 2 : 1)
+
+  const pickChoke = (subset) => {
     const counts = new Map()
     for (const round of subset) {
-      const strategy = normalized(round?.counterPlay?.strategyType)
-      if (strategy === 'exploit_weak_anchor') continue
-      const u = normalized(round?.counterPlay?.utilityType)
-      if (!u || !UTILITY_VERBS[u]) continue
-      counts.set(u, (counts.get(u) || 0) + 1)
+      const cp = round?.counterPlay
+      if (!cp || cp.placementBasis !== 'verified_choke' || !cp.anchorName) continue
+      const status = cp.abilityResolution?.status || 'executable'
+      const agent = cp.recommendedAgent || ''
+      const ability = cp.recommendedAbility || ''
+      const roleNeeded = cp.abilityResolution?.roleNeeded || 'Controller utility'
+      const key = `${agent}|${ability}|${cp.anchorName}|${status}|${roleNeeded}`
+      const cur = counts.get(key) || {
+        count: 0,
+        status,
+        agent,
+        ability,
+        anchorName: cp.anchorName,
+        roleNeeded,
+      }
+      cur.count += 1
+      counts.set(key, cur)
     }
-    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    return sorted[0]?.[0] || null
+    const sorted = [...counts.values()].sort(
+      (a, b) =>
+        rankStatus(b.status) - rankStatus(a.status) ||
+        b.count - a.count ||
+        a.anchorName.localeCompare(b.anchorName),
+    )
+    const best = sorted[0]
+    if (!best) return null
+    const chokeLabel = formatShortChokeName(best.anchorName)
+    if (best.agent && best.ability) {
+      return {
+        kind: 'choke_tool',
+        agent: best.agent,
+        ability: best.ability,
+        chokeLabel,
+      }
+    }
+    return {
+      kind: 'choke_role',
+      roleNeeded: best.roleNeeded,
+      chokeLabel,
+    }
   }
-  const key = pickFrom(primaryRounds) || pickFrom(fallbackRounds)
-  return key ? UTILITY_VERBS[key] : null
+
+  const pickDirectional = (subset) => {
+    const counts = new Map()
+    for (const round of subset) {
+      const cp = round?.counterPlay
+      if (!cp || cp.placementBasis !== 'directional_cue') continue
+      const agent = cp.recommendedAgent || ''
+      const ability = cp.recommendedAbility || ''
+      const roleNeeded = cp.abilityResolution?.roleNeeded || 'utility disruption'
+      const key = `${agent}|${ability}|${roleNeeded}`
+      const cur = counts.get(key) || { count: 0, agent, ability, roleNeeded }
+      cur.count += 1
+      counts.set(key, cur)
+    }
+    const best = [...counts.values()].sort((a, b) => b.count - a.count)[0]
+    if (!best) return null
+    return {
+      kind: best.agent && best.ability ? 'directional_tool' : 'directional_role',
+      agent: best.agent,
+      ability: best.ability,
+      roleNeeded: best.roleNeeded,
+    }
+  }
+
+  // Prefer verified choke inside primary lane, else primary lane directional cue, else fallback match rounds
+  return (
+    pickChoke(primaryRounds) ||
+    pickDirectional(primaryRounds) ||
+    pickChoke(fallbackRounds) ||
+    null
+  )
 }
 
 function buildSegments(parts) {
@@ -163,7 +229,59 @@ export function generateTakeaways({
   const takeaways = []
   const totalRounds = rounds.length
 
-  // 1. PRIMARY HOLD — top lane(s), dominant counter-utility, contact pace
+  // 1. WEAK ANCHOR (Rank #1 highest-confidence call when Hero-Drops > 0)
+  if (resolvedHeroDrops.length > 0) {
+    const byArea = new Map()
+    for (const round of resolvedHeroDrops) {
+      const area = String(round?.heroDrop?.dropperArea || '').trim() || 'their weak site'
+      byArea.set(area, [...(byArea.get(area) || []), round])
+    }
+    const sortedAreas = [...byArea.entries()].sort(
+      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
+    )
+    const [topAnchorArea, topAnchorRounds] = sortedAreas[0]
+
+    const droppers = [...new Set(
+      topAnchorRounds.map((r) => String(r?.heroDrop?.dropperName || '').trim()).filter(Boolean),
+    )]
+    const droppedWeapons = [...new Set(
+      topAnchorRounds.map((r) => String(r?.heroDrop?.droppedWeapon || '').trim()).filter(Boolean),
+    )]
+    const keptWeapons = [...new Set(
+      topAnchorRounds.map((r) => String(r?.heroDrop?.keptWeapon || '').trim()).filter(Boolean),
+    )]
+
+    const dropperText = droppers.length > 0 ? droppers.join(' / ') : 'their dropper'
+    const droppedText = droppedWeapons.length > 0 ? droppedWeapons.join(' / ') : 'Operator'
+    const keptText = keptWeapons.length > 0 ? keptWeapons.join(' / ') : 'a sidearm'
+    const dropSample = formatSample(topAnchorRounds.length, resolvedHeroDrops.length, 'Hero-Drop')
+
+    const s = buildSegments([
+      'Highest-confidence call — exploit ',
+      { text: topAnchorArea, strong: true },
+      ' on Hero-Drop rounds: ',
+      { text: dropperText, strong: true },
+      ` drops ${droppedText} and anchors with `,
+      { text: keptText, strong: true },
+      ' in ',
+      { text: dropSample, strong: true },
+      '.',
+    ])
+
+    takeaways.push({
+      id: 'weak-anchor',
+      category: 'WEAK ANCHOR',
+      accentColor: '#EAB308',
+      sampleSize: resolvedHeroDrops.length,
+      isLowSample: resolvedHeroDrops.length < SMALL_SAMPLE_SIZE,
+      evidenceLabel: dropSample,
+      segments: s.segments,
+      text: s.text,
+      rounds: topAnchorRounds,
+    })
+  }
+
+  // 2. PRIMARY HOLD — top lane(s), curated choke + comp-executable utility, contact pace
   const holdAreas = getHoldAreas(rounds)
   if (holdAreas.length > 0) {
     const topCount = holdAreas[0].count
@@ -175,7 +293,7 @@ export function generateTakeaways({
         ? primaryHolds[0].area
         : `${primaryHolds[0].area} & ${primaryHolds[1].area}`
 
-    const utilVerb = getPreferredUtilityVerb(primaryRounds, rounds)
+    const utilCall = resolvePrimaryUtilityCall(primaryRounds, rounds)
     const primaryTimes = primaryRounds.map((r) => r?.timeSec).filter(Number.isFinite)
     const avgSecRaw =
       primaryTimes.length > 0
@@ -191,19 +309,57 @@ export function generateTakeaways({
           : avgSec <= 40
             ? 'mid-round'
             : 'late'
+    const pacePhrase = paceLabel && clock ? ` ${paceLabel} (avg ${clock})` : clock ? ` (avg ${clock})` : ''
 
     const heldCount = primaryHolds.length === 1 ? holdAreas[0].count : primaryRounds.length
     const sampleStr = formatSample(heldCount, totalRounds, resolvedOpNoun)
-    const s = buildSegments([
-      utilVerb ? 'Default ' : 'Prioritize ',
-      utilVerb ? { text: utilVerb, strong: true } : null,
-      utilVerb ? ' utility toward ' : 'early counter-prep toward ',
-      { text: primaryAreaText, strong: true },
-      paceLabel && clock ? ` ${paceLabel} (avg ${clock})` : clock ? ` (avg ${clock})` : '',
-      ` — contested in `,
-      { text: sampleStr, strong: true },
-      '.',
-    ])
+
+    let parts
+    if (utilCall?.kind === 'choke_tool') {
+      parts = [
+        'Default ',
+        { text: `${utilCall.agent} ${utilCall.ability}`, strong: true },
+        ' to ',
+        { text: utilCall.chokeLabel, strong: true },
+        `${pacePhrase} — `,
+        { text: primaryAreaText, strong: true },
+        ' contested in ',
+        { text: sampleStr, strong: true },
+        '.',
+      ]
+    } else if (utilCall?.kind === 'choke_role') {
+      parts = [
+        'Prepare ',
+        { text: utilCall.roleNeeded, strong: true },
+        ' at ',
+        { text: utilCall.chokeLabel, strong: true },
+        ' against ',
+        { text: primaryAreaText, strong: true },
+        `${pacePhrase} — contested in `,
+        { text: sampleStr, strong: true },
+        '.',
+      ]
+    } else if (utilCall?.kind === 'directional_tool') {
+      parts = [
+        'Clear ',
+        { text: primaryAreaText, strong: true },
+        `${pacePhrase} with directional `,
+        { text: `${utilCall.agent} ${utilCall.ability}`, strong: true },
+        ' + paired swing (no flush choke) — contested in ',
+        { text: sampleStr, strong: true },
+        '.',
+      ]
+    } else {
+      parts = [
+        'Contest ',
+        { text: primaryAreaText, strong: true },
+        `${pacePhrase} with directional disruption + paired swing (no flush choke) — contested in `,
+        { text: sampleStr, strong: true },
+        '.',
+      ]
+    }
+
+    const s = buildSegments(parts)
 
     takeaways.push({
       id: 'primary-hold',
@@ -320,58 +476,6 @@ export function generateTakeaways({
       segments: timingBuilt.segments,
       text: timingBuilt.text,
       rounds: timingProofRounds,
-    })
-  }
-
-  // 2. WEAK ANCHOR — Hero-Drop punish (include only when Hero-Drops > 0)
-  if (resolvedHeroDrops.length > 0) {
-    const byArea = new Map()
-    for (const round of resolvedHeroDrops) {
-      const area = String(round?.heroDrop?.dropperArea || '').trim() || 'their weak site'
-      byArea.set(area, [...(byArea.get(area) || []), round])
-    }
-    const sortedAreas = [...byArea.entries()].sort(
-      (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]),
-    )
-    const [topAnchorArea, topAnchorRounds] = sortedAreas[0]
-
-    const droppers = [...new Set(
-      topAnchorRounds.map((r) => String(r?.heroDrop?.dropperName || '').trim()).filter(Boolean),
-    )]
-    const droppedWeapons = [...new Set(
-      topAnchorRounds.map((r) => String(r?.heroDrop?.droppedWeapon || '').trim()).filter(Boolean),
-    )]
-    const keptWeapons = [...new Set(
-      topAnchorRounds.map((r) => String(r?.heroDrop?.keptWeapon || '').trim()).filter(Boolean),
-    )]
-
-    const dropperText = droppers.length > 0 ? droppers.join(' / ') : 'their dropper'
-    const droppedText = droppedWeapons.length > 0 ? droppedWeapons.join(' / ') : 'Operator'
-    const keptText = keptWeapons.length > 0 ? keptWeapons.join(' / ') : 'a sidearm'
-    const dropSample = formatSample(topAnchorRounds.length, resolvedHeroDrops.length, 'Hero-Drop')
-
-    const s = buildSegments([
-      'Exploit ',
-      { text: topAnchorArea, strong: true },
-      ' on Hero-Drop rounds — ',
-      { text: dropperText, strong: true },
-      ` drops ${droppedText} and anchors with `,
-      { text: keptText, strong: true },
-      ' in ',
-      { text: dropSample, strong: true },
-      '.',
-    ])
-
-    takeaways.push({
-      id: 'weak-anchor',
-      category: 'WEAK ANCHOR',
-      accentColor: '#EAB308',
-      sampleSize: resolvedHeroDrops.length,
-      isLowSample: resolvedHeroDrops.length < SMALL_SAMPLE_SIZE,
-      evidenceLabel: dropSample,
-      segments: s.segments,
-      text: s.text,
-      rounds: topAnchorRounds,
     })
   }
 

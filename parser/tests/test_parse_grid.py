@@ -380,6 +380,29 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         "maps",
         "mapRoundTotals",
         "roundsByEconomyTier",
+        "counterTeamAgents",
+    }
+    assert set(profile["meta"]["counterTeamAgents"]) == set(profile["meta"]["maps"])
+    assert set(profile["meta"]["counterTeamAgents"]["Pearl"]) == {
+        "Astra",
+        "Killjoy",
+        "Neon",
+        "Sova",
+        "Yoru",
+    }
+    assert set(profile["meta"]["counterTeamAgents"]["Lotus"]) == {
+        "Breach",
+        "Neon",
+        "Omen",
+        "Tejo",
+        "Vyse",
+    }
+    assert set(profile["meta"]["counterTeamAgents"]["Fracture"]) == {
+        "Breach",
+        "Brimstone",
+        "Cypher",
+        "Raze",
+        "Tejo",
     }
     assert "mapRoundTotals" in spec_text and "heroDrop" in spec_text
     assert "roundsByEconomyTier" in spec_text and "sniperWeapon" in spec_text

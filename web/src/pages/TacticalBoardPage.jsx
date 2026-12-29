@@ -246,15 +246,32 @@ function renderUtilityIcon(utilityType) {
 // Only round-level callouts are shown, so every counter-play has a source round
 function resolveCounterPlayDisplay(counterPlay) {
   if (typeof counterPlay?.callout === 'string' && counterPlay.callout.trim()) {
+    const strategyType = norm(counterPlay.strategyType) || 'utility_deny'
+    const priority =
+      counterPlay.priority ||
+      (strategyType === 'exploit_weak_anchor' ? 'macro_exploit' : 'directional_cue')
+    const placementBasis = counterPlay.placementBasis || priority
     return {
       utilityType: counterPlay.utilityType || 'smoke',
-      strategyType: norm(counterPlay.strategyType) || 'utility_deny',
+      strategyType,
+      priority,
+      placementBasis,
+      anchorName: counterPlay.anchorName || null,
+      recommendedAgent: counterPlay.recommendedAgent || null,
+      recommendedAbility: counterPlay.recommendedAbility || null,
+      abilityResolution: counterPlay.abilityResolution || null,
       callout: counterPlay.callout.trim(),
     }
   }
   return {
     utilityType: 'smoke',
     strategyType: 'utility_deny',
+    priority: 'directional_cue',
+    placementBasis: 'directional_cue',
+    anchorName: null,
+    recommendedAgent: null,
+    recommendedAbility: null,
+    abilityResolution: null,
     callout: 'No counter-play callout recorded for this filter.',
   }
 }
@@ -2009,6 +2026,75 @@ export default function TacticalBoardPage({
                       />
                     </div>
                   )}
+                  {selectedRound && (() => {
+                    const isMacro =
+                      counterPlayDisplay.strategyType === 'exploit_weak_anchor' ||
+                      counterPlayDisplay.placementBasis === 'macro_exploit'
+                    if (isMacro) {
+                      return (
+                        <p className="text-[11px] text-[#8EA4BE] leading-tight pt-0.5 tabular-nums">
+                          High-confidence macro call · weak anchor verified
+                        </p>
+                      )
+                    }
+
+                    const agent = counterPlayDisplay.recommendedAgent
+                    const ability = counterPlayDisplay.recommendedAbility
+                    const resStatus = counterPlayDisplay.abilityResolution?.status
+                    const roleNeeded = counterPlayDisplay.abilityResolution?.roleNeeded
+                    const compUnavailable = Boolean(
+                      counterPlayDisplay.abilityResolution?.note?.includes('not available'),
+                    )
+
+                    if (counterPlayDisplay.placementBasis === 'verified_choke') {
+                      if (resStatus === 'role_requirement' || !agent || !ability) {
+                        return (
+                          <p className="text-[11px] text-amber-300/90 leading-tight pt-0.5 tabular-nums">
+                            {roleNeeded || 'Requires Controller smoke'} ·{' '}
+                            {compUnavailable ? 'comp unavailable' : 'not in match comp'}
+                          </p>
+                        )
+                      }
+                      if (resStatus === 'adapted') {
+                        return (
+                          <p className="text-[11px] leading-tight pt-0.5 tabular-nums">
+                            <span className="font-medium text-white">{agent}</span>{' '}
+                            <span className="text-[#8EA4BE]">·</span>{' '}
+                            <span className="font-medium text-[#5EEAD4]">{ability}</span>{' '}
+                            <span className="text-[#8EA4BE]">· Adapted to match comp</span>
+                          </p>
+                        )
+                      }
+                      return (
+                        <p className="text-[11px] leading-tight pt-0.5 tabular-nums">
+                          <span className="font-medium text-white">{agent}</span>{' '}
+                          <span className="text-[#8EA4BE]">·</span>{' '}
+                          <span className="font-medium text-[#5EEAD4]">{ability}</span>{' '}
+                          <span className="text-[#8EA4BE]">· Verified choke</span>
+                        </p>
+                      )
+                    }
+
+                    if (agent && ability) {
+                      return (
+                        <p className="text-[11px] leading-tight pt-0.5 tabular-nums">
+                          <span className="font-medium text-white">{agent}</span>{' '}
+                          <span className="text-[#8EA4BE]">·</span>{' '}
+                          <span className="font-medium text-[#5EEAD4]">{ability}</span>{' '}
+                          <span className="text-[#8EA4BE]">· Directional cue · off-angle lane</span>
+                        </p>
+                      )
+                    }
+
+                    return (
+                      <p className="text-[11px] text-[#8EA4BE] leading-tight pt-0.5 tabular-nums">
+                        Directional cue · off-angle lane
+                        {resStatus === 'role_requirement' && roleNeeded && (
+                          <span className="text-amber-300/90"> · {roleNeeded}</span>
+                        )}
+                      </p>
+                    )
+                  })()}
                 </div>
               </div>
             </div>

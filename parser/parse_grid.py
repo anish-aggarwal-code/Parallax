@@ -1881,6 +1881,7 @@ def parse_match(
     match_rounds: list[tuple[dict[str, Any], str]] = []
     map_round_totals: dict[str, dict[str, int]] = {}
     rounds_by_economy_tier: dict[str, dict[str, dict[str, int]]] = {}
+    counter_team_agents: dict[str, list[str]] = {}
     for game in games.values():
         raw_map = game.get("map")
         if not raw_map:
@@ -1899,6 +1900,7 @@ def parse_match(
                 "attack": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
                 "defense": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
             }
+            counter_team_agents[map_name] = []
         half_wins: dict[int, list[bool]] = {1: [], 2: []}
         for number in sorted(game_rounds):
             round_data = game_rounds[number]
@@ -1978,6 +1980,13 @@ def parse_match(
                     round_data.get("winner_team_id") == selected_team_id
                 )
 
+            for player in round_data["players"].values():
+                if player.get("team_id") == selected_team_id:
+                    continue
+                opp_agent = _canonical_agent(player.get("agent"))
+                if opp_agent and opp_agent not in counter_team_agents[map_name]:
+                    counter_team_agents[map_name].append(opp_agent)
+
             side = (selected_team or {}).get("side")
             if side in ("attacker", "defender"):
                 side_key = "attack" if side == "attacker" else "defense"
@@ -2052,6 +2061,7 @@ def parse_match(
             "maps": maps,
             "mapRoundTotals": map_round_totals,
             "roundsByEconomyTier": rounds_by_economy_tier,
+            "counterTeamAgents": counter_team_agents,
         },
         "snipers": snipers,
         "rounds": output_rounds,

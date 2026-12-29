@@ -17,6 +17,10 @@
         "defense": 12
       }
     },
+    "counterTeamAgents": {
+      "Pearl": ["Astra", "Sova", "Killjoy", "KAY/O", "Neon"],
+      "Ascent": ["Omen", "Sova", "KAY/O", "Killjoy", "Jett"]
+    },
     "roundsByEconomyTier": {
       "Pearl": {
         "attack": {

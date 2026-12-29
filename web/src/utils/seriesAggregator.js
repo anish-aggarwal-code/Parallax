@@ -1,5 +1,6 @@
 import {
   CANONICAL_ECONOMY_TIERS,
+  getCounterTeamAgents,
   inferEconomyTier,
   normalizeMatchProfile,
   normalizeSniperWeapon,
@@ -374,9 +375,11 @@ export function aggregateSeriesMatches(items = []) {
         seenMaps.add(norm(round.map))
         mergedMaps.push(round.map)
       }
+      const mapCounterAgents = getCounterTeamAgents(d, round?.map)
       mergedRounds.push({
         ...round,
         sniperId: resolvedSniperId,
+        ...(mapCounterAgents.length > 0 ? { counterTeamAgents: mapCounterAgents } : {}),
         phase,
         spikePlanted,
         plantTimeSec,
@@ -423,6 +426,16 @@ export function aggregateSeriesMatches(items = []) {
 
   const mergedMapRoundTotals = mergeRoundTotals(uniqueEntries)
   const mergedEconomyTiers = mergeEconomyTierTotals(uniqueEntries)
+  const mergedCounterAgents = {}
+  uniqueEntries.forEach((entry) => {
+    const raw = entry.data.meta?.counterTeamAgents
+    if (!isPlainObject(raw)) return
+    Object.entries(raw).forEach(([mapName, agents]) => {
+      if (Array.isArray(agents) && agents.length > 0) {
+        mergedCounterAgents[mapName] = [...agents]
+      }
+    })
+  })
 
   const totalSeriesPlayedRounds = mergedMapRoundTotals
     ? Object.values(mergedMapRoundTotals).reduce(
@@ -493,6 +506,9 @@ export function aggregateSeriesMatches(items = []) {
       matches: matchSnapshots,
       ...(mergedMapRoundTotals ? { mapRoundTotals: mergedMapRoundTotals } : {}),
       ...(mergedEconomyTiers ? { roundsByEconomyTier: mergedEconomyTiers } : {}),
+      ...(Object.keys(mergedCounterAgents).length > 0
+        ? { counterTeamAgents: mergedCounterAgents }
+        : {}),
     },
     snipers: mergedSnipers,
     rounds: mergedRounds,

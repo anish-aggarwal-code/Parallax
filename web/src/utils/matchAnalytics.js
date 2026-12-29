@@ -1,5 +1,7 @@
 import { ANGLE_LABELS, ANGLE_TYPES, classifyAngleAggression } from './angleClassifier.js'
+import { summarizeCounterPlayBreakdown } from './counterPlayEngine.js'
 import {
+  getCounterTeamAgents,
   resolveRoundPositionProvenance,
   resolveRoundTimingAndPhase,
 } from '../data/dataAdapter.js'
@@ -591,6 +593,11 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
   }
   const timingSummary = buildTimingSummary(rounds)
   const positionProvenance = buildPositionProvenance(rounds)
+  const counterPlaySummary = summarizeCounterPlayBreakdown(rounds)
+  const counterTeamAgents =
+    filters?.map && !isWildcardFilter(filters.map)
+      ? getCounterTeamAgents(matchData, filters.map)
+      : matchData?.meta?.counterTeamAgents || {}
 
   return {
     totalRounds: rounds.length,
@@ -608,7 +615,13 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
     timingBreakdown: timingSummary.timingBreakdown,
     windowComparison: timingSummary.windowComparison,
     positionProvenance,
+    counterPlaySummary,
+    counterTeamAgents,
   }
+}
+
+export function getCounterPlaySummary(matchData, filters = ALL_FILTERS) {
+  return summarizeCounterPlayBreakdown(getFilteredRounds(matchData, filters))
 }
 
 export function buildPositionProvenance(rounds) {

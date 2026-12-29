@@ -1,4 +1,4 @@
-import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter.js'
+import { SNIPER_WEAPON_LABELS, getCounterTeamAgents } from '../data/dataAdapter.js'
 import valorantAgents from '../data/valorantAgents.json' with { type: 'json' }
 import valorantWeapons from '../data/valorantWeapons.json' with { type: 'json' }
 import { generateTakeaways } from './generateTakeaways.js'
@@ -330,8 +330,65 @@ function getFilteredHeroDrops(rounds, fallbackRounds = []) {
     .sort((left, right) => (left.roundNumber || 0) - (right.roundNumber || 0))
 }
 
-function strategyLabel(strategyType) {
-  return normalized(strategyType) === 'exploit_weak_anchor' ? 'Weak-anchor exploit' : 'Utility deny'
+function formatCounterPlayExecution(cp) {
+  if (!cp || typeof cp !== 'object') return 'Utility deny'
+  const isMacro =
+    normalized(cp.strategyType) === 'exploit_weak_anchor' ||
+    cp.priority === 'macro_exploit'
+  if (isMacro) return '[Macro Exploit]'
+
+  const agent = cp.recommendedAgent
+  const ability = cp.recommendedAbility
+  const status = cp.abilityResolution?.status
+  const roleNeeded = cp.abilityResolution?.roleNeeded
+  const tool = agent && ability ? `${agent} · ${ability}` : null
+
+  if (cp.placementBasis === 'verified_choke') {
+    if (tool) {
+      return status === 'adapted'
+        ? `${tool} (Verified choke · Adapted)`
+        : `${tool} (Verified choke)`
+    }
+    return `${roleNeeded || 'Role required'} (Verified choke)`
+  }
+
+  if (tool) {
+    return `${tool} (Directional cue)`
+  }
+  return `${roleNeeded || 'Role required'} (Directional cue)`
+}
+
+function getCounterPlayPriorityRank(round) {
+  const cp = round?.counterPlay
+  const strat = normalized(cp?.strategyType)
+  if (cp?.priority === 'macro_exploit' || strat === 'exploit_weak_anchor') return 0
+  if (cp?.placementBasis === 'verified_choke') return 1
+  return 2
+}
+
+function sortCounterPlayGroups(groups) {
+  return [...groups].sort((left, right) => {
+    const leftRank = getCounterPlayPriorityRank(left.rounds?.[0])
+    const rightRank = getCounterPlayPriorityRank(right.rounds?.[0])
+    if (leftRank !== rightRank) return leftRank - rightRank
+    return (
+      right.rounds.length - left.rounds.length ||
+      left.callout.localeCompare(right.callout)
+    )
+  })
+}
+
+function resolveCounterCompText(matchData, mapFilter) {
+  if (mapFilter && !isWildcard(mapFilter)) {
+    const roster = getCounterTeamAgents(matchData, mapFilter)
+    return roster.length > 0 ? roster.join(', ') : null
+  }
+  const raw = matchData?.meta?.counterTeamAgents
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const parts = Object.entries(raw)
+    .filter(([, agents]) => Array.isArray(agents) && agents.length > 0)
+    .map(([mapName, agents]) => `${mapName}: ${agents.join(', ')}`)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 function formatPhaseSplit(phases, total) {
@@ -408,8 +465,8 @@ function buildRoundCounterPlayTable(rounds, sniperMap = {}) {
   const sorted = sortRounds(rounds)
   if (sorted.length === 0) return ['No rounds match the active filters.']
   return [
-    '| Round | Sniper | Weapon | Tier | Hold Site | Time | Outcome | Counter-Play |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Round | Sniper | Weapon | Tier | Hold Site | Time | Outcome | Execution | Counter-Play |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
     ...sorted.map((round) => {
       const sniperMeta = sniperMap[round.sniperId]
       const sniperText = sniperMeta
@@ -422,12 +479,13 @@ function buildRoundCounterPlayTable(rounds, sniperMap = {}) {
       const outcomeText = `${formatOutcomeLabel(round.outcome)} (${
         isScoutedTeamLoss(round) ? 'Team lost' : 'Team won'
       })`
+      const execText = formatCounterPlayExecution(round.counterPlay)
       const calloutText = round.counterPlay?.callout || '—'
       return `| R${round.roundNumber} | ${escapeMdCell(sniperText)} | ${escapeMdCell(
         weaponText,
       )} | ${escapeMdCell(tierText)} | ${escapeMdCell(siteText)} | ${timeText} | ${escapeMdCell(
         outcomeText,
-      )} | ${escapeMdCell(calloutText)} |`
+      )} | ${escapeMdCell(execText)} | ${escapeMdCell(calloutText)} |`
     }),
   ]
 }
@@ -496,7 +554,8 @@ export function buildFullSeriesMarkdown(matchData) {
       const timingSummary = getTimingSummary({ ...matchData, rounds: sectionRounds })
       const holdTendencies = getHoldTendencies(sectionRounds)
       const drops = getFilteredHeroDrops(sectionRounds)
-      const counterPlayPlan = getCounterPlayGroups(sectionRounds)
+      const counterPlayPlan = sortCounterPlayGroups(getCounterPlayGroups(sectionRounds))
+      const mapCounterComp = getCounterTeamAgents(matchData, mapName)
       const opNoun = display.opNoun
 
       sections.push(
@@ -504,6 +563,9 @@ export function buildFullSeriesMarkdown(matchData) {
         '',
         `- **Weapon Filter:** All Snipers`,
         `- **Matching Sniper Rounds:** ${sectionRounds.length} ${pluralize(sectionRounds.length, opNoun)}`,
+        ...(mapCounterComp.length > 0
+          ? [`- **Countering Comp:** ${mapCounterComp.join(', ')}`]
+          : []),
         '',
         '### Executive KPIs',
         '',
@@ -547,8 +609,9 @@ export function buildFullSeriesMarkdown(matchData) {
         sections.push('No counter-play callouts recorded on this side.', '')
       } else {
         counterPlayPlan.forEach((item) => {
+          const execLabel = formatCounterPlayExecution(item.rounds?.[0]?.counterPlay)
           sections.push(
-            `- **${strategyLabel(item.strategyType)} · ${formatCalloutSample(item, sectionRounds, 'ALL')}:** ${item.callout}`,
+            `- **${execLabel} · ${formatCalloutSample(item, sectionRounds, 'ALL')}:** ${item.callout}`,
           )
         })
         sections.push('')
@@ -604,7 +667,8 @@ export function buildMarkdownBrief(params) {
   const weaponFilter = filters?.weaponFilter || 'ALL'
   const economyTierFilter = filters?.economyTier || 'ALL'
   const holdTendencies = getHoldTendencies(rounds)
-  const counterPlayPlan = getCounterPlayGroups(rounds)
+  const counterPlayPlan = sortCounterPlayGroups(getCounterPlayGroups(rounds))
+  const counterCompText = resolveCounterCompText(matchData, filters?.map)
   const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const matchCount = getMatchCount(matchData)
@@ -659,6 +723,7 @@ export function buildMarkdownBrief(params) {
     '## Scope',
     `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}${matchCount > 1 ? ` (${matchCount}-Match Series)` : ''}`,
     `- **Map / Side:** ${mapLabel} · ${sideLabel}`,
+    `- **Countering Comp:** ${counterCompText || 'Not available in imported JSON'}`,
     `- **Weapon Filter:** ${weaponFilterLabel}`,
     `- **Economy Tier:** ${economyTierLabel}`,
     `- **Active Filters:** ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel}`,
@@ -727,8 +792,9 @@ export function buildMarkdownBrief(params) {
     lines.push('No counter-play callouts match the current filters.', '')
   } else {
     counterPlayPlan.forEach((item) => {
+      const execLabel = formatCounterPlayExecution(item.rounds?.[0]?.counterPlay)
       lines.push(
-        `- **${strategyLabel(item.strategyType)} · ${formatCalloutSample(item, rounds, weaponFilter)}:** ${item.callout}`,
+        `- **${execLabel} · ${formatCalloutSample(item, rounds, weaponFilter)}:** ${item.callout}`,
       )
     })
     lines.push('')
@@ -980,7 +1046,8 @@ export async function renderPngBriefBlob(params) {
   const weaponFilter = filters?.weaponFilter || 'ALL'
   const economyTierFilter = filters?.economyTier || 'ALL'
   const holdTendencies = getHoldTendencies(rounds)
-  const counterPlayPlan = getCounterPlayGroups(rounds)
+  const counterPlayPlan = sortCounterPlayGroups(getCounterPlayGroups(rounds))
+  const counterCompText = resolveCounterCompText(matchData, filters?.map)
   const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const opCountLabel = `${rounds.length} ${pluralize(rounds.length, opNoun).toUpperCase()}`
   const sniperMap =
@@ -1013,10 +1080,11 @@ export async function renderPngBriefBlob(params) {
 
   const seriesHeadlineTag = matchCount > 1 ? ` · ${matchCount}-Match Series` : ''
   const headline = `${opponent}${seriesHeadlineTag} · ${mapLabel} · ${sideLabel}`
+  const compScopeSuffix = counterCompText ? ` · Countering Comp: ${counterCompText}` : ''
   const scopeText = `Scope: ${weaponFilterLabel} · ${economyTierLabel} · ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel} · ${rounds.length} ${pluralize(
     rounds.length,
     opNoun,
-  )} · Source rounds: ${formatRoundRefs(sortRounds(rounds))}`
+  )}${compScopeSuffix} · Source rounds: ${formatRoundRefs(sortRounds(rounds))}`
   const sourceBadge = isSynthetic ? 'SAMPLE MATCH' : 'GRID VCT DATA'
   const weaponBadge = weaponFilterLabel.toUpperCase()
 
@@ -1139,21 +1207,28 @@ export async function renderPngBriefBlob(params) {
       ? 56
       : holdRows.reduce((total, row) => total + row.height, 0) + insightHeight
 
-  const calloutRows = counterPlayPlan.map((item) => {
-    const meta = `${strategyLabel(item.strategyType).toUpperCase()} · ${formatSample(
+  const calloutRows = counterPlayPlan.map((item, idx) => {
+    const repCp = item.rounds?.[0]?.counterPlay
+    const execTag = formatCounterPlayExecution(repCp).toUpperCase()
+    const priorityRank = getCounterPlayPriorityRank(item.rounds?.[0])
+    const isSpotlight = idx === 0 && priorityRank <= 1
+    const meta = `${execTag} · ${formatSample(
       item.rounds.length,
       rounds.length,
       opNoun,
     ).toUpperCase()} · ${formatRoundRefs(item.rounds)}`
     ctx.font = calloutMetaFont
-    const metaLines = wrapCanvasLines(ctx, meta, columnWidth - 18)
+    const metaLines = wrapCanvasLines(ctx, meta, columnWidth - 28)
     ctx.font = calloutFont
-    const textLines = wrapCanvasLines(ctx, item.callout, columnWidth - 18)
+    const textLines = wrapCanvasLines(ctx, item.callout, columnWidth - 28)
+    const contentH = metaLines.length * 16 + textLines.length * 20
     return {
       ...item,
+      priorityRank,
+      isSpotlight,
       metaLines,
       textLines,
-      height: metaLines.length * 16 + textLines.length * 20 + 18,
+      height: contentH + (isSpotlight ? 24 : 18),
     }
   })
 
@@ -1658,20 +1733,36 @@ export async function renderPngBriefBlob(params) {
     )
   } else {
     calloutRows.forEach((item) => {
-      const itemColor =
-        normalized(item.strategyType) === 'exploit_weak_anchor' ? '#FBBF24' : '#6BF0CC'
+      const isMacro = item.priorityRank === 0
+      const isVerifiedChoke = item.priorityRank === 1
+      const itemColor = isMacro ? '#FBBF24' : isVerifiedChoke ? '#5EEAD4' : '#38BDF8'
+      const boxH = item.height - 10
+      if (item.isSpotlight) {
+        drawRoundedRect(ctx, rightX, calloutY - 2, columnWidth, boxH, 6)
+        ctx.fillStyle = isMacro ? 'rgba(251, 191, 36, 0.08)' : 'rgba(94, 234, 212, 0.07)'
+        ctx.fill()
+      }
+      const padTop = item.isSpotlight ? 4 : 0
       ctx.fillStyle = itemColor
-      ctx.fillRect(rightX, calloutY + 2, 3, item.height - 14)
+      ctx.fillRect(rightX, calloutY + 2 + padTop, 3, boxH - (item.isSpotlight ? 12 : 4))
       const metaEnd = drawWrappedText(
         ctx,
         item.metaLines,
         rightX + 14,
-        calloutY + 12,
+        calloutY + 12 + padTop,
         16,
         itemColor,
         calloutMetaFont,
       )
-      drawWrappedText(ctx, item.textLines, rightX + 14, metaEnd + 4, 20, '#E7F2FF', calloutFont)
+      drawWrappedText(
+        ctx,
+        item.textLines,
+        rightX + 14,
+        metaEnd + 4,
+        20,
+        '#E7F2FF',
+        calloutFont,
+      )
       calloutY += item.height
     })
   }

@@ -251,88 +251,139 @@ function clampPanOffset(pan, zoom) {
   }
 }
 
-const UTILITY_SIGHTLINE_T = {
-  smoke: 0.60,
-  flash: 0.62,
-  recon: 0.58,
-  molly: 0.28,
-}
-
-function computeSightlineUtilityPos(
-  mapName,
-  origin,
-  target,
-  utilityType,
-  wallSegments,
-  fallbackPos,
-) {
+function computeDirectionalCuePos(mapName, origin, target, wallSegments) {
   if (
-    origin &&
-    target &&
-    Number.isFinite(origin.x) &&
-    Number.isFinite(origin.y) &&
-    Number.isFinite(target.x) &&
-    Number.isFinite(target.y)
+    !origin ||
+    !target ||
+    !Number.isFinite(origin.x) ||
+    !Number.isFinite(origin.y) ||
+    !Number.isFinite(target.x) ||
+    !Number.isFinite(target.y)
   ) {
-    const dx = target.x - origin.x
-    const dy = target.y - origin.y
-    const dist = Math.hypot(dx, dy)
-    if (dist > 0.5) {
-      const ux = dx / dist
-      const uy = dy / dist
-
-      // Position molly beside / just in front of sniper's angle, clear of ground ring & stem
-      if (utilityType === 'molly') {
-        const nx = -uy
-        const ny = ux
-        const forward = Math.min(dist * 0.30, 2.6)
-        const sideOffsets = [1.65, -1.65]
-        for (const side of sideOffsets) {
-          const cand = {
-            x: Number((origin.x + ux * forward + nx * side).toFixed(2)),
-            y: Number((origin.y + uy * forward + ny * side).toFixed(2)),
-          }
-          if (!isPointInSafeFloor(mapName, cand.x, cand.y)) continue
-          const wallChecked = raycastWallStop(origin, cand, wallSegments)
-          const candDist = Math.hypot(cand.x - origin.x, cand.y - origin.y)
-          const stopDist = Math.hypot(wallChecked.x - origin.x, wallChecked.y - origin.y)
-          if (stopDist >= candDist * 0.92) {
-            return cand
-          }
-        }
-        const aheadDist = Math.min(dist * 0.44, Math.max(dist * 0.35, 3.0))
-        const straightCand = {
-          x: Number((origin.x + ux * aheadDist).toFixed(2)),
-          y: Number((origin.y + uy * aheadDist).toFixed(2)),
-        }
-        return isPointInSafeFloor(mapName, straightCand.x, straightCand.y)
-          ? straightCand
-          : clampToPlayableFloor(mapName, straightCand, origin)
-      }
-
-      const baseT = UTILITY_SIGHTLINE_T[utilityType] ?? 0.60
-      const minDist = Math.max(0.35 * dist, 2.8)
-      let desiredDist = Math.max(dist * baseT, minDist)
-      if (dist > 4.2) {
-        desiredDist = Math.min(desiredDist, dist - 2.0)
-      } else {
-        desiredDist = Math.min(desiredDist, dist * 0.68)
-      }
-      const pt = {
-        x: Number((origin.x + ux * desiredDist).toFixed(2)),
-        y: Number((origin.y + uy * desiredDist).toFixed(2)),
-      }
-      return isPointInSafeFloor(mapName, pt.x, pt.y)
-        ? pt
-        : clampToPlayableFloor(mapName, pt, origin)
-    }
+    return null
   }
-  return fallbackPos
+  const dx = target.x - origin.x
+  const dy = target.y - origin.y
+  const dist = Math.hypot(dx, dy)
+  if (dist < 0.8) return null
+
+  const ux = dx / dist
+  const uy = dy / dist
+  const desired = Math.min(Math.max(dist * 0.52, 3.6), Math.max(dist - 1.5, dist * 0.72))
+  const pt = {
+    x: Number((origin.x + ux * desired).toFixed(2)),
+    y: Number((origin.y + uy * desired).toFixed(2)),
+  }
+  const wallChecked = raycastWallStop(origin, pt, wallSegments)
+  const cand =
+    Math.hypot(wallChecked.x - origin.x, wallChecked.y - origin.y) >= 2.4
+      ? wallChecked
+      : pt
+  return isPointInSafeFloor(mapName, cand.x, cand.y)
+    ? cand
+    : clampToPlayableFloor(mapName, cand, origin)
 }
 
-/** Layer 4/5 coplanar utility icon centered strictly at (0, 0) on the red sightline centerline (zero 3D Z drift). */
-function UtilityFloorGraphic({ utilityType, cx, cy, is3D, visible, iconScale = 1 }) {
+function projectPointOntoSegmentSvg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const lenSq = dx * dx + dy * dy
+  if (lenSq < 1e-4) return { x: px, y: py }
+  const rawT = ((px - x1) * dx + (py - y1) * dy) / lenSq
+  const t = Math.max(0.18, Math.min(0.95, rawT))
+  return {
+    x: x1 + dx * t,
+    y: y1 + dy * t,
+  }
+}
+
+function formatShortChokeLabel(anchorName) {
+  if (typeof anchorName !== 'string' || !anchorName.trim()) return 'choke'
+  return anchorName
+    .trim()
+    .replace(/\s+flush$/i, '')
+    .replace(/\s+choke$/i, '')
+    .trim()
+}
+
+function buildUtilityTooltipText(counterPlay) {
+  if (!counterPlay || typeof counterPlay !== 'object') return 'Counter utility'
+  const basis = counterPlay.placementBasis || 'directional_cue'
+  const agent = counterPlay.recommendedAgent
+  const ability = counterPlay.recommendedAbility
+  const status = counterPlay.abilityResolution?.status
+  const roleNeeded = counterPlay.abilityResolution?.roleNeeded || counterPlay.abilityResolution?.note
+  const toolText = agent && ability ? `${agent} · ${ability}` : null
+
+  if (basis === 'verified_choke') {
+    const chokeText = `Verified ${formatShortChokeLabel(counterPlay.anchorName)} choke`
+    if (status === 'adapted' && toolText) {
+      return `${toolText} · ${chokeText} (adapted)`
+    }
+    if (toolText) {
+      return `${toolText} · ${chokeText}`
+    }
+    return `${roleNeeded || 'Role required'} · ${chokeText}`
+  }
+
+  if (toolText) {
+    return `${toolText} · Directional lane cue (no flush choke)`
+  }
+  return `${roleNeeded || 'Utility clear'} · Directional lane cue (no flush choke)`
+}
+
+/** Layer 4/5 coplanar utility icon centered strictly at (0, 0) on floor / choke coordinate (zero 3D Z drift). */
+function UtilityFloorGraphic({
+  utilityType,
+  placementBasis = 'verified_choke',
+  angleDeg = 0,
+  cx,
+  cy,
+  is3D,
+  visible,
+  iconScale = 1,
+}) {
   if (!Number.isFinite(cx) || !Number.isFinite(cy) || !visible) return null
+
+  if (placementBasis === 'directional_cue') {
+    const cueColor =
+      utilityType === 'recon'
+        ? '#38BDF8'
+        : utilityType === 'molly'
+          ? '#FB923C'
+          : '#FBBF24'
+    const cueFill =
+      utilityType === 'recon'
+        ? 'rgba(56, 189, 248, 0.08)'
+        : utilityType === 'molly'
+          ? 'rgba(251, 146, 60, 0.08)'
+          : 'rgba(251, 191, 36, 0.08)'
+    return (
+      <g transform={`translate(${cx}, ${cy}) scale(${iconScale}) rotate(${angleDeg})`}>
+        <circle
+          cx="0"
+          cy="0"
+          r="9"
+          fill={cueFill}
+          stroke={cueColor}
+          strokeOpacity="0.62"
+          strokeWidth="1.05"
+          strokeDasharray="2.5 2"
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          d="M-3.8,-4.6 L1.2,0 L-3.8,4.6 M1.0,-3.8 L5.2,0 L1.0,3.8"
+          fill="none"
+          stroke={cueColor}
+          strokeOpacity="0.94"
+          strokeWidth="1.45"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
+    )
+  }
 
   const transform = `translate(${cx}, ${cy}) scale(${iconScale}) rotate(${is3D ? 45 : 0}) scale(${
     is3D ? '1.0, 1.62' : '1.0, 1.0'
@@ -528,6 +579,7 @@ export default function TacticalMapStage({
 
   const [pinHovered, setPinHovered] = useState(false)
   const [dropperHovered, setDropperHovered] = useState(false)
+  const [utilityHovered, setUtilityHovered] = useState(false)
   const [repeekHovered, setRepeekHovered] = useState(false)
   const [escapeHovered, setEscapeHovered] = useState(false)
   const [hoveredRoundKey, setHoveredRoundKey] = useState(null)
@@ -620,20 +672,33 @@ export default function TacticalMapStage({
         ? raycastWallStop(pos, rawEscapeEnd, floorWallSegments)
         : null
 
-      const strat = String(round?.counterPlay?.strategyType || '').trim().toLowerCase()
-      const utilType = normalizeUtilityType(round?.counterPlay?.utilityType)
+      const cp = round?.counterPlay || null
+      const strat = String(cp?.strategyType || '').trim().toLowerCase()
+      const placementBasis =
+        cp?.placementBasis ||
+        (strat === 'exploit_weak_anchor' ? 'macro_exploit' : rawUtilPos ? 'verified_choke' : 'directional_cue')
+      const resolvedUtilRaw =
+        cp?.abilityResolution?.recommendedType &&
+        cp.abilityResolution.recommendedType !== 'trade_swing'
+          ? cp.abilityResolution.recommendedType
+          : cp?.utilityType
+      const utilType = normalizeUtilityType(resolvedUtilRaw)
       const sightlineTarget = end || repeekPos
       const utilPos =
-        strat === 'exploit_weak_anchor'
+        placementBasis === 'macro_exploit' || strat === 'exploit_weak_anchor'
           ? rawUtilPos
-          : computeSightlineUtilityPos(
-              mapName,
-              pos,
-              sightlineTarget,
-              utilType,
-              floorWallSegments,
-              rawUtilPos,
+          : placementBasis === 'verified_choke' && rawUtilPos
+            ? rawUtilPos
+            : computeDirectionalCuePos(mapName, pos, sightlineTarget, floorWallSegments)
+      const utilAngleDeg =
+        pos && sightlineTarget
+          ? Number(
+              (
+                (Math.atan2(sightlineTarget.y - pos.y, sightlineTarget.x - pos.x) * 180) /
+                Math.PI
+              ).toFixed(1),
             )
+          : 0
 
       return {
         raw: round,
@@ -645,6 +710,9 @@ export default function TacticalMapStage({
         holdDurationMeasured: provenance.holdDurationMeasured,
         end,
         utilPos,
+        placementBasis,
+        utilType,
+        utilAngleDeg,
         repeekPos,
         dropperPos,
         escapeEnd,
@@ -728,7 +796,13 @@ export default function TacticalMapStage({
   const counterPlay = selectedRound?.counterPlay || null
   const isExploitWeakAnchor =
     String(counterPlay?.strategyType || '').trim().toLowerCase() === 'exploit_weak_anchor'
-  const utilityType = normalizeUtilityType(counterPlay?.utilityType)
+  const activePlacementBasis =
+    selectedEntry?.placementBasis ||
+    counterPlay?.placementBasis ||
+    (isExploitWeakAnchor ? 'macro_exploit' : 'directional_cue')
+  const utilityType = selectedEntry?.utilType || normalizeUtilityType(counterPlay?.utilityType)
+  const utilityAngleDeg = selectedEntry?.utilAngleDeg || 0
+  const utilityTooltipText = buildUtilityTooltipText(counterPlay)
 
   const activePos = selectedEntry?.pos || null
   const activeEnd = selectedEntry?.end || null
@@ -760,11 +834,23 @@ export default function TacticalMapStage({
   const hasSmokeCutoff =
     isCounterUtilityVisible &&
     !isExploitWeakAnchor &&
+    activePlacementBasis === 'verified_choke' &&
     utilityType === 'smoke' &&
     showUtility &&
     Boolean(activeUtilPos) &&
     Boolean(activePos) &&
     Boolean(activeEnd)
+
+  const activeSmokeIntercept = hasSmokeCutoff
+    ? projectPointOntoSegmentSvg(
+        activeUtilPos.x * 10,
+        activeUtilPos.y * 10,
+        activePos.x * 10,
+        activePos.y * 10,
+        activeEnd.x * 10,
+        activeEnd.y * 10,
+      )
+    : null
 
   const repeekActiveStart = Math.max(0, (Number.isFinite(contactTimeSec) ? contactTimeSec : 12) - 2)
   const isRepeekActive = Boolean(activeRepeekPos) && timelineTime >= repeekActiveStart
@@ -1076,8 +1162,8 @@ export default function TacticalMapStage({
                 {!isAllHolds && hasSightline && activePos && activeEnd && (() => {
                   const sx1 = activePos.x * 10
                   const sy1 = activePos.y * 10
-                  const tx = hasSmokeCutoff ? activeUtilPos.x * 10 : activeEnd.x * 10
-                  const ty = hasSmokeCutoff ? activeUtilPos.y * 10 : activeEnd.y * 10
+                  const tx = activeSmokeIntercept ? activeSmokeIntercept.x : activeEnd.x * 10
+                  const ty = activeSmokeIntercept ? activeSmokeIntercept.y : activeEnd.y * 10
                   return (
                     <>
                       <linearGradient
@@ -1368,9 +1454,9 @@ export default function TacticalMapStage({
                   const endX = activeEnd.x * 10
                   const endY = activeEnd.y * 10
 
-                  if (hasSmokeCutoff) {
-                    const sx = activeUtilPos.x * 10
-                    const sy = activeUtilPos.y * 10
+                  if (hasSmokeCutoff && activeSmokeIntercept) {
+                    const sx = activeSmokeIntercept.x
+                    const sy = activeSmokeIntercept.y
                     const activeCone = computeWallClippedVisibilityPolygon(
                       x1,
                       y1,
@@ -1513,10 +1599,12 @@ export default function TacticalMapStage({
                   </g>
                 )}
 
-                {/* 5. Compact Translucent Counter-Utility Icon rendered above cones/reticle & below sniper ground ring */}
+                {/* 5. Compact Translucent Counter-Utility Icon (flush curated choke or directional lane cue) */}
                 {showUtility && (
                   <UtilityFloorGraphic
                     utilityType={utilityType}
+                    placementBasis={activePlacementBasis}
+                    angleDeg={utilityAngleDeg}
                     cx={activeUtilPos.x * 10}
                     cy={activeUtilPos.y * 10}
                     is3D={effectiveIs3D}
@@ -1662,6 +1750,52 @@ export default function TacticalMapStage({
                 })()}
               </g>
             </svg>
+
+            {/* Interactive Hover Target for Curated Choke Utility / Directional Lane Cue */}
+            {showUtility && activeUtilPos && (() => {
+              const utilEdgeTransform =
+                activeUtilPos.x < 18
+                  ? 'translateX(-10%)'
+                  : activeUtilPos.x > 82
+                    ? 'translateX(-90%)'
+                    : 'translateX(-50%)'
+              const borderTint =
+                activePlacementBasis === 'verified_choke' && utilityType === 'smoke'
+                  ? 'border-[#5EEAD4]/40'
+                  : 'border-[#FBBF24]/40'
+              return (
+                <div
+                  className="absolute z-20 w-0 h-0"
+                  style={{
+                    left: `${activeUtilPos.x}%`,
+                    top: `${activeUtilPos.y}%`,
+                    transform: 'translateZ(2px)',
+                    transformStyle: 'preserve-3d',
+                  }}
+                >
+                  <div
+                    onMouseEnter={() => setUtilityHovered(true)}
+                    onMouseLeave={() => setUtilityHovered(false)}
+                    aria-label={utilityTooltipText}
+                    className="pointer-events-auto absolute left-0 top-0 w-7 h-7 cursor-default"
+                    style={{
+                      transform: `translate(-50%, -50%) ${billboardTransform} scale(${iconScale})`,
+                      transition: 'transform 500ms ease',
+                    }}
+                  >
+                    {utilityHovered && (
+                      <div
+                        role="tooltip"
+                        className={`pointer-events-none absolute bottom-8 left-1/2 px-2.5 py-1 rounded bg-[#081A2D]/95 border ${borderTint} text-[11px] font-medium text-white whitespace-nowrap shadow-xl tabular-nums z-40`}
+                        style={{ transform: utilEdgeTransform }}
+                      >
+                        {utilityTooltipText}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
 
             {/* Interactive Hover Target for Floor Contact Reticle (shows tooltip cleanly) */}
             {!isAllHolds && activeRepeekPos && (() => {
@@ -2334,7 +2468,27 @@ export default function TacticalMapStage({
                   : 'opacity-45 text-slate-500 line-through hover:opacity-80'
             }`}
           >
-            {utilityType === 'flash' ? (
+            {activePlacementBasis === 'directional_cue' && !isExploitWeakAnchor ? (
+              <svg viewBox="0 0 14 14" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                <circle
+                  cx="7"
+                  cy="7"
+                  r="5.2"
+                  fill="rgba(251,191,36,0.1)"
+                  stroke="#FBBF24"
+                  strokeWidth="1"
+                  strokeDasharray="2 1.5"
+                />
+                <path
+                  d="M4.3,4.3 L7.2,7 L4.3,9.7 M7.3,4.8 L9.8,7 L7.3,9.2"
+                  fill="none"
+                  stroke="#FBBF24"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : utilityType === 'flash' ? (
               <svg viewBox="0 0 14 14" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
                 <circle cx="7" cy="7" r="5.5" fill="rgba(251,191,36,0.18)" stroke="#FBBF24" strokeWidth="1" />
                 <path
