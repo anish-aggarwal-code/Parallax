@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  AlertCircle,
   ArrowDown,
   ArrowRight,
   ChevronDown,
@@ -8,8 +9,10 @@ import {
   Cloud,
   Crosshair,
   Flame,
+  Layers,
   Pause,
   Play,
+  Plus,
   Radar,
   Share,
   Shield,
@@ -17,6 +20,8 @@ import {
   SlidersHorizontal,
   Swords,
   Upload,
+  UploadCloud,
+  X,
   Zap,
 } from 'lucide-react'
 import ExportBriefModal from '../components/ExportBriefModal'
@@ -30,10 +35,17 @@ import {
   CANONICAL_ECONOMY_TIERS,
   CANONICAL_SNIPER_WEAPONS,
   SNIPER_WEAPON_LABELS,
+  importMatchFiles,
+  saveLastImportedMatch,
 } from '../data/dataAdapter'
 import valorantAgents from '../data/valorantAgents.json'
 import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
+import {
+  aggregateSeriesMatches,
+  appendMatchesToSeries,
+  areSameScoutedTeam,
+} from '../utils/seriesAggregator'
 import {
   countUniqueRounds,
   formatSample,
@@ -148,7 +160,12 @@ function resolveCounterPlayDisplay(counterPlay) {
   }
 }
 
-export default function TacticalBoardPage({ payload, onReturnToImport, onTrySample }) {
+export default function TacticalBoardPage({
+  payload,
+  onReturnToImport,
+  onTrySample,
+  onSeriesPayload,
+}) {
   const matchData = payload?.data
   const availableMaps = useMemo(() => {
     const metaMaps = Array.isArray(matchData?.meta?.maps) ? matchData.meta.maps : []
@@ -177,8 +194,12 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const [is3D, setIs3D] = useState(true)
 
   const [filtersOpen, setFiltersOpen] = useState(false)
+  const [importMenuOpen, setImportMenuOpen] = useState(false)
+  const [importError, setImportError] = useState(null)
+  const [isDraggingSeries, setIsDraggingSeries] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
+  const [hoveredMilestoneKey, setHoveredMilestoneKey] = useState(null)
 
   // Timeline playback state (keyed by active round so round switches start cleanly at utilityTimeSec)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -186,6 +207,10 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
   const [timelineState, setTimelineState] = useState({ roundKey: null, time: 0 })
 
   const filtersRef = useRef(null)
+  const importMenuRef = useRef(null)
+  const seriesFileInputRef = useRef(null)
+  const importModeRef = useRef('append')
+  const seriesDragDepthRef = useRef(0)
   const scrubberRef = useRef(null)
   const draggingRef = useRef(false)
 
@@ -389,16 +414,20 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     return () => cancelAnimationFrame(rafId)
   }, [isPlaying, speedIndex, selectedRound, activeRoundKey, defaultStartTime, timeline.durationSec])
 
-  // Close filters popover on outside click / Escape
+  // Close filters & import menus on outside click / Escape
   useEffect(() => {
     const onDocClick = (e) => {
       if (filtersOpen && filtersRef.current && !filtersRef.current.contains(e.target)) {
         setFiltersOpen(false)
       }
+      if (importMenuOpen && importMenuRef.current && !importMenuRef.current.contains(e.target)) {
+        setImportMenuOpen(false)
+      }
     }
     const onKeyDown = (e) => {
       if (e.key === 'Escape') {
         setFiltersOpen(false)
+        setImportMenuOpen(false)
       }
     }
     document.addEventListener('click', onDocClick)
@@ -407,7 +436,88 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
       document.removeEventListener('click', onDocClick)
       document.removeEventListener('keydown', onKeyDown)
     }
-  }, [filtersOpen])
+  }, [filtersOpen, importMenuOpen])
+
+  const handleSeriesFilesSelected = useCallback(
+    async (inputFiles, mode = 'auto') => {
+      const list = Array.from(inputFiles || []).filter(Boolean)
+      if (list.length === 0) return
+
+      setImportMenuOpen(false)
+      setImportError(null)
+      const res = await importMatchFiles(list)
+      if (!res.ok) {
+        setImportError({ title: res.title, detail: res.detail })
+        return
+      }
+
+      const currentIsSample = Boolean(payload?.data?.meta?.isSynthetic)
+      const currentTeam = payload?.data?.meta?.opponentTeam || ''
+      const matchesSameTeam =
+        !currentIsSample &&
+        res.payloads.every((p) => areSameScoutedTeam(currentTeam, p.data?.meta?.opponentTeam))
+
+      const shouldAppend =
+        mode === 'append' || (mode === 'auto' && list.length === 1 && matchesSameTeam)
+
+      const merged = shouldAppend
+        ? appendMatchesToSeries(payload, res.payloads)
+        : aggregateSeriesMatches(res.payloads)
+
+      if (!merged.payload) {
+        setImportError({
+          title: 'Unable to load match files',
+          detail: 'No valid sniper match records were found in the selected files.',
+        })
+        return
+      }
+
+      saveLastImportedMatch(merged.payload)
+      onSeriesPayload?.(merged.payload)
+    },
+    [payload, onSeriesPayload],
+  )
+
+  // Drag-and-drop multi-file support directly on the Tactical Board
+  useEffect(() => {
+    const hasFiles = (e) =>
+      Boolean(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'))
+
+    const onDragEnter = (e) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      seriesDragDepthRef.current += 1
+      setIsDraggingSeries(true)
+    }
+    const onDragOver = (e) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+    }
+    const onDragLeave = (e) => {
+      if (!hasFiles(e)) return
+      seriesDragDepthRef.current = Math.max(0, seriesDragDepthRef.current - 1)
+      if (seriesDragDepthRef.current === 0) setIsDraggingSeries(false)
+    }
+    const onDrop = (e) => {
+      if (!hasFiles(e)) return
+      e.preventDefault()
+      seriesDragDepthRef.current = 0
+      setIsDraggingSeries(false)
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length > 0) handleSeriesFilesSelected(files, 'auto')
+    }
+
+    window.addEventListener('dragenter', onDragEnter)
+    window.addEventListener('dragover', onDragOver)
+    window.addEventListener('dragleave', onDragLeave)
+    window.addEventListener('drop', onDrop)
+    return () => {
+      window.removeEventListener('dragenter', onDragEnter)
+      window.removeEventListener('dragover', onDragOver)
+      window.removeEventListener('dragleave', onDragLeave)
+      window.removeEventListener('drop', onDrop)
+    }
+  }, [handleSeriesFilesSelected])
 
   const activeCounterPlay = useMemo(
     () => getActiveCounterPlay(scopedMatchData, analyticsFilters, selectedRound),
@@ -418,7 +528,13 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
     [activeCounterPlay],
   )
 
-  const mapMeta = valorantMaps[selectedMap] || valorantMaps.Pearl
+  const mapMeta = useMemo(() => {
+    if (!selectedMap) return valorantMaps.Pearl || null
+    if (valorantMaps[selectedMap]) return valorantMaps[selectedMap]
+    const needle = norm(selectedMap)
+    const entry = Object.entries(valorantMaps).find(([name]) => norm(name) === needle)
+    return entry ? entry[1] : null
+  }, [selectedMap])
   const hasZeroMatches = filteredRounds.length === 0
 
   const handleSelectRound = useCallback((round, jumpToUtility = true) => {
@@ -663,11 +779,18 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
 
   const opponentTeam = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
+  const matchCount =
+    Number.isInteger(matchData?.meta?.matchCount) && matchData.meta.matchCount > 0
+      ? matchData.meta.matchCount
+      : Array.isArray(matchData?.meta?.matches) && matchData.meta.matches.length > 0
+        ? matchData.meta.matches.length
+        : 1
   const selectedSniper = selectedRound ? sniperMap[selectedRound.sniperId] : null
   const activeWeapon = selectedRound ? getRoundSniperWeapon(selectedRound) : 'operator'
   const activeWeaponLabel = SNIPER_WEAPON_LABELS[activeWeapon] || 'Operator'
   const activeEconomyTier = selectedRound ? getRoundEconomyTier(selectedRound) : 'full_buy'
   const activeEconomyTierLabel = ECONOMY_TIER_LABELS[activeEconomyTier] || 'Full Buy'
+  const activeEscapeLabel = selectedRound?.escapeProfile?.label || null
   const scopedFilterLabel =
     selectedWeapon === 'ALL' ? 'Sniper' : SNIPER_WEAPON_LABELS[selectedWeapon] || 'Sniper'
   const activeSniperFilter = selectedSniperId === 'ALL' ? null : sniperMap[selectedSniperId]
@@ -759,6 +882,11 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                 <span className="text-sm sm:text-base font-bold text-white truncate">
                   {opponentTeam}
                 </span>
+                {matchCount > 1 && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#5EEAD4]/10 border border-[#5EEAD4]/25 text-[10px] font-semibold tracking-wider text-[#5EEAD4] uppercase whitespace-nowrap tabular-nums">
+                    {`${matchCount}-Match Series`}
+                  </span>
+                )}
                 {isSynthetic && (
                   <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 text-[10px] font-semibold tracking-wider text-[#96C4FE] uppercase whitespace-nowrap tabular-nums">
                     Sample Data
@@ -768,14 +896,97 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
             </div>
 
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-              <button
-                type="button"
-                onClick={onReturnToImport}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium text-[#D3E4F8] hover:text-[#6BF0CC] transition-colors cursor-pointer"
-              >
-                <span className="hidden sm:inline">Import match</span>
-                <Upload className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <div ref={importMenuRef} className="relative">
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={importMenuOpen}
+                  onClick={() => {
+                    setFiltersOpen(false)
+                    setImportMenuOpen((prev) => !prev)
+                  }}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium text-[#D3E4F8] hover:text-[#6BF0CC] transition-colors cursor-pointer"
+                >
+                  <span className="hidden sm:inline">Import match</span>
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                </button>
+
+                {importMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Match and series upload options"
+                    className="absolute right-0 top-full mt-2 w-64 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-[#8AB8F1]/25 shadow-2xl p-1.5 z-50 flex flex-col gap-1"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        importModeRef.current = 'append'
+                        setImportMenuOpen(false)
+                        seriesFileInputRef.current?.click()
+                      }}
+                      className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="flex flex-col min-w-0">
+                        <span>Add match to series</span>
+                        <span className="text-[11px] text-[#8FA5BA] font-normal">
+                          Append 1+ .json maps cleanly
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        importModeRef.current = 'replace'
+                        setImportMenuOpen(false)
+                        seriesFileInputRef.current?.click()
+                      }}
+                      className="w-full flex items-start gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
+                    >
+                      <Layers className="w-4 h-4 text-[#8AB8F1] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span className="flex flex-col min-w-0">
+                        <span>Import new match(es)</span>
+                        <span className="text-[11px] text-[#8FA5BA] font-normal">
+                          Select 1 or multiple .json files
+                        </span>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setImportMenuOpen(false)
+                        onReturnToImport?.()
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-xs sm:text-sm font-medium text-[#9FB2C5] hover:text-white hover:bg-[#133252] transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>Return to landing screen</span>
+                    </button>
+                  </div>
+                )}
+
+                <input
+                  ref={seriesFileInputRef}
+                  type="file"
+                  accept=".json,.jsonl,application/json"
+                  multiple
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || [])
+                    if (files.length > 0) {
+                      handleSeriesFilesSelected(files, importModeRef.current)
+                    }
+                    e.target.value = ''
+                  }}
+                />
+              </div>
 
               <button
                 type="button"
@@ -1327,6 +1538,9 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                       </div>
                       <span className="text-[11px] text-[#8EA4BE] leading-tight">
                         Dropped {selectedRound.heroDrop.droppedWeapon || activeWeaponLabel}
+                        {activeEscapeLabel && (
+                          <span className="text-[#CBD5E1]"> · {activeEscapeLabel}</span>
+                        )}
                       </span>
                     </div>
 
@@ -1390,6 +1604,14 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                         ·
                       </span>
                       <span>{formatOutcomeLabel(selectedRound.outcome)}</span>
+                      {activeEscapeLabel && (
+                        <>
+                          <span aria-hidden="true" className="text-white/25 mx-1.5">
+                            ·
+                          </span>
+                          <span className="text-[#CBD5E1]">{activeEscapeLabel}</span>
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>
@@ -1533,31 +1755,121 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
                     className="h-full bg-[#F87171] rounded-full"
                     style={{ width: `${progressPct}%` }}
                   />
-                  {/* Event Tick Marks */}
-                  {timeline.events.map((ev) => {
-                    const pct =
-                      timeline.durationSec > 0
-                        ? Math.max(0, Math.min(100, (ev.timeSec / timeline.durationSec) * 100))
-                        : 0
-                    return (
-                      <span
-                        key={`${ev.type}-${ev.timeSec}`}
-                        title={`${ev.type} (${formatClock(ev.timeSec)})`}
-                        className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[1.5px] h-2.5 ${
-                          ev.type === 'utility'
-                            ? 'bg-[#6BF0CC]/85'
-                            : ev.type === 'contact'
-                              ? 'bg-[#F87171]/85'
-                              : 'bg-[#9FB2C5]/60'
-                        }`}
-                        style={{ left: `${pct}%` }}
-                      />
-                    )
-                  })}
+                  {/* Multi-Phase Interactive Event Milestones */}
+                  {timeline.events
+                    .filter((ev) => ev.type !== 'setup')
+                    .map((ev, idx) => {
+                      const pct =
+                        timeline.durationSec > 0
+                          ? Math.max(0, Math.min(100, (ev.timeSec / timeline.durationSec) * 100))
+                          : 0
+                      const milestoneKey = `${ev.type}-${ev.timeSec}-${idx}`
+                      const isHovered = hoveredMilestoneKey === milestoneKey
+                      const utilNameMap = {
+                        smoke: 'Smoke',
+                        flash: 'Flash',
+                        recon: 'Recon',
+                        molly: 'Molly',
+                      }
+                      const utilName =
+                        utilNameMap[norm(ev.utilityType)] || 'Counter Utility'
+                      const zoneShort = selectedRound?.targetArea
+                        ? selectedRound.targetArea.split('/')[0].trim()
+                        : ''
+                      const milestoneText =
+                        ev.type === 'utility'
+                          ? `${utilName}${zoneShort ? ` ${zoneShort}` : ''}`
+                          : ev.type === 'contact'
+                            ? 'First Contact'
+                            : ev.type === 'escape'
+                              ? ev.label || 'Escape'
+                              : ev.label || 'Sniper Eliminated'
+                      const fullTooltip = `${formatClock(ev.timeSec)} · ${milestoneText}`
+                      const edgeAlign =
+                        pct < 12
+                          ? 'translate-x-0 left-0'
+                          : pct > 88
+                            ? '-translate-x-full left-full'
+                            : '-translate-x-1/2 left-1/2'
+
+                      return (
+                        <div
+                          key={milestoneKey}
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-10"
+                          style={{ left: `${pct}%` }}
+                        >
+                          <button
+                            type="button"
+                            onPointerDown={(e) => {
+                              e.stopPropagation()
+                            }}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setIsPlaying(false)
+                              setCurrentTime(ev.timeSec)
+                            }}
+                            onMouseEnter={() => setHoveredMilestoneKey(milestoneKey)}
+                            onMouseLeave={() =>
+                              setHoveredMilestoneKey((prev) =>
+                                prev === milestoneKey ? null : prev,
+                              )
+                            }
+                            onFocus={() => setHoveredMilestoneKey(milestoneKey)}
+                            onBlur={() =>
+                              setHoveredMilestoneKey((prev) =>
+                                prev === milestoneKey ? null : prev,
+                              )
+                            }
+                            aria-label={`Jump to ${fullTooltip}`}
+                            className="relative w-5 h-5 flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-[#5EEAD4] rounded-full"
+                          >
+                            {ev.type === 'utility' && (
+                              <span
+                                aria-hidden="true"
+                                className="w-2 h-2 rounded-full bg-[#38BDF8] ring-2 ring-[#041120] transition-transform"
+                                style={{ transform: isHovered ? 'scale(1.3)' : 'scale(1)' }}
+                              />
+                            )}
+                            {ev.type === 'contact' && (
+                              <span
+                                aria-hidden="true"
+                                className="w-[2px] h-3 rounded-full bg-[#F87171] transition-transform"
+                                style={{ transform: isHovered ? 'scaleY(1.25)' : 'scale(1)' }}
+                              />
+                            )}
+                            {ev.type === 'escape' && (
+                              <span
+                                aria-hidden="true"
+                                className="w-2 h-2 rounded-full bg-[#A78BFA] ring-2 ring-[#041120] transition-transform"
+                                style={{ transform: isHovered ? 'scale(1.3)' : 'scale(1)' }}
+                              />
+                            )}
+                            {ev.type === 'elimination' && (
+                              <span
+                                aria-hidden="true"
+                                className="w-2.5 h-2.5 flex items-center justify-center text-[10px] font-bold leading-none text-[#F87171] transition-transform"
+                                style={{ transform: isHovered ? 'scale(1.25)' : 'scale(1)' }}
+                              >
+                                ×
+                              </span>
+                            )}
+                          </button>
+
+                          {isHovered && (
+                            <div
+                              role="tooltip"
+                              className={`pointer-events-none absolute bottom-6 ${edgeAlign} px-2 py-0.5 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl z-30`}
+                            >
+                              {fullTooltip}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
                   {/* White Thumb Dot */}
                   <span
                     aria-hidden="true"
-                    className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
+                    className="pointer-events-none z-20 absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
                     style={{ left: `${progressPct}%` }}
                   />
                 </div>
@@ -1669,6 +1981,48 @@ export default function TacticalBoardPage({ payload, onReturnToImport, onTrySamp
           onOpenExport={() => setExportOpen(true)}
         />
       </div>
+
+      {/* Non-destructive import validation banner when adding/dropping invalid files */}
+      {importError && (
+        <div
+          role="alert"
+          className="fixed top-14 right-5 z-50 max-w-md rounded-xl bg-[#4F161D]/95 backdrop-blur-md border border-[#FF6B6B]/45 px-4 py-3 pr-10 text-left shadow-2xl"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#FFB4AB] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="flex flex-col gap-0.5">
+              <p className="text-xs font-semibold text-[#FFE2DF]">{importError.title}</p>
+              <p className="text-[11px] text-[#FFDAD6]/90 leading-snug">{importError.detail}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setImportError(null)}
+            aria-label="Dismiss import error"
+            className="absolute top-2 right-2 w-6 h-6 inline-flex items-center justify-center rounded text-[#FFDAD6] hover:text-white hover:bg-white/10 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Full-Viewport Series Drag-and-Drop Overlay */}
+      {isDraggingSeries && (
+        <div
+          aria-live="polite"
+          className="fixed inset-0 z-[60] bg-[#020D1F]/85 backdrop-blur-sm p-3 pointer-events-none"
+        >
+          <div className="h-full w-full rounded-2xl border-2 border-dashed border-[#6EF2C1] shadow-[inset_0_0_60px_rgba(110,242,193,0.14)] flex flex-col items-center justify-center text-center gap-3 px-6">
+            <UploadCloud className="w-10 h-10 text-[#6EF2C1]" aria-hidden="true" />
+            <p className="font-display text-2xl font-bold text-white">
+              Drop match or series JSON files to scout locally
+            </p>
+            <p className="text-xs sm:text-sm text-[#B4C6D8]">
+              Supports adding maps to the current team or loading a new multi-map series
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Export Coach Brief Modal (Page 5 port) */}
       <ExportBriefModal

@@ -856,6 +856,8 @@ def _new_round(
         "economy_tier": None,
         "contacts": {},
         "first_contact_positions": {},
+        "post_contact_positions": {},
+        "ability_events": defaultdict(list),
         "kills": [],
         "hero_drops": {},
         "economy_start": {},
@@ -958,7 +960,16 @@ def _apply_event(
 
     if event_type == "player-used-ability" and actor_id:
         actor_player = round_data["players"].get(actor_id, {})
+        ab_time = _time_seconds(round_data, round_data.get("clock"), at)
         for ab_name, ab_slot in _abilities_from_event(event, actor_id, supplement):
+            if ab_name:
+                round_data["ability_events"][actor_id].append(
+                    {
+                        "name": str(ab_name).casefold(),
+                        "slot": str(ab_slot or "").casefold(),
+                        "time_sec": ab_time,
+                    }
+                )
             if ab_name and "headhunter" in ab_name.casefold():
                 continue
             is_chamber_ult = (
@@ -1024,6 +1035,29 @@ def _apply_event(
                             at,
                             _time_seconds(round_data, round_data.get("clock"), at),
                         )
+
+    if round_data["contacts"]:
+        ev_time = _time_seconds(round_data, round_data.get("clock"), at)
+        for tracked_id, contact_info in round_data["contacts"].items():
+            if contact_info["time_sec"] <= ev_time <= contact_info["time_sec"] + 5.0:
+                live_pos = _position_for(round_data, tracked_id)
+                if live_pos:
+                    prev_entry = round_data["post_contact_positions"].get(tracked_id)
+                    c_pos = contact_info.get("position")
+                    moved = (
+                        math.hypot(
+                            float(live_pos.get("x", 0)) - float(c_pos.get("x", 0)),
+                            float(live_pos.get("y", 0)) - float(c_pos.get("y", 0)),
+                        )
+                        if isinstance(c_pos, dict)
+                        else 0.0
+                    )
+                    if prev_entry is None or moved >= prev_entry.get("raw_dist", 0.0):
+                        round_data["post_contact_positions"][tracked_id] = {
+                            "time_sec": ev_time,
+                            "pos": dict(live_pos),
+                            "raw_dist": moved,
+                        }
 
 
 def _round_outcome(round_data: dict[str, Any], sniper_id: str, opponent_id: str | None) -> str:
@@ -1174,6 +1208,113 @@ def _canonical_side(side: Any) -> str:
     return "defense"
 
 
+def _derive_escape_profile(
+    round_data: dict[str, Any],
+    sniper_id: str,
+    sniper: dict[str, Any],
+    outcome: str,
+    time_sec: float,
+    position: dict[str, float],
+    sightline_end: dict[str, float],
+    maps_data: dict[str, Any],
+) -> dict[str, Any]:
+    victim_kill = next(
+        (
+            kill
+            for kill in round_data.get("kills", ())
+            if kill.get("victim_id") == sniper_id
+            and kill.get("time_sec", 0.0) >= time_sec - 0.5
+        ),
+        None,
+    )
+    if (
+        victim_kill is not None
+        and victim_kill["time_sec"] - time_sec <= 3.0
+    ) or outcome in ("death", "trade"):
+        death_t = (
+            victim_kill["time_sec"]
+            if victim_kill is not None
+            else round(time_sec + 1.5, 1)
+        )
+        return {
+            "type": "traded_death",
+            "label": "Traded / Eliminated",
+            "timeSec": round(float(death_t), 1),
+            "endPos": None,
+        }
+
+    post_entry = round_data.get("post_contact_positions", {}).get(sniper_id)
+    end_pos = None
+    disp = 0.0
+    if post_entry and isinstance(post_entry.get("pos"), dict):
+        end_pos = project_position(post_entry["pos"], round_data["map"], maps_data)
+        disp = math.hypot(
+            end_pos["x"] - position["x"],
+            end_pos["y"] - position["y"],
+        )
+
+    agent = str(sniper.get("agent") or "").strip().casefold()
+    near_abs = [
+        ab
+        for ab in round_data.get("ability_events", {}).get(sniper_id, ())
+        if time_sec - 0.5 <= ab.get("time_sec", -999) <= time_sec + 3.5
+    ]
+    used_tailwind = any(
+        "tailwind" in ab.get("name", "")
+        or "dash" in ab.get("name", "")
+        or (agent == "jett" and ab.get("slot") in ("ability1", "dash", "e"))
+        for ab in near_abs
+    )
+    used_rendezvous = any(
+        "rendezvous" in ab.get("name", "")
+        or "teleport" in ab.get("name", "")
+        or (agent == "chamber" and ab.get("slot") in ("ability2", "teleport", "e"))
+        for ab in near_abs
+    )
+
+    if agent == "jett" and (used_tailwind or disp >= 3.5 or outcome == "kill"):
+        escape_t = post_entry["time_sec"] if post_entry else time_sec + 1.8
+        return {
+            "type": "dash",
+            "label": "Tailwind Dash",
+            "timeSec": round(float(escape_t), 1),
+            "endPos": end_pos if (end_pos and disp >= 2.0) else None,
+        }
+
+    if agent == "chamber" and (used_rendezvous or disp >= 3.5 or outcome == "kill"):
+        escape_t = post_entry["time_sec"] if post_entry else time_sec + 1.6
+        return {
+            "type": "teleport",
+            "label": "Rendezvous TP",
+            "timeSec": round(float(escape_t), 1),
+            "endPos": end_pos if (end_pos and disp >= 2.0) else None,
+        }
+
+    if post_entry and end_pos and disp >= 3.0:
+        dx = sightline_end["x"] - position["x"]
+        dy = sightline_end["y"] - position["y"]
+        slen = math.hypot(dx, dy)
+        vx = end_pos["x"] - position["x"]
+        vy = end_pos["y"] - position["y"]
+        backward = (
+            (vx * (-dx / slen) + vy * (-dy / slen)) >= 1.5 if slen > 0.5 else True
+        )
+        if backward:
+            return {
+                "type": "reposition",
+                "label": "Dry Fall-Back",
+                "timeSec": round(float(post_entry["time_sec"]), 1),
+                "endPos": end_pos,
+            }
+
+    return {
+        "type": "held_angle",
+        "label": "Held Angle",
+        "timeSec": round(float(time_sec + 2.0), 1),
+        "endPos": None,
+    }
+
+
 def _phase_for_time(time_sec: float, plant_time_sec: float | None = None) -> str:
     if plant_time_sec is not None and time_sec >= plant_time_sec:
         return "post-plant"
@@ -1270,6 +1411,16 @@ def _build_round_row(
     )
     phase = _phase_for_time(time_sec, round_data.get("plant_time_sec"))
     kills = sum(kill["killer_id"] == sniper_id for kill in round_data["kills"])
+    escape_profile = _derive_escape_profile(
+        round_data,
+        sniper_id,
+        sniper,
+        outcome,
+        time_sec,
+        position,
+        sightline_end,
+        maps_data,
+    )
     return {
         "roundNumber": round_data["round_number"],
         "sniperId": sniper_id,
@@ -1291,6 +1442,7 @@ def _build_round_row(
             f"{sniper.get('name') or f'The {weapon_label} holder'} held {target_area} "
             f"on {str(sniper.get('side') or 'defender').casefold()} side."
         ),
+        "escapeProfile": escape_profile,
         "heroDrop": hero_drop,
     }
 

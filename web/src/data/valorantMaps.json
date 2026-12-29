@@ -2051,5 +2051,179 @@
         "y": 40.6
       }
     ]
+  },
+  "Corrode": {
+    "image": "/maps/corrode.png",
+    "transform": {
+      "xMultiplier": 7e-05,
+      "yMultiplier": -7e-05,
+      "xScalarToAdd": 0.526158,
+      "yScalarToAdd": 0.5
+    },
+    "callouts": [
+      {
+        "regionName": "Crane",
+        "superRegionName": "A",
+        "x": 24.3,
+        "y": 20.35
+      },
+      {
+        "regionName": "Elbow",
+        "superRegionName": "A",
+        "x": 38.09,
+        "y": 10.92
+      },
+      {
+        "regionName": "Link",
+        "superRegionName": "A",
+        "x": 45.27,
+        "y": 37.52
+      },
+      {
+        "regionName": "Lobby",
+        "superRegionName": "A",
+        "x": 70.82,
+        "y": 19.67
+      },
+      {
+        "regionName": "Main",
+        "superRegionName": "A",
+        "x": 61.19,
+        "y": 8.47
+      },
+      {
+        "regionName": "Pocket",
+        "superRegionName": "A",
+        "x": 47.02,
+        "y": 10.92
+      },
+      {
+        "regionName": "Site",
+        "superRegionName": "A",
+        "x": 39.84,
+        "y": 25.79
+      },
+      {
+        "regionName": "Spawn",
+        "superRegionName": "Attacker Side",
+        "x": 92.34,
+        "y": 50.18
+      },
+      {
+        "regionName": "Yard",
+        "superRegionName": "A",
+        "x": 47.02,
+        "y": 19.67
+      },
+      {
+        "regionName": "Arch",
+        "superRegionName": "B",
+        "x": 21.82,
+        "y": 71.69
+      },
+      {
+        "regionName": "Elbow",
+        "superRegionName": "B",
+        "x": 32.14,
+        "y": 89.14
+      },
+      {
+        "regionName": "Link",
+        "superRegionName": "B",
+        "x": 39.84,
+        "y": 59.04
+      },
+      {
+        "regionName": "Lobby",
+        "superRegionName": "B",
+        "x": 72.04,
+        "y": 61.67
+      },
+      {
+        "regionName": "Main",
+        "superRegionName": "B",
+        "x": 57.87,
+        "y": 69.02
+      },
+      {
+        "regionName": "Bottom",
+        "superRegionName": "Mid",
+        "x": 53.84,
+        "y": 49.07
+      },
+      {
+        "regionName": "Site",
+        "superRegionName": "B",
+        "x": 44.39,
+        "y": 69.02
+      },
+      {
+        "regionName": "Tower",
+        "superRegionName": "B",
+        "x": 32.14,
+        "y": 74.62
+      },
+      {
+        "regionName": "Spawn",
+        "superRegionName": "Defender Side",
+        "x": 12.37,
+        "y": 49.94
+      },
+      {
+        "regionName": "Stairs",
+        "superRegionName": "Mid",
+        "x": 42.29,
+        "y": 49.07
+      },
+      {
+        "regionName": "Window",
+        "superRegionName": "Mid",
+        "x": 30.92,
+        "y": 49.07
+      },
+      {
+        "regionName": "Top",
+        "superRegionName": "Mid",
+        "x": 39.84,
+        "y": 49.07
+      }
+    ],
+    "siteLabels": [
+      {
+        "label": "A Site",
+        "x": 39.84,
+        "y": 25.79
+      },
+      {
+        "label": "B Site",
+        "x": 44.39,
+        "y": 69.02
+      },
+      {
+        "label": "Mid",
+        "x": 42.29,
+        "y": 49.07
+      }
+    ],
+    "spawnLabels": [
+      {
+        "id": "atk-spawn",
+        "side": "attack",
+        "line1": "ATTACKER",
+        "line2": "SPAWN",
+        "shortLabel": "ATK SPAWN",
+        "x": 92.34,
+        "y": 50.18
+      },
+      {
+        "id": "def-spawn",
+        "side": "defense",
+        "line1": "DEFENDER",
+        "line2": "SPAWN",
+        "shortLabel": "DEF SPAWN",
+        "x": 12.37,
+        "y": 49.94
+      }
+    ]
   }
 }

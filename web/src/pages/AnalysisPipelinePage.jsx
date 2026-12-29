@@ -16,10 +16,12 @@ import {
 } from 'lucide-react'
 import {
   MAX_FILE_BYTES,
+  importMatchFiles,
   parseAndValidateMatchText,
   saveLastImportedMatch,
   validateMatchProfile,
 } from '../data/dataAdapter'
+import { aggregateSeriesMatches } from '../utils/seriesAggregator'
 import {
   getCoachTakeaways,
   formatSample,
@@ -133,14 +135,19 @@ function renderStepIcon(status) {
 
 export default function AnalysisPipelinePage({
   file = null,
+  files = null,
   initialPayload = null,
   onComplete,
   onCancel,
 }) {
   const [stepStates, setStepStates] = useState(['pending', 'pending', 'pending', 'pending', 'pending'])
   const [progress, setProgress] = useState(0)
+  const initialFileCount = Array.isArray(files) && files.length > 0 ? files.length : file ? 1 : 0
   const [sourceMeta, setSourceMeta] = useState(() => ({
-    filename: file?.name || initialPayload?.filename || 'Uploaded Match.json',
+    filename:
+      initialFileCount > 1
+        ? `${initialFileCount} match files`
+        : file?.name || initialPayload?.filename || 'Uploaded Match.json',
     opponentTeam: initialPayload?.data?.meta?.opponentTeam || 'Inspecting…',
     maps: Array.isArray(initialPayload?.data?.meta?.maps) ? initialPayload.data.meta.maps : [],
   }))
@@ -217,59 +224,78 @@ export default function AnalysisPipelinePage({
         updateStep(0, 'in-progress')
 
         let parsedData
-        let resolvedFilename = file?.name || initialPayload?.filename || 'match_profile.json'
+        const targetFiles =
+          Array.isArray(files) && files.length > 0 ? files : file ? [file] : []
+        let resolvedFilename =
+          targetFiles.length > 1
+            ? `${targetFiles.length} match files`
+            : targetFiles[0]?.name || initialPayload?.filename || 'match_profile.json'
 
-        if (file) {
-          if (/\.jsonl$/i.test(file.name)) {
+        if (targetFiles.length > 1) {
+          const multiRes = await importMatchFiles(targetFiles)
+          if (cancelledRef.current) return
+          if (!multiRes.ok) {
+            throw createPipelineError(multiRes.title, multiRes.detail)
+          }
+          const seriesResult = aggregateSeriesMatches(multiRes.payloads)
+          if (!seriesResult.payload?.data) {
+            throw createPipelineError(
+              'Unable to merge series',
+              'None of the selected files produced a valid match profile.',
+            )
+          }
+          parsedData = seriesResult.payload.data
+          resolvedFilename = seriesResult.payload.filename
+        } else if (targetFiles.length === 1) {
+          const singleFile = targetFiles[0]
+          if (/\.jsonl$/i.test(singleFile.name)) {
             throw createPipelineError(
               'Raw GRID .jsonl log detected',
               'Run `python parser/parse_grid.py match.jsonl -o match_profile.json` first, then import the generated .json file.'
             )
           }
-          const isJsonName = /\.json$/i.test(file.name)
+          const isJsonName = /\.json$/i.test(singleFile.name)
           const isJsonMime =
-            !file.type || file.type === 'application/json' || file.type === 'text/json'
+            !singleFile.type || singleFile.type === 'application/json' || singleFile.type === 'text/json'
           if (!isJsonName && !isJsonMime) {
             throw createPipelineError(
               'Unsupported file format',
-              `"${file.name}" is not a .json match telemetry file.`
+              `"${singleFile.name}" is not a .json match telemetry file.`
             )
           }
-          if (file.size === 0) {
+          if (singleFile.size === 0) {
             throw createPipelineError(
               'Empty match file',
-              `"${file.name}" is 0 bytes. Select a non-empty match_profile .json file.`
+              `"${singleFile.name}" is 0 bytes. Select a non-empty match_profile .json file.`
             )
           }
-          if (file.size > MAX_FILE_BYTES) {
+          if (singleFile.size > MAX_FILE_BYTES) {
             throw createPipelineError(
               'File exceeds 25 MB limit',
-              `Selected file is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Maximum supported size is 25 MB.`
+              `Selected file is ${(singleFile.size / (1024 * 1024)).toFixed(1)} MB. Maximum supported size is 25 MB.`
             )
           }
 
           let rawText = ''
           try {
-            rawText = await file.text()
+            rawText = await singleFile.text()
           } catch {
             throw createPipelineError(
               'Unable to read file',
-              `Could not read "${file.name}" from disk.`
+              `Could not read "${singleFile.name}" from disk.`
             )
           }
 
           if (cancelledRef.current) return
 
-          const parsedResult = parseAndValidateMatchText(rawText, file.name)
+          const parsedResult = parseAndValidateMatchText(rawText, singleFile.name)
           if (!parsedResult.ok) {
-            // Distinguish structural/coordinate failures (Step 02/05) from syntax/size/empty (Step 01)
             let targetParseJson
             try {
               targetParseJson = JSON.parse(rawText)
             } catch {
               throw createPipelineError(parsedResult.title, parsedResult.detail)
             }
-            // JSON syntax was valid -> defer schema validation errors to Step 02 or Step 05 cleanly
             parsedData = targetParseJson
           } else {
             parsedData = parsedResult.payload.data
@@ -441,12 +467,13 @@ export default function AnalysisPipelinePage({
         if (!fullCheck.ok) {
           throw createPipelineError(fullCheck.title, fullCheck.detail)
         }
+        const validatedData = fullCheck.data
 
         const validatedCounterPlanKeys = []
-        for (const mapName of parsedData.meta.maps) {
+        for (const mapName of validatedData.meta.maps) {
           for (const side of ['attack', 'defense']) {
             const key = `${mapName}_${side}`
-            if (Object.prototype.hasOwnProperty.call(parsedData.counterPlan, key)) {
+            if (Object.prototype.hasOwnProperty.call(validatedData.counterPlan, key)) {
               validatedCounterPlanKeys.push(key)
             }
           }
@@ -459,9 +486,9 @@ export default function AnalysisPipelinePage({
 
         const completedPayload = {
           filename: resolvedFilename,
-          isSample: Boolean(parsedData.meta?.isSynthetic),
+          isSample: Boolean(validatedData.meta?.isSynthetic),
           importedAt: new Date().toISOString(),
-          data: parsedData,
+          data: validatedData,
           analytics: {
             summary,
             sniperProfiles,
@@ -503,7 +530,7 @@ export default function AnalysisPipelinePage({
       activeTimers.forEach((id) => window.clearTimeout(id))
       activeTimers.clear()
     }
-  }, [file, initialPayload])
+  }, [file, files, initialPayload])
 
   return (
     <div className="relative min-h-screen flex bg-[#021022] text-[#D3E4F8] overflow-x-hidden">

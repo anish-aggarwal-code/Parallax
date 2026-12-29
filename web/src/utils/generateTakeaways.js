@@ -4,6 +4,7 @@ import {
   countUniqueRounds,
   formatSample,
   getEconomyTierBreakdown,
+  getEscapeBreakdown,
   getHeroDropRounds,
   getHoldAreas,
   getKpiEvidence,
@@ -267,24 +268,66 @@ export function generateTakeaways({
     })
   }
 
-  // 3. OPENING DUELS — include only when opening duels > 0
+  // 3. OPENING DUELS + POST-SHOT ESCAPE MOBILITY RULE
+  const escapeStats = getEscapeBreakdown(rounds)
+  const hasClearMobility =
+    escapeStats.totalWithEscape > 0 &&
+    escapeStats.mobilityCount > 0 &&
+    escapeStats.mobilityRatePct >= 50
+  const sniperNameMap = new Map(
+    (Array.isArray(sourceMatch.snipers) ? sourceMatch.snipers : [])
+      .filter((s) => s?.playerId)
+      .map((s) => [s.playerId, s.name || s.playerId]),
+  )
+  const mobilitySniperNames = [
+    ...new Set(
+      escapeStats.mobilityRounds
+        .map((r) => sniperNameMap.get(r?.sniperId) || r?.sniperId)
+        .filter(Boolean),
+    ),
+  ]
+  const mobilityWho = mobilitySniperNames.length > 0 ? mobilitySniperNames.join('/') : 'their sniper'
+  const hasDashMob = escapeStats.mobilityTypes.includes('dash')
+  const hasTpMob = escapeStats.mobilityTypes.includes('teleport')
+  const mobilityVerb =
+    hasDashMob && hasTpMob
+      ? 'Dash/TP'
+      : hasDashMob
+        ? 'Tailwind Dash'
+        : 'Rendezvous TP'
+  const mobilitySample = `${escapeStats.mobilityCount} of ${escapeStats.totalWithEscape}`
+
   if (resolvedOpeningDuels && resolvedOpeningDuels.total > 0) {
     const { wins, total } = resolvedOpeningDuels
     const winPct = Math.round((wins / total) * 100)
     const duelSample = formatSample(wins, total, 'opening duel')
     const highConversion = winPct >= 60
 
-    const s = highConversion
-      ? buildSegments([
+    const openingParts = highConversion
+      ? [
           'Avoid dry 1v1 peeks — their snipers won ',
           { text: `${duelSample} (${winPct}%)`, strong: true },
           '; force utility or double-swing trades.',
-        ])
-      : buildSegments([
+        ]
+      : [
           'Pressure early sniper angles — their snipers only converted ',
           { text: `${duelSample} (${winPct}%)`, strong: true },
           '.',
-        ])
+        ]
+
+    if (hasClearMobility) {
+      openingParts.push(
+        ' Respect post-shot mobility — ',
+        { text: mobilityWho, strong: true },
+        ' escaped via ',
+        { text: mobilityVerb, strong: true },
+        ' in ',
+        { text: `${mobilitySample} exits`, strong: true },
+        '; pair flash with an immediate trade swing rather than dry baiting.',
+      )
+    }
+
+    const s = buildSegments(openingParts)
 
     takeaways.push({
       id: 'opening-duels',
@@ -295,7 +338,37 @@ export function generateTakeaways({
       evidenceLabel: `${duelSample} won`,
       segments: s.segments,
       text: s.text,
-      rounds: dedupeSortedRounds(resolvedOpeningDuels.rounds || []),
+      rounds: dedupeSortedRounds([
+        ...(resolvedOpeningDuels.rounds || []),
+        ...(hasClearMobility ? escapeStats.mobilityRounds : []),
+      ]),
+    })
+  } else if (hasClearMobility) {
+    const mobEvidence = formatSample(
+      escapeStats.mobilityCount,
+      escapeStats.totalWithEscape,
+      'escaped duel',
+    )
+    const s = buildSegments([
+      'Respect post-shot mobility — ',
+      { text: mobilityWho, strong: true },
+      ' escaped via ',
+      { text: mobilityVerb, strong: true },
+      ' in ',
+      { text: `${mobilitySample} exits`, strong: true },
+      '; pair flash with an immediate trade swing rather than dry baiting.',
+    ])
+
+    takeaways.push({
+      id: 'post-shot-escape',
+      category: 'POST-SHOT ESCAPE',
+      accentColor: '#A78BFA',
+      sampleSize: escapeStats.totalWithEscape,
+      isLowSample: escapeStats.totalWithEscape < SMALL_SAMPLE_SIZE,
+      evidenceLabel: mobEvidence,
+      segments: s.segments,
+      text: s.text,
+      rounds: dedupeSortedRounds(escapeStats.mobilityRounds),
     })
   }
 
@@ -455,6 +528,7 @@ export function generateTakeaways({
 export function formatTakeawaysMarkdown({
   takeaways = [],
   opponentName = '',
+  matchCount = 1,
   selectedMap = '',
   sideLabel = '',
   totalRounds = 0,
@@ -462,9 +536,14 @@ export function formatTakeawaysMarkdown({
 } = {}) {
   if (!Array.isArray(takeaways) || takeaways.length === 0) return ''
 
-  const scopeHeader = [opponentName, [selectedMap, sideLabel].filter(Boolean).join(' ')]
+  const seriesPart = matchCount > 1 ? `${matchCount}-Match Series` : null
+  const scopeHeader = [
+    opponentName,
+    seriesPart,
+    [selectedMap, sideLabel].filter(Boolean).join(' '),
+  ]
     .filter(Boolean)
-    .join(' — ')
+    .join(' · ')
   const lines = [
     `**${scopeHeader || 'Parallax'} · Coaching Takeaways** (${totalRounds} ${pluralize(
       totalRounds,

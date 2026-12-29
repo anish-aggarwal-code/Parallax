@@ -12,7 +12,7 @@ import {
   renderPngBriefBlob,
   triggerBlobDownload,
 } from '../utils/exportBrief'
-import { countUniqueRounds, pluralize, sortRounds } from '../utils/matchAnalytics'
+import { countUniqueRounds, getMatchCount, pluralize, sortRounds } from '../utils/matchAnalytics'
 import RoundPills from './RoundEvidence'
 
 const EMPTY_FILTERS = {}
@@ -68,6 +68,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
   const sniperMap = exportParams?.sniperMap ?? EMPTY_FILTERS
 
   const opponentTeam = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const mapLabel = formatScopeLabel(filters.map, 'All Maps')
   const sideNorm = String(filters.side || 'all').trim().toLowerCase()
@@ -118,12 +119,13 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
 
   const renderKey = useMemo(() => {
     if (!isOpen || format !== 'png' || !exportParams) return null
-    return `${pngFilename}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}`).join(',')}`
+    return `${pngFilename}|${matchCount}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}`).join(',')}`
   }, [
     isOpen,
     format,
     exportParams,
     pngFilename,
+    matchCount,
     filteredRounds,
     currentMarkdownText,
     isSynthetic,
@@ -347,7 +349,9 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-bold text-[#D3E4F8]">{opponentTeam}</span>
               <span className="text-[#5C7084]">·</span>
-              <span className="text-[#6FE6C8] font-medium">Full Series</span>
+              <span className="text-[#6FE6C8] font-medium">
+                {matchCount > 1 ? `${matchCount}-Match Series` : 'Full Series'}
+              </span>
               <span className="text-[#5C7084]">·</span>
               <span className="text-[#BCCAC4]">All Snipers</span>
               <span className="text-[#5C7084]">·</span>
@@ -356,6 +360,12 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
           ) : (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
               <span className="font-bold text-[#D3E4F8]">{opponentTeam}</span>
+              {matchCount > 1 && (
+                <>
+                  <span className="text-[#5C7084]">·</span>
+                  <span className="text-[#6FE6C8] font-medium">{matchCount}-Match Series</span>
+                </>
+              )}
               <span className="text-[#5C7084]">·</span>
               <span className="text-[#D3E4F8]">{mapLabel}</span>
               <span className="text-[#5C7084]">·</span>

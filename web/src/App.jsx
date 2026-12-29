@@ -6,6 +6,7 @@ import TacticalBoardPage from './pages/TacticalBoardPage'
 export default function App() {
   const [activePage, setActivePage] = useState('page-1')
   const [pendingFile, setPendingFile] = useState(null)
+  const [pendingFiles, setPendingFiles] = useState(null)
   const [pendingPayload, setPendingPayload] = useState(null)
   const [matchPayload, setMatchPayload] = useState(null)
   const matchPayloadRef = useRef(null)
@@ -25,6 +26,7 @@ export default function App() {
 
       if (targetIsBoard && matchPayloadRef.current) {
         setPendingFile(null)
+        setPendingFiles(null)
         setPendingPayload(null)
         setActivePage('page-3')
         window.scrollTo(0, 0)
@@ -36,6 +38,7 @@ export default function App() {
       }
 
       setPendingFile(null)
+      setPendingFiles(null)
       setPendingPayload(null)
       setActivePage('page-1')
       window.scrollTo(0, 0)
@@ -47,6 +50,7 @@ export default function App() {
 
   const enterBoard = useCallback((payload) => {
     setPendingFile(null)
+    setPendingFiles(null)
     setPendingPayload(null)
     setMatchPayload(payload)
     matchPayloadRef.current = payload
@@ -57,8 +61,15 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [])
 
-  const handleFileSelected = useCallback((file) => {
-    setPendingFile(file)
+  const handleFileSelected = useCallback((fileOrFiles) => {
+    const list = Array.isArray(fileOrFiles)
+      ? fileOrFiles.filter(Boolean)
+      : fileOrFiles
+        ? [fileOrFiles]
+        : []
+    if (list.length === 0) return
+    setPendingFile(list.length === 1 ? list[0] : null)
+    setPendingFiles(list.length > 1 ? list : null)
     setPendingPayload(null)
     setActivePage('page-2')
   }, [])
@@ -72,6 +83,7 @@ export default function App() {
       }
       // Other non-sample payloads (pasted JSON / cached match) route through Page 2 pipeline
       setPendingFile(null)
+      setPendingFiles(null)
       setPendingPayload(payload)
       setActivePage('page-2')
     },
@@ -87,6 +99,7 @@ export default function App() {
 
   const handleReturnToLanding = useCallback(() => {
     setPendingFile(null)
+    setPendingFiles(null)
     setPendingPayload(null)
     if (window.history.state?.view === 'board') {
       window.history.back()
@@ -107,6 +120,7 @@ export default function App() {
     return (
       <AnalysisPipelinePage
         file={pendingFile}
+        files={pendingFiles}
         initialPayload={pendingPayload}
         onComplete={handlePipelineComplete}
         onCancel={handleReturnToLanding}
@@ -121,6 +135,7 @@ export default function App() {
         payload={matchPayload}
         onReturnToImport={handleReturnToLanding}
         onTrySample={handleMatchLoaded}
+        onSeriesPayload={enterBoard}
       />
     )
   }

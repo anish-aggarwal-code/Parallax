@@ -1,3 +1,4 @@
+import { clampToPlayableFloor, isPointInSafeFloor } from './mapFloorGeometry.js'
 import sampleMatch from './sampleMatch.json'
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -18,6 +19,20 @@ export const SNIPER_WEAPON_LABELS = {
   tour_de_force: 'Tour de Force',
 }
 export const CANONICAL_ECONOMY_TIERS = ['eco', 'force', 'bonus', 'full_buy']
+export const CANONICAL_ESCAPE_TYPES = [
+  'dash',
+  'teleport',
+  'reposition',
+  'held_angle',
+  'traded_death',
+]
+export const ESCAPE_TYPE_LABELS = {
+  dash: 'Tailwind Dash',
+  teleport: 'Rendezvous TP',
+  reposition: 'Dry Fall-Back',
+  held_angle: 'Held Angle',
+  traded_death: 'Traded / Eliminated',
+}
 
 function parseSniperWeaponToken(raw) {
   if (raw === undefined || raw === null) return null
@@ -120,9 +135,201 @@ function normalizeRoundsByEconomyTier(rawMapTiers) {
   return out
 }
 
+function parseEscapeTypeToken(raw) {
+  if (raw === undefined || raw === null) return null
+  const token = String(raw).trim().toLowerCase().replace(/[\s-]+/g, '_')
+  if (CANONICAL_ESCAPE_TYPES.includes(token)) return token
+  if (token.includes('dash') || token.includes('tailwind')) return 'dash'
+  if (token.includes('teleport') || token.includes('rendezvous') || token === 'tp') {
+    return 'teleport'
+  }
+  if (token.includes('reposition') || token.includes('fall') || token.includes('retreat')) {
+    return 'reposition'
+  }
+  if (token.includes('held') || token.includes('repeek') || token.includes('re_peek')) {
+    return 'held_angle'
+  }
+  if (token.includes('traded') || token.includes('death') || token.includes('eliminated')) {
+    return 'traded_death'
+  }
+  return null
+}
+
+function deriveSafeEscapeEndPos(round, stepUnits = 6.8) {
+  const mapName = round?.map
+  const origin = round?.position
+  const sight = round?.sightlineEnd
+  if (!isCoordInBounds(origin)) return null
+
+  const safeOrigin = clampToPlayableFloor(mapName, origin)
+  const ox = safeOrigin.x
+  const oy = safeOrigin.y
+  let vx = 0
+  let vy = 0
+
+  if (isCoordInBounds(sight)) {
+    const dx = sight.x - ox
+    const dy = sight.y - oy
+    const len = Math.hypot(dx, dy)
+    if (len > 0.5) {
+      // Escape vector moves backward away from the peek sightline into cover
+      vx = -dx / len
+      vy = -dy / len
+    }
+  }
+
+  if (vx === 0 && vy === 0) {
+    vx = 1
+    vy = 0
+  }
+
+  const nx = -vy
+  const ny = vx
+  const probeAngles = [
+    [vx, vy],
+    [vx * 0.86 + nx * 0.5, vy * 0.86 + ny * 0.5],
+    [vx * 0.86 - nx * 0.5, vy * 0.86 - ny * 0.5],
+    [vx * 0.5 + nx * 0.86, vy * 0.5 + ny * 0.86],
+    [vx * 0.5 - nx * 0.86, vy * 0.5 - ny * 0.86],
+  ]
+
+  for (const scale of [1, 0.72, 0.48]) {
+    for (const [ax, ay] of probeAngles) {
+      const cx = Number((ox + ax * stepUnits * scale).toFixed(2))
+      const cy = Number((oy + ay * stepUnits * scale).toFixed(2))
+      if (cx >= 0 && cx <= 100 && cy >= 0 && cy <= 100 && isPointInSafeFloor(mapName, cx, cy)) {
+        return { x: cx, y: cy }
+      }
+    }
+  }
+
+  const fallback = clampToPlayableFloor(
+    mapName,
+    { x: ox + vx * (stepUnits * 0.5), y: oy + vy * (stepUnits * 0.5) },
+    safeOrigin,
+  )
+  return Math.hypot(fallback.x - ox, fallback.y - oy) >= 1.2 ? fallback : null
+}
+
+/**
+ * Derive or normalize post-shot escape telemetry (dash | teleport | reposition | held_angle | traded_death).
+ */
+export function inferEscapeProfile(round, sniperAgentMap = {}) {
+  const contactTime = Number.isFinite(round?.timeSec) ? round.timeSec : null
+  const rawProfile = round?.escapeProfile
+
+  if (isPlainObject(rawProfile)) {
+    const parsedType = parseEscapeTypeToken(rawProfile.type) || 'held_angle'
+    const label =
+      typeof rawProfile.label === 'string' && rawProfile.label.trim()
+        ? rawProfile.label.trim()
+        : ESCAPE_TYPE_LABELS[parsedType]
+    const timeSec =
+      Number.isFinite(rawProfile.timeSec) && rawProfile.timeSec >= 0
+        ? Number(rawProfile.timeSec.toFixed(1))
+        : contactTime !== null
+          ? Number((contactTime + (parsedType === 'traded_death' ? 1.5 : 1.8)).toFixed(1))
+          : null
+
+    let endPos = null
+    if (parsedType !== 'traded_death' && parsedType !== 'held_angle') {
+      if (isCoordInBounds(rawProfile.endPos)) {
+        endPos = clampToPlayableFloor(round?.map, rawProfile.endPos, round?.position)
+      } else if (!('endPos' in rawProfile && rawProfile.endPos === null)) {
+        endPos = deriveSafeEscapeEndPos(round)
+      }
+    }
+    return { type: parsedType, label, timeSec, endPos }
+  }
+
+  const outcome = String(round?.outcome || '').trim().toLowerCase()
+  const agent = String(sniperAgentMap?.[round?.sniperId] || '').trim().toLowerCase()
+  const note = String(round?.note || '').trim().toLowerCase()
+  const escapeHint = String(round?.escapeUsed || round?.abilityUsed || '').trim().toLowerCase()
+  const explicitShiftPos = isCoordInBounds(round?.postShotPosition)
+    ? clampToPlayableFloor(round?.map, round.postShotPosition, round?.position)
+    : null
+
+  const diedWithinWindow =
+    outcome === 'death' ||
+    outcome === 'trade' ||
+    (Number.isFinite(round?.diedWithinSec) && round.diedWithinSec <= 3)
+
+  if (diedWithinWindow) {
+    return {
+      type: 'traded_death',
+      label: ESCAPE_TYPE_LABELS.traded_death,
+      timeSec: contactTime !== null ? Number((contactTime + 1.5).toFixed(1)) : null,
+      endPos: null,
+    }
+  }
+
+  const isDash =
+    escapeHint.includes('tailwind') ||
+    escapeHint.includes('dash') ||
+    (agent === 'jett' &&
+      (outcome === 'kill' || note.includes('dash') || note.includes('tailwind') || Boolean(explicitShiftPos)))
+
+  if (isDash) {
+    return {
+      type: 'dash',
+      label: ESCAPE_TYPE_LABELS.dash,
+      timeSec: contactTime !== null ? Number((contactTime + 1.8).toFixed(1)) : null,
+      endPos: explicitShiftPos || deriveSafeEscapeEndPos(round, 7.0),
+    }
+  }
+
+  const isTeleport =
+    escapeHint.includes('rendezvous') ||
+    escapeHint.includes('tp') ||
+    (agent === 'chamber' &&
+      (outcome === 'kill' || note.includes('rendezvous') || note.includes('tp') || Boolean(explicitShiftPos)))
+
+  if (isTeleport) {
+    return {
+      type: 'teleport',
+      label: ESCAPE_TYPE_LABELS.teleport,
+      timeSec: contactTime !== null ? Number((contactTime + 1.6).toFixed(1)) : null,
+      endPos: explicitShiftPos || deriveSafeEscapeEndPos(round, 7.2),
+    }
+  }
+
+  const shiftedSignificantly =
+    explicitShiftPos &&
+    isCoordInBounds(round?.position) &&
+    Math.hypot(explicitShiftPos.x - round.position.x, explicitShiftPos.y - round.position.y) >= 3.0
+
+  if (
+    shiftedSignificantly ||
+    (outcome === 'kill' &&
+      (note.includes('fall back') ||
+        note.includes('fell back') ||
+        note.includes('reposition') ||
+        note.includes('retreat') ||
+        round?.repositioned === true))
+  ) {
+    return {
+      type: 'reposition',
+      label: ESCAPE_TYPE_LABELS.reposition,
+      timeSec: contactTime !== null ? Number((contactTime + 2.2).toFixed(1)) : null,
+      endPos: explicitShiftPos || deriveSafeEscapeEndPos(round, 5.5),
+    }
+  }
+
+  return {
+    type: 'held_angle',
+    label:
+      note.includes('re-peek') || note.includes('repeek')
+        ? 'Re-Peeked Angle'
+        : ESCAPE_TYPE_LABELS.held_angle,
+    timeSec: contactTime !== null ? Number((contactTime + 2.0).toFixed(1)) : null,
+    endPos: null,
+  }
+}
+
 /**
  * Normalize a validated match_profile object so legacy and new multi-sniper datasets
- * expose consistent round.sniperWeapon and round.economyTier fields.
+ * expose consistent round.sniperWeapon, round.economyTier, and round.escapeProfile fields.
  */
 export function normalizeMatchProfile(data) {
   if (!isPlainObject(data)) return data
@@ -135,15 +342,26 @@ export function normalizeMatchProfile(data) {
       delete normalizedMeta.roundsByEconomyTier
     }
   }
+  const sniperAgentMap = {}
+  if (Array.isArray(data.snipers)) {
+    data.snipers.forEach((sniper) => {
+      if (sniper?.playerId) {
+        sniperAgentMap[sniper.playerId] = sniper.agent || ''
+      }
+    })
+  }
+
   const normalizedRounds = Array.isArray(data.rounds)
     ? data.rounds.map((round) => {
         if (!isPlainObject(round)) return round
         const sniperWeapon = normalizeSniperWeapon(round.sniperWeapon, 'operator')
         const economyTier = inferEconomyTier({ ...round, sniperWeapon })
+        const escapeProfile = inferEscapeProfile(round, sniperAgentMap)
         return {
           ...round,
           sniperWeapon,
           economyTier,
+          escapeProfile,
         }
       })
     : data.rounds
@@ -298,6 +516,26 @@ export function validateMatchProfile(data) {
         detail: `Round ${round.roundNumber ?? i + 1} has position or sightlineEnd coordinates outside 0–100 bounds.`,
       }
     }
+    if (round.escapeProfile !== undefined && round.escapeProfile !== null) {
+      if (!isPlainObject(round.escapeProfile)) {
+        return {
+          ok: false,
+          title: 'Invalid escapeProfile field',
+          detail: `Round ${round.roundNumber ?? i + 1} escapeProfile must be an object when provided.`,
+        }
+      }
+      if (
+        round.escapeProfile.endPos !== undefined &&
+        round.escapeProfile.endPos !== null &&
+        !isCoordInBounds(round.escapeProfile.endPos)
+      ) {
+        return {
+          ok: false,
+          title: 'Out-of-bounds escapeProfile coordinates',
+          detail: `Round ${round.roundNumber ?? i + 1} has escapeProfile.endPos outside 0–100 bounds.`,
+        }
+      }
+    }
   }
 
   if (!isPlainObject(data.counterPlan)) {
@@ -424,6 +662,31 @@ export async function importMatchFile(file) {
       detail: 'Unable to read the selected file from disk.',
     }
   }
+}
+
+/**
+ * Validate and normalize multiple .json match files cleanly in selection order.
+ */
+export async function importMatchFiles(files) {
+  const list = Array.from(files || []).filter(Boolean)
+  if (list.length === 0) {
+    return {
+      ok: false,
+      title: 'No files selected',
+      detail: 'Choose one or more parsed GRID .json match files.',
+    }
+  }
+
+  const payloads = []
+  for (const file of list) {
+    const result = await importMatchFile(file)
+    if (!result.ok) {
+      return result
+    }
+    payloads.push(result.payload)
+  }
+
+  return { ok: true, payloads }
 }
 
 /**

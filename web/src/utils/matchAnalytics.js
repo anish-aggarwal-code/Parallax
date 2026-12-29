@@ -386,21 +386,26 @@ function hasDropper(round) {
 
 export function getRoundKey(round) {
   if (!round) return ''
-  return `${round.map}-${round.side}-${round.roundNumber}-${round.sniperId}`
+  const matchPrefix = round.matchId ? `${round.matchId}-` : ''
+  return `${matchPrefix}${round.map}-${round.side}-${round.roundNumber}-${round.sniperId}`
 }
 
 export function sortRounds(rounds) {
   return [...rounds].sort(
     (left, right) =>
       (left.roundNumber || 0) - (right.roundNumber || 0) ||
+      String(left.matchId || '').localeCompare(String(right.matchId || '')) ||
       String(left.sniperId).localeCompare(String(right.sniperId)),
   )
 }
 
-// Two snipers can hold an Operator in the same round, which produces two records
+// Two snipers (or two matches on the same map in a series) can produce distinct rounds
 export function countUniqueRounds(rounds) {
   return new Set(
-    rounds.map((round) => `${normalized(round?.map)}-${normalized(round?.side)}-${round?.roundNumber}`),
+    rounds.map((round) => {
+      const matchPrefix = round?.matchId ? `${normalized(round.matchId)}-` : ''
+      return `${matchPrefix}${normalized(round?.map)}-${normalized(round?.side)}-${round?.roundNumber}`
+    }),
   ).size
 }
 
@@ -682,10 +687,38 @@ export function getRoundTimelineEvents(round) {
     outcome: round?.outcome,
     position: round?.position,
   })
+
+  const escapeProfile = round?.escapeProfile
+  const escapeTime = Number.isFinite(escapeProfile?.timeSec) ? escapeProfile.timeSec : null
+  if (escapeProfile && escapeTime !== null) {
+    const escapeType = normalized(escapeProfile.type)
+    const hasValidEnd =
+      escapeProfile.endPos &&
+      Number.isFinite(escapeProfile.endPos.x) &&
+      Number.isFinite(escapeProfile.endPos.y)
+    if (escapeType === 'traded_death') {
+      events.push({
+        type: 'elimination',
+        timeSec: escapeTime,
+        label: 'Sniper Eliminated',
+        escapeType,
+      })
+    } else if (hasValidEnd) {
+      events.push({
+        type: 'escape',
+        timeSec: escapeTime,
+        label: escapeProfile.label || 'Repositioned',
+        escapeType,
+        endPos: escapeProfile.endPos,
+      })
+    }
+  }
+
   events.sort((left, right) => left.timeSec - right.timeSec)
+  const maxEventTime = events.reduce((max, ev) => Math.max(max, ev.timeSec || 0), contactTime)
 
   return {
-    durationSec: Math.max(20, Math.ceil((round?.timeSec || 12) + 6)),
+    durationSec: Math.max(20, Math.ceil(Math.max(contactTime + 6, maxEventTime + 5))),
     events,
   }
 }
@@ -709,4 +742,81 @@ export function getActiveCounterPlay(matchData, filters = ALL_FILTERS, selectedR
   )
 
   return Object.keys(matchingPlans).length > 0 ? matchingPlans : counterPlan
+}
+
+const ESCAPE_ORDER = ['dash', 'teleport', 'reposition', 'traded_death', 'held_angle']
+const ESCAPE_DISPLAY_LABELS = {
+  dash: 'Tailwind Dash',
+  teleport: 'Rendezvous TP',
+  reposition: 'Dry Fall-Back',
+  traded_death: 'Traded',
+  held_angle: 'Held Angle',
+}
+
+export function getMatchCount(matchData) {
+  if (Number.isInteger(matchData?.meta?.matchCount) && matchData.meta.matchCount > 0) {
+    return matchData.meta.matchCount
+  }
+  if (Array.isArray(matchData?.meta?.matches) && matchData.meta.matches.length > 0) {
+    return matchData.meta.matches.length
+  }
+  return 1
+}
+
+export function getEscapeBreakdown(rounds) {
+  const ordered = sortRounds(Array.isArray(rounds) ? rounds : [])
+  const groups = new Map()
+  let totalWithEscape = 0
+  let mobilityCount = 0
+  const mobilityRounds = []
+  const mobilityTypes = new Set()
+
+  for (const round of ordered) {
+    const profile = round?.escapeProfile
+    if (!profile || typeof profile !== 'object') continue
+    const type = normalized(profile.type) || 'held_angle'
+    const label =
+      type === 'traded_death'
+        ? ESCAPE_DISPLAY_LABELS.traded_death
+        : (typeof profile.label === 'string' && profile.label.trim()) ||
+          ESCAPE_DISPLAY_LABELS[type] ||
+          type
+    const isMobility = type === 'dash' || type === 'teleport'
+
+    totalWithEscape += 1
+    if (isMobility) {
+      mobilityCount += 1
+      mobilityRounds.push(round)
+      mobilityTypes.add(type)
+    }
+
+    const entry = groups.get(type) || { id: type, label, isMobility, rounds: [] }
+    entry.rounds.push(round)
+    groups.set(type, entry)
+  }
+
+  const rankIndex = (id) => {
+    const idx = ESCAPE_ORDER.indexOf(id)
+    return idx === -1 ? ESCAPE_ORDER.length : idx
+  }
+
+  const items = [...groups.values()]
+    .map((entry) => ({
+      id: entry.id,
+      label: entry.label,
+      count: entry.rounds.length,
+      pct: totalWithEscape === 0 ? 0 : Math.round((entry.rounds.length / totalWithEscape) * 100),
+      isMobility: entry.isMobility,
+      rounds: entry.rounds,
+    }))
+    .sort((left, right) => right.count - left.count || rankIndex(left.id) - rankIndex(right.id))
+
+  return {
+    totalWithEscape,
+    mobilityCount,
+    mobilityRatePct: totalWithEscape === 0 ? 0 : Math.round((mobilityCount / totalWithEscape) * 100),
+    mobilityRounds,
+    mobilityTypes: [...mobilityTypes],
+    items,
+  }
 }

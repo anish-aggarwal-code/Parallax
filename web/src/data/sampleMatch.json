@@ -93,6 +93,12 @@
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Held the B Main-to-B Screen angle from B Site before attackers crossed the choke.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 10.8,
+        "endPos": { "x": 10.5, "y": 71.8 }
+      },
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
@@ -127,6 +133,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Held a tight B Screen angle as attackers delayed their default.",
+      "escapeProfile": {
+        "type": "reposition",
+        "label": "Dry Fall-Back",
+        "timeSec": 14.2,
+        "endPos": { "x": 10.5, "y": 69 }
+      },
       "heroDrop": null
     },
     {
@@ -154,6 +166,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Rotated into the Mid Plaza lane after B noise; caught by a flash and double swing.",
+      "escapeProfile": {
+        "type": "traded_death",
+        "label": "Traded / Eliminated",
+        "timeSec": 42.5,
+        "endPos": null
+      },
       "heroDrop": null
     },
     {
@@ -181,6 +199,12 @@
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Held the A Site-to-A Main sightline with Rendezvous tucked behind cover.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 15.6,
+        "endPos": { "x": 82.5, "y": 35 }
+      },
       "heroDrop": {
         "dropperName": "Vex",
         "dropperAgent": "Fade",
@@ -215,6 +239,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Counter-peeked the B Screen-to-B Main lane as defenders contested the entry.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 12.8,
+        "endPos": { "x": 16.5, "y": 42.5 }
+      },
       "heroDrop": null
     },
     {
@@ -242,6 +272,12 @@
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Played the B Screen-to-B Main post-plant line through the default plant.",
+      "escapeProfile": {
+        "type": "held_angle",
+        "label": "Re-Peeked Angle",
+        "timeSec": 76,
+        "endPos": null
+      },
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
@@ -276,6 +312,12 @@
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Took an immediate Mid Catwalk-to-Courtyard peek with dash ready.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 9.8,
+        "endPos": { "x": 47.2, "y": 42.4 }
+      },
       "heroDrop": {
         "dropperName": "Vex",
         "dropperAgent": "Sova",
@@ -310,6 +352,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Was pushed off A Wine by recon and forced into a close rifle duel at A Main.",
+      "escapeProfile": {
+        "type": "traded_death",
+        "label": "Traded / Eliminated",
+        "timeSec": 37.5,
+        "endPos": null
+      },
       "heroDrop": null
     },
     {
@@ -337,6 +385,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Held the B Site-to-Boat House lane before retreating from Market.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 11.6,
+        "endPos": { "x": 25.2, "y": 78.8 }
+      },
       "heroDrop": null
     },
     {
@@ -364,6 +418,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Held the A Main-to-Wine lane against retake; traded after the first shot missed.",
+      "escapeProfile": {
+        "type": "traded_death",
+        "label": "Traded / Eliminated",
+        "timeSec": 70.5,
+        "endPos": null
+      },
       "heroDrop": null
     },
     {
@@ -391,6 +451,12 @@
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Took the B Main-to-B Screen angle with a teammate-dropped Operator.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 10.9,
+        "endPos": { "x": 10.5, "y": 71.8 }
+      },
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
@@ -425,6 +491,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Lost the Mid Shops angle after the attackers layered a flash and swing.",
+      "escapeProfile": {
+        "type": "traded_death",
+        "label": "Traded / Eliminated",
+        "timeSec": 40.5,
+        "endPos": null
+      },
       "heroDrop": null
     },
     {
@@ -452,6 +524,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Counter-peeked the B Screen-to-B Main lane as defenders contested the entry.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 13.7,
+        "endPos": { "x": 16.5, "y": 42.5 }
+      },
       "heroDrop": null
     },
     {
@@ -479,6 +557,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Was isolated at A Main when retake utility cleared the post-plant hold.",
+      "escapeProfile": {
+        "type": "traded_death",
+        "label": "Traded / Eliminated",
+        "timeSec": 76.5,
+        "endPos": null
+      },
       "heroDrop": null
     },
     {
@@ -506,6 +590,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Flexed into the B Screen-to-B Main opening duel while the primary held the crossfire.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 14.6,
+        "endPos": { "x": 15.8, "y": 41.2 }
+      },
       "heroDrop": null
     },
     {
@@ -533,6 +623,12 @@
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Used Mako's fallback weapon to secure a mid-round pick on the B lane before the plant.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 45.7,
+        "endPos": { "x": 16.5, "y": 42.5 }
+      },
       "heroDrop": {
         "dropperName": "Mako",
         "dropperAgent": "Astra",
@@ -567,6 +663,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Claimed the Mid Courtyard-to-Catwalk lane on the barrier drop and denied the defender’s early peek.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 9.8,
+        "endPos": { "x": 45, "y": 52.5 }
+      },
       "heroDrop": null
     },
     {
@@ -594,6 +696,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Was caught re-peeking A Main into the Wine lane after defenders delayed their retake.",
+      "escapeProfile": {
+        "type": "traded_death",
+        "label": "Traded / Eliminated",
+        "timeSec": 37.5,
+        "endPos": null
+      },
       "heroDrop": null
     },
     {
@@ -621,6 +729,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Held the B Boat House swing as the defense rotated toward B Site.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 15.9,
+        "endPos": { "x": 29.5, "y": 88.2 }
+      },
       "heroDrop": null
     },
     {
@@ -648,6 +762,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Flexed into the A Wine-to-Main lane and converted first contact before rotating.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 12.6,
+        "endPos": { "x": 47.4, "y": 14 }
+      },
       "heroDrop": null
     },
     {
@@ -675,6 +795,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Peeked Mid Doors from Mid Plaza with an eco Marshal and found the opening pick before defenders traded.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 12.8,
+        "endPos": { "x": 39.2, "y": 69.5 }
+      },
       "heroDrop": null
     },
     {
@@ -702,6 +828,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Carried an Outlaw into B Link overlooking B Site on the bonus round to punish light-shield defenders.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 17.7,
+        "endPos": { "x": 47.5, "y": 50.8 }
+      },
       "heroDrop": null
     },
     {
@@ -729,6 +861,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Activated Chamber Ultimate on a force buy to win the opening duel from A Main toward A Link.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 15.6,
+        "endPos": { "x": 73.5, "y": 34.5 }
+      },
       "heroDrop": null
     },
     {
@@ -756,6 +894,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Held Mid Doors on an eco Marshal buy and landed first contact into Mid Plaza.",
+      "escapeProfile": {
+        "type": "reposition",
+        "label": "Dry Fall-Back",
+        "timeSec": 12.1,
+        "endPos": { "x": 54.8, "y": 57.5 }
+      },
       "heroDrop": null
     },
     {
@@ -783,6 +927,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Anchored A Site with a force-buy Outlaw and double-tagged light-armor attackers scaling A Main.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 14.6,
+        "endPos": { "x": 82.5, "y": 35 }
+      },
       "heroDrop": null
     },
     {
@@ -810,6 +960,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Used a force-buy Outlaw from Mid Cubby to shred light-shield attackers in Courtyard.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 10.6,
+        "endPos": { "x": 40.8, "y": 32.8 }
+      },
       "heroDrop": null
     },
     {
@@ -837,6 +993,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Popped Chamber Ultimate on the bonus round to anchor B Main without risking a rifle buy.",
+      "escapeProfile": {
+        "type": "teleport",
+        "label": "Rendezvous TP",
+        "timeSec": 13.7,
+        "endPos": { "x": 23.5, "y": 67.5 }
+      },
       "heroDrop": null
     },
     {
@@ -864,6 +1026,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Took an aggressive eco Marshal duel across Mid Bottom into Market before dashing out.",
+      "escapeProfile": {
+        "type": "dash",
+        "label": "Tailwind Dash",
+        "timeSec": 12.7,
+        "endPos": { "x": 46.5, "y": 49.5 }
+      },
       "heroDrop": null
     },
     {
@@ -891,6 +1059,12 @@
         "strategyType": "utility_deny"
       },
       "note": "Held the A Lobby-to-A Main choke with a second-half force Outlaw against light shields.",
+      "escapeProfile": {
+        "type": "reposition",
+        "label": "Dry Fall-Back",
+        "timeSec": 20.3,
+        "endPos": { "x": 65.5, "y": 26 }
+      },
       "heroDrop": null
     }
   ],

@@ -10,7 +10,9 @@ import {
   SMALL_SAMPLE_SIZE,
   countUniqueRounds,
   formatSample,
+  getEscapeBreakdown,
   getHoldAreas,
+  getMatchCount,
   getRoundKey,
   pluralize,
 } from '../utils/matchAnalytics'
@@ -93,8 +95,14 @@ export default function ScoutingRead({
     }
   }, [])
   const totalRounds = filteredRounds.length
+  const matchCount = getMatchCount(matchData)
 
   const holdAreas = useMemo(() => getHoldAreas(filteredRounds), [filteredRounds])
+  const escapeStats = useMemo(() => getEscapeBreakdown(filteredRounds), [filteredRounds])
+  const earlyAggressionCount = useMemo(
+    () => filteredRounds.filter((r) => Number.isFinite(r?.timeSec) && r.timeSec < 15).length,
+    [filteredRounds],
+  )
 
   // Contact timing dots along 0:00 -> 1:40 (expands cleanly if a round exceeds 100s)
   const timingModel = useMemo(() => {
@@ -222,6 +230,7 @@ export default function ScoutingRead({
     const markdown = formatTakeawaysMarkdown({
       takeaways,
       opponentName: opponentName || matchData?.meta?.opponentTeam || '',
+      matchCount,
       selectedMap,
       sideLabel,
       totalRounds,
@@ -536,7 +545,7 @@ export default function ScoutingRead({
           </article>
 
           {/* Card A — Hold Position Distribution */}
-          <article className="lg:col-span-7 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
+          <article className="lg:col-span-7 h-full bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h3 className="font-display text-lg font-bold text-white tracking-tight">
                 Hold positions
@@ -614,163 +623,215 @@ export default function ScoutingRead({
             )}
           </article>
 
-          {/* Card B — Contact Timing & Weak Anchor Vulnerability */}
-          <article className="lg:col-span-5 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col justify-between gap-6">
-            {/* Top half: Contact Timing Round-Clock Rail */}
-            <div className="flex flex-col gap-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <h3 className="font-display text-lg font-bold text-white tracking-tight">
-                    Contact timing
-                  </h3>
-                  <SampleSize total={summary.contactSampleSize}>
-                    {summary.contactSampleSize > 0
-                      ? `${summary.contactSampleSize} ${pluralize(summary.contactSampleSize, opNoun)} timed`
-                      : 'No timed contacts'}
-                  </SampleSize>
+          {/* Right Column Stack: Balanced Two-Card Layout (no dead vertical void above Weak Anchor) */}
+          <div className="lg:col-span-5 flex flex-col gap-6 h-full">
+            {/* Card B1 — Contact Timing & Escape Behavior */}
+            <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col justify-between gap-4 flex-1">
+              <div className="flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                      Contact timing
+                    </h3>
+                    <SampleSize total={summary.contactSampleSize}>
+                      {summary.contactSampleSize > 0
+                        ? `${summary.contactSampleSize} ${pluralize(summary.contactSampleSize, opNoun)} timed`
+                        : 'No timed contacts'}
+                    </SampleSize>
+                  </div>
+
+                  {summary.avgContactTimeSec !== null ? (
+                    <div className="flex flex-col items-end text-right tabular-nums">
+                      <span className="font-display text-lg font-bold text-[#5EEAD4] leading-tight">
+                        {formatClock(summary.avgContactTimeSec)}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#8EA4BE]">
+                        {summary.aggressionProfile}
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="font-display text-lg font-bold text-[#8EA4BE]">—</span>
+                  )}
                 </div>
 
-                {summary.avgContactTimeSec !== null ? (
-                  <div className="flex flex-col items-end text-right tabular-nums">
-                    <span className="font-display text-lg font-bold text-[#5EEAD4] leading-tight">
-                      {summary.avgContactTimeSec}s
-                    </span>
-                    <span className="text-[11px] font-medium text-[#8EA4BE]">
-                      {summary.aggressionProfile}
-                    </span>
-                  </div>
+                {timingModel.dots.length === 0 ? (
+                  <p className="text-sm text-[#8EA4BE] py-4">
+                    No contact timestamps recorded for this filter.
+                  </p>
                 ) : (
-                  <span className="font-display text-lg font-bold text-[#8EA4BE]">—</span>
+                  <div className="flex flex-col gap-2 pt-4 pb-1">
+                    {/* Zone Labels */}
+                    <div className="relative h-4 text-[10px] font-medium uppercase tracking-wider text-[#6E849C]">
+                      <span
+                        className="absolute left-0"
+                        style={{ width: `${timingModel.earlyEndPct}%` }}
+                      >
+                        Early
+                      </span>
+                      <span
+                        className="absolute text-center"
+                        style={{
+                          left: `${timingModel.earlyEndPct}%`,
+                          width: `${timingModel.midEndPct - timingModel.earlyEndPct}%`,
+                        }}
+                      >
+                        Mid
+                      </span>
+                      <span
+                        className="absolute text-right right-0"
+                        style={{ width: `${100 - timingModel.midEndPct}%` }}
+                      >
+                        Late
+                      </span>
+                    </div>
+
+                    {/* Rail Track */}
+                    <div className="relative h-12 flex items-center">
+                      {/* Shaded zone segments */}
+                      <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-white/[0.04] border border-white/[0.06]">
+                        <div
+                          className="h-full bg-[#5EEAD4]/[0.08] border-r border-white/10"
+                          style={{ width: `${timingModel.earlyEndPct}%` }}
+                        />
+                        <div
+                          className="h-full bg-[#38BDF8]/[0.07] border-r border-white/10"
+                          style={{ width: `${timingModel.midEndPct - timingModel.earlyEndPct}%` }}
+                        />
+                        <div
+                          className="h-full bg-white/[0.02]"
+                          style={{ width: `${100 - timingModel.midEndPct}%` }}
+                        />
+                      </div>
+
+                      {/* Team Average Vertical Pin */}
+                      {timingModel.avgPct !== null && (
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-0 bottom-0 -translate-x-1/2 z-10 flex flex-col items-center"
+                          style={{ left: `${timingModel.avgPct}%` }}
+                        >
+                          <span
+                            className={`absolute bottom-full mb-0.5 px-1.5 py-0.5 rounded bg-[#081A2E] border border-[#5EEAD4]/50 text-[10px] font-semibold text-[#5EEAD4] tabular-nums whitespace-nowrap ${
+                              timingModel.avgPct <= 10
+                                ? 'left-0'
+                                : timingModel.avgPct >= 90
+                                  ? 'right-0'
+                                  : 'left-1/2 -translate-x-1/2'
+                            }`}
+                          >
+                            avg {formatClock(summary.avgContactTimeSec)}
+                          </span>
+                          <span className="w-[2px] h-full bg-[#5EEAD4]/85 rounded-full shadow-[0_0_8px_rgba(94,234,212,0.45)]" />
+                        </div>
+                      )}
+
+                      {/* Round Contact Dots */}
+                      {timingModel.dots.map(({ round, key, pct, lane }) => {
+                        const isActive = key === activeKey
+                        const offsetY = lane === 1 ? -10 : lane === 2 ? 10 : 0
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => onInspect(round)}
+                            title={`R${round.roundNumber} · ${formatClock(round.timeSec)}${
+                              round.targetArea ? ` · ${round.targetArea}` : ''
+                            }`}
+                            aria-label={`Inspect Round ${round.roundNumber} contact at ${formatClock(
+                              round.timeSec,
+                            )}`}
+                            className={`group absolute -translate-x-1/2 -translate-y-1/2 z-20 rounded-full transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
+                              isActive
+                                ? 'w-3.5 h-3.5 bg-[#5EEAD4] border-2 border-[#041120] ring-2 ring-[#5EEAD4]/50 scale-110'
+                                : 'w-2.5 h-2.5 bg-[#CBD5E1]/75 hover:bg-[#5EEAD4] border border-[#041120]/80 hover:scale-125'
+                            }`}
+                            style={{
+                              left: `${pct}%`,
+                              top: `calc(50% + ${offsetY}px)`,
+                            }}
+                          >
+                            <span className="pointer-events-none opacity-0 group-hover:opacity-100 absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 px-1.5 py-0.5 rounded bg-[#041120]/95 border border-white/15 text-[10px] font-medium text-white whitespace-nowrap tabular-nums shadow-lg transition-opacity z-30">
+                              R{round.roundNumber} · {formatClock(round.timeSec)}
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {/* Axis Tick Labels */}
+                    <div className="relative h-4 text-[10px] text-[#6E849C] tabular-nums">
+                      {timingModel.ticks.map((tick) => {
+                        const pct = (tick / timingModel.domainMax) * 100
+                        const alignClass =
+                          pct <= 2 ? 'translate-x-0' : pct >= 98 ? '-translate-x-full' : '-translate-x-1/2'
+                        return (
+                          <span
+                            key={tick}
+                            className={`absolute top-0 ${alignClass}`}
+                            style={{ left: `${pct}%` }}
+                          >
+                            {formatClock(tick)}
+                          </span>
+                        )
+                      })}
+                    </div>
+                  </div>
                 )}
               </div>
 
-              {timingModel.dots.length === 0 ? (
-                <p className="text-sm text-[#8EA4BE] py-4">
-                  No contact timestamps recorded for this filter.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-2 pt-4 pb-1">
-                  {/* Zone Labels */}
-                  <div className="relative h-4 text-[10px] font-medium uppercase tracking-wider text-[#6E849C]">
-                    <span
-                      className="absolute left-0"
-                      style={{ width: `${timingModel.earlyEndPct}%` }}
-                    >
-                      Early
-                    </span>
-                    <span
-                      className="absolute text-center"
-                      style={{
-                        left: `${timingModel.earlyEndPct}%`,
-                        width: `${timingModel.midEndPct - timingModel.earlyEndPct}%`,
-                      }}
-                    >
-                      Mid
-                    </span>
-                    <span
-                      className="absolute text-right right-0"
-                      style={{ width: `${100 - timingModel.midEndPct}%` }}
-                    >
-                      Late
+              {/* Compact Summary Metrics & Post-Shot Escape Breakdown */}
+              <div className="border-t border-white/[0.08] pt-3.5 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs tabular-nums">
+                  <div className="inline-flex items-baseline gap-2">
+                    <span className="text-[#8EA4BE]">Avg first contact</span>
+                    <span className="font-semibold text-white">
+                      {summary.avgContactTimeSec !== null
+                        ? formatClock(summary.avgContactTimeSec)
+                        : '—'}
                     </span>
                   </div>
 
-                  {/* Rail Track */}
-                  <div className="relative h-12 flex items-center">
-                    {/* Shaded zone segments */}
-                    <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-white/[0.04] border border-white/[0.06]">
-                      <div
-                        className="h-full bg-[#5EEAD4]/[0.08] border-r border-white/10"
-                        style={{ width: `${timingModel.earlyEndPct}%` }}
-                      />
-                      <div
-                        className="h-full bg-[#38BDF8]/[0.07] border-r border-white/10"
-                        style={{ width: `${timingModel.midEndPct - timingModel.earlyEndPct}%` }}
-                      />
-                      <div
-                        className="h-full bg-white/[0.02]"
-                        style={{ width: `${100 - timingModel.midEndPct}%` }}
-                      />
-                    </div>
-
-                    {/* Team Average Vertical Pin */}
-                    {timingModel.avgPct !== null && (
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-0 bottom-0 -translate-x-1/2 z-10 flex flex-col items-center"
-                        style={{ left: `${timingModel.avgPct}%` }}
+                  <div className="inline-flex items-baseline gap-2">
+                    <span className="text-[#8EA4BE]">Early aggression (&lt;0:15)</span>
+                    {summary.contactSampleSize > 0 ? (
+                      <span
+                        className={`font-semibold ${
+                          summary.contactSampleSize < SMALL_SAMPLE_SIZE
+                            ? 'text-[#EAB308]/95'
+                            : 'text-white'
+                        }`}
                       >
-                        <span
-                          className={`absolute bottom-full mb-0.5 px-1.5 py-0.5 rounded bg-[#081A2E] border border-[#5EEAD4]/50 text-[10px] font-semibold text-[#5EEAD4] tabular-nums whitespace-nowrap ${
-                            timingModel.avgPct <= 10
-                              ? 'left-0'
-                              : timingModel.avgPct >= 90
-                                ? 'right-0'
-                                : 'left-1/2 -translate-x-1/2'
-                          }`}
-                        >
-                          avg {summary.avgContactTimeSec}s
-                        </span>
-                        <span className="w-[2px] h-full bg-[#5EEAD4]/85 rounded-full shadow-[0_0_8px_rgba(94,234,212,0.45)]" />
-                      </div>
+                        {earlyAggressionCount} of {summary.contactSampleSize}
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-[#8EA4BE]">—</span>
                     )}
-
-                    {/* Round Contact Dots */}
-                    {timingModel.dots.map(({ round, key, pct, lane }) => {
-                      const isActive = key === activeKey
-                      const offsetY = lane === 1 ? -10 : lane === 2 ? 10 : 0
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => onInspect(round)}
-                          title={`R${round.roundNumber} · ${formatClock(round.timeSec)}${
-                            round.targetArea ? ` · ${round.targetArea}` : ''
-                          }`}
-                          aria-label={`Inspect Round ${round.roundNumber} contact at ${formatClock(
-                            round.timeSec,
-                          )}`}
-                          className={`group absolute -translate-x-1/2 -translate-y-1/2 z-20 rounded-full transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
-                            isActive
-                              ? 'w-3.5 h-3.5 bg-[#5EEAD4] border-2 border-[#041120] ring-2 ring-[#5EEAD4]/50 scale-110'
-                              : 'w-2.5 h-2.5 bg-[#CBD5E1]/75 hover:bg-[#5EEAD4] border border-[#041120]/80 hover:scale-125'
-                          }`}
-                          style={{
-                            left: `${pct}%`,
-                            top: `calc(50% + ${offsetY}px)`,
-                          }}
-                        >
-                          <span className="pointer-events-none opacity-0 group-hover:opacity-100 absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 px-1.5 py-0.5 rounded bg-[#041120]/95 border border-white/15 text-[10px] font-medium text-white whitespace-nowrap tabular-nums shadow-lg transition-opacity z-30">
-                            R{round.roundNumber} · {formatClock(round.timeSec)}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-
-                  {/* Axis Tick Labels */}
-                  <div className="relative h-4 text-[10px] text-[#6E849C] tabular-nums">
-                    {timingModel.ticks.map((tick) => {
-                      const pct = (tick / timingModel.domainMax) * 100
-                      const alignClass =
-                        pct <= 2 ? 'translate-x-0' : pct >= 98 ? '-translate-x-full' : '-translate-x-1/2'
-                      return (
-                        <span
-                          key={tick}
-                          className={`absolute top-0 ${alignClass}`}
-                          style={{ left: `${pct}%` }}
-                        >
-                          {formatClock(tick)}
-                        </span>
-                      )
-                    })}
                   </div>
                 </div>
-              )}
-            </div>
 
-            {/* Bottom half: Weak Anchor Vulnerability (unboxed, de-duplicated) */}
-            <div className="border-t border-white/10 pt-5 flex flex-col gap-2.5">
+                {escapeStats.totalWithEscape > 0 && (
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                    <span className="text-[#8EA4BE] shrink-0">Post-shot escape</span>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums text-[#CBD5E1]">
+                      {escapeStats.items.map((item, idx) => (
+                        <span key={item.id} className="inline-flex items-baseline gap-1">
+                          {idx > 0 && (
+                            <span aria-hidden="true" className="text-slate-600 pr-0.5">
+                              ·
+                            </span>
+                          )}
+                          <span>{item.label}</span>
+                          <span className="font-semibold text-white">{item.count}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </article>
+
+            {/* Card B2 — Weak Anchor & Hero-Drop Risk */}
+            <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-3 shrink-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-display text-lg font-bold text-white tracking-tight">
                   Weak anchor
@@ -824,35 +885,65 @@ export default function ScoutingRead({
 
               {summary.weakAnchorAreas.length === 0 ? (
                 <p className="text-sm text-[#8EA4BE]">
-                  No Hero-Drop anchor exposures recorded on this filter.
+                  No Hero-Drop weak anchor exposed on this slice.
                 </p>
               ) : (
                 <div className="flex flex-col divide-y divide-white/[0.06]">
-                  {summary.weakAnchorAreas.map((anchor) => (
-                    <div
-                      key={anchor.area}
-                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5"
-                    >
-                      <div className="flex items-baseline gap-2.5 min-w-0">
-                        <span className="text-sm font-semibold text-white">{anchor.area}</span>
-                        {summary.weakAnchorAreas.length > 1 && (
-                          <span className="text-[11px] text-[#8EA4BE] tabular-nums">
-                            {anchor.count} of {summary.heroDropTotal}
+                  {summary.weakAnchorAreas.map((anchor) => {
+                    const droppers = [
+                      ...new Set(
+                        anchor.rounds
+                          .map((r) => String(r?.heroDrop?.dropperName || '').trim())
+                          .filter(Boolean),
+                      ),
+                    ]
+                    const keptWeapons = [
+                      ...new Set(
+                        anchor.rounds
+                          .map((r) => String(r?.heroDrop?.keptWeapon || '').trim())
+                          .filter(Boolean),
+                      ),
+                    ]
+                    const patternLine = [
+                      droppers.length > 0 ? droppers.join(' / ') : null,
+                      keptWeapons.length > 0 ? keptWeapons.join(' / ') : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+
+                    return (
+                      <div
+                        key={anchor.area}
+                        className="flex flex-col gap-1.5 py-1.5 first:pt-0 last:pb-0"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                          <div className="flex items-baseline gap-2.5 min-w-0">
+                            <span className="text-sm font-semibold text-white">{anchor.area}</span>
+                            {summary.weakAnchorAreas.length > 1 && (
+                              <span className="text-[11px] text-[#8EA4BE] tabular-nums">
+                                {anchor.count} of {summary.heroDropTotal} Hero-Drops
+                              </span>
+                            )}
+                          </div>
+                          <RoundPills
+                            rounds={anchor.rounds}
+                            activeKey={activeKey}
+                            onInspect={onInspect}
+                            context={`Hero-Drop anchor at ${anchor.area}`}
+                          />
+                        </div>
+                        {patternLine && (
+                          <span className="text-xs text-[#8EA4BE] tabular-nums">
+                            {patternLine}
                           </span>
                         )}
                       </div>
-                      <RoundPills
-                        rounds={anchor.rounds}
-                        activeKey={activeKey}
-                        onInspect={onInspect}
-                        context={`Hero-Drop anchor at ${anchor.area}`}
-                      />
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
-            </div>
-          </article>
+            </article>
+          </div>
 
           {/* Card C — Sniper Roster Share & Opening Duels */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6">
@@ -1062,6 +1153,7 @@ export default function ScoutingRead({
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                 <span className="text-[#8EA4BE] tabular-nums">
+                  {matchCount > 1 ? `${matchCount}-Match Series · ` : ''}
                   {selectedMap} {sideLabel} · {totalRounds} {pluralize(totalRounds, opNoun)}
                 </span>
 

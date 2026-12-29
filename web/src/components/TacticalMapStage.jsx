@@ -8,11 +8,16 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import valorantAgents from '../data/valorantAgents.json'
+import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter'
 import {
   MAP_FLOOR_GEOMETRY,
   clampToPlayableFloor,
   isPointInSafeFloor,
 } from '../data/mapFloorGeometry'
+import {
+  getRoundKey,
+  getRoundSniperWeapon,
+} from '../utils/matchAnalytics'
 
 const DEPTH_LAYERS = [1, 2, 3, 4, 5, 6, 7, 8]
 const MIN_ZOOM = 1
@@ -20,6 +25,38 @@ const MAX_ZOOM = 2.5
 const ZOOM_STEP = 0.25
 const ISO_Z_RAD = (-45 * Math.PI) / 180
 const ISO_X_RAD = (54 * Math.PI) / 180
+const RADAR_MAP_FILES = {
+  haven: '/maps/haven.png',
+  bind: '/maps/bind.png',
+  split: '/maps/split.png',
+  lotus: '/maps/lotus.png',
+  sunset: '/maps/sunset.png',
+  abyss: '/maps/abyss.png',
+  icebox: '/maps/icebox.png',
+  fracture: '/maps/fracture.png',
+  breeze: '/maps/breeze.png',
+  corrode: '/maps/corrode.png',
+}
+
+function normalizeMapCoord(point, mapMeta) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y)) return null
+  const { x, y } = point
+  if ((Math.abs(x) > 100 || Math.abs(y) > 100) && mapMeta?.transform) {
+    const t = mapMeta.transform
+    if (
+      Number.isFinite(t.xMultiplier) &&
+      Number.isFinite(t.yMultiplier) &&
+      Number.isFinite(t.xScalarToAdd) &&
+      Number.isFinite(t.yScalarToAdd)
+    ) {
+      return {
+        x: Number(((y * t.xMultiplier + t.xScalarToAdd) * 100).toFixed(2)),
+        y: Number(((x * t.yMultiplier + t.yScalarToAdd) * 100).toFixed(2)),
+      }
+    }
+  }
+  return point
+}
 
 /**
  * Projects a 2D map-floor coordinate into the CSS 3D isometric screen plane
@@ -76,11 +113,6 @@ function formatTime(sec) {
   const mins = Math.floor(whole / 60)
   const rem = whole % 60
   return `${mins}:${String(rem).padStart(2, '0')}`
-}
-
-function getRoundKey(round) {
-  if (!round) return ''
-  return `${round.map}-${round.side}-${round.roundNumber}-${round.sniperId}`
 }
 
 function normalizeUtilityType(utilityType) {
@@ -493,15 +525,17 @@ export default function TacticalMapStage({
   const [pinHovered, setPinHovered] = useState(false)
   const [dropperHovered, setDropperHovered] = useState(false)
   const [repeekHovered, setRepeekHovered] = useState(false)
+  const [escapeHovered, setEscapeHovered] = useState(false)
   const [hoveredRoundKey, setHoveredRoundKey] = useState(null)
   const [hoveredClusterKey, setHoveredClusterKey] = useState(null)
   const [hoveredDropperClusterKey, setHoveredDropperClusterKey] = useState(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
 
-  // In-map zoom (1x -> 2.5x) & pan + interactive counter-utility toggle
+  // In-map zoom (1x -> 2.5x) & pan + interactive counter-utility & escape path toggles
   const [zoomState, setZoomState] = useState({ map: mapName, zoom: MIN_ZOOM, pan: { x: 0, y: 0 } })
   const [isPanning, setIsPanning] = useState(false)
   const [showCounterUtility, setShowCounterUtility] = useState(true)
+  const [showEscapePath, setShowEscapePath] = useState(true)
 
   const mapZoom = zoomState.map === mapName ? zoomState.zoom : MIN_ZOOM
   const mapPan = zoomState.map === mapName ? zoomState.pan : { x: 0, y: 0 }
@@ -519,31 +553,58 @@ export default function TacticalMapStage({
   const selectedKey = getRoundKey(selectedRound)
 
   const mapFloorKey = String(mapName || 'pearl').trim().toLowerCase()
-  const floorGeometry = MAP_FLOOR_GEOMETRY[mapFloorKey] || MAP_FLOOR_GEOMETRY.pearl
+  const isFlagshipIsometric = mapFloorKey === 'pearl' || mapFloorKey === 'ascent'
+  const effectiveIs3D = isFlagshipIsometric ? is3D : false
+  const floorGeometry = MAP_FLOOR_GEOMETRY[mapFloorKey] || null
   const floorClipId = `${mapFloorKey}-floor-clip-${uid}`
   const sniperClipId = `sniper-avatar-clip-${uid}`
   const dropperClipId = `dropper-avatar-clip-${uid}`
 
   const floorWallSegments = useMemo(
-    () => parseFloorWallSegments(floorGeometry.clipPathD),
-    [floorGeometry.clipPathD],
+    () => (floorGeometry ? parseFloorWallSegments(floorGeometry.clipPathD) : []),
+    [floorGeometry],
   )
 
   // Clamp coordinates inside walkable interior lanes, terminate rays at solid wall hits, and position utility cleanly along unobstructed sightline
   const clampedRounds = useMemo(() => {
     return filteredRounds.map((round) => {
-      const pos = clampToPlayableFloor(mapName, round?.position)
-      const safeEnd = clampToPlayableFloor(mapName, round?.sightlineEnd, pos)
+      const pos = clampToPlayableFloor(mapName, normalizeMapCoord(round?.position, mapMeta))
+      const safeEnd = clampToPlayableFloor(
+        mapName,
+        normalizeMapCoord(round?.sightlineEnd, mapMeta),
+        pos,
+      )
       const end = raycastWallStop(pos, safeEnd, floorWallSegments)
       const rawUtilPos = round?.counterPlay?.utilityPos
-        ? clampToPlayableFloor(mapName, round.counterPlay.utilityPos, pos)
+        ? clampToPlayableFloor(
+            mapName,
+            normalizeMapCoord(round.counterPlay.utilityPos, mapMeta),
+            pos,
+          )
         : null
       const safeRepeek = round?.counterPlay?.repeekPos
-        ? clampToPlayableFloor(mapName, round.counterPlay.repeekPos, pos)
+        ? clampToPlayableFloor(
+            mapName,
+            normalizeMapCoord(round.counterPlay.repeekPos, mapMeta),
+            pos,
+          )
         : null
       const repeekPos = safeRepeek ? raycastWallStop(pos, safeRepeek, floorWallSegments) : null
       const dropperPos = round?.heroDrop?.dropperPosition
-        ? clampToPlayableFloor(mapName, round.heroDrop.dropperPosition)
+        ? clampToPlayableFloor(
+            mapName,
+            normalizeMapCoord(round.heroDrop.dropperPosition, mapMeta),
+          )
+        : null
+      const rawEscapeEnd = round?.escapeProfile?.endPos
+        ? clampToPlayableFloor(
+            mapName,
+            normalizeMapCoord(round.escapeProfile.endPos, mapMeta),
+            pos,
+          )
+        : null
+      const escapeEnd = rawEscapeEnd
+        ? raycastWallStop(pos, rawEscapeEnd, floorWallSegments)
         : null
 
       const strat = String(round?.counterPlay?.strategyType || '').trim().toLowerCase()
@@ -569,9 +630,10 @@ export default function TacticalMapStage({
         utilPos,
         repeekPos,
         dropperPos,
+        escapeEnd,
       }
     })
-  }, [filteredRounds, mapName, floorWallSegments])
+  }, [filteredRounds, mapName, mapMeta, floorWallSegments])
 
   const selectedEntry = useMemo(
     () => clampedRounds.find((entry) => entry.key === selectedKey) || null,
@@ -690,21 +752,45 @@ export default function TacticalMapStage({
   const repeekActiveStart = Math.max(0, (Number.isFinite(contactTimeSec) ? contactTimeSec : 12) - 2)
   const isRepeekActive = Boolean(activeRepeekPos) && timelineTime >= repeekActiveStart
 
+  const activeEscapeEnd = selectedEntry?.escapeEnd || null
+  const activeEscapeProfile = selectedRound?.escapeProfile || null
+  const escapeType = String(activeEscapeProfile?.type || '').trim().toLowerCase()
+  const escapeTimeSec = Number.isFinite(activeEscapeProfile?.timeSec)
+    ? activeEscapeProfile.timeSec
+    : (Number.isFinite(contactTimeSec) ? contactTimeSec : 12) + 1.5
+  const escapeLabel = activeEscapeProfile?.label || 'Repositioned'
+  const isEscapeActive = Boolean(activeEscapeEnd) && timelineTime >= escapeTimeSec
+  const escapeColor = escapeType === 'reposition' ? '#7DD3FC' : '#A78BFA'
+
   const hasSightline = useMemo(() => {
     if (!activePos || !activeEnd) return false
     return Math.hypot(activeEnd.x - activePos.x, activeEnd.y - activePos.y) > 0.5
   }, [activePos, activeEnd])
 
   // Mathematical floor-centroid site labels & spawn bay labels (anchored cleanly with zero drift)
-  const resolvedSiteLabels = useMemo(
-    () => (Array.isArray(mapMeta?.siteLabels) ? mapMeta.siteLabels : []),
-    [mapMeta],
-  )
-  const resolvedSpawnLabels = useMemo(
-    () => (Array.isArray(mapMeta?.spawnLabels) ? mapMeta.spawnLabels : []),
-    [mapMeta],
-  )
-  const floorLabelMatrix = useMemo(() => getFloorLabelMatrix(is3D), [is3D])
+  const isCustomUnknownMap = !mapMeta && !RADAR_MAP_FILES[mapFloorKey] && !isFlagshipIsometric
+  const resolvedSiteLabels = useMemo(() => {
+    if (Array.isArray(mapMeta?.siteLabels)) return mapMeta.siteLabels
+    if (isCustomUnknownMap) {
+      return [
+        { label: 'A Site', x: 28, y: 26 },
+        { label: 'B Site', x: 72, y: 26 },
+        { label: 'Mid', x: 50, y: 50 },
+      ]
+    }
+    return []
+  }, [mapMeta, isCustomUnknownMap])
+  const resolvedSpawnLabels = useMemo(() => {
+    if (Array.isArray(mapMeta?.spawnLabels)) return mapMeta.spawnLabels
+    if (isCustomUnknownMap) {
+      return [
+        { id: 'atk-spawn', side: 'attack', shortLabel: 'ATK SPAWN', x: 50, y: 86 },
+        { id: 'def-spawn', side: 'defense', shortLabel: 'DEF SPAWN', x: 50, y: 14 },
+      ]
+    }
+    return []
+  }, [mapMeta, isCustomUnknownMap])
+  const floorLabelMatrix = useMemo(() => getFloorLabelMatrix(effectiveIs3D), [effectiveIs3D])
 
   const handleSetZoom = (nextZoom) => {
     const clamped = clampZoomValue(nextZoom)
@@ -782,15 +868,16 @@ export default function TacticalMapStage({
     setIsPanning(false)
   }
 
-  const slabTransform = is3D
+  const slabTransform = effectiveIs3D
     ? 'rotateX(54deg) rotateZ(-45deg) scale(0.95)'
     : 'rotateX(0deg) rotateZ(0deg) scale(0.92)'
 
-  const billboardTransform = is3D
+  const billboardTransform = effectiveIs3D
     ? 'rotateZ(45deg) rotateX(-54deg)'
     : 'rotateZ(0deg) rotateX(0deg)'
 
-  const mapImage = mapMeta?.image || '/assets/maps/pearl.png'
+  const mapImage =
+    (!isFlagshipIsometric && RADAR_MAP_FILES[mapFloorKey]) || mapMeta?.image || null
 
   return (
     <div ref={stageRef} className="relative z-10 w-full flex-1 flex flex-col justify-between gap-2 select-none">
@@ -802,7 +889,7 @@ export default function TacticalMapStage({
         onPointerUp={handlePanEnd}
         onPointerCancel={handlePanEnd}
         className={`relative z-10 overflow-hidden w-full mx-auto flex items-center justify-center ${
-          is3D ? 'max-w-[33rem] aspect-[11/9]' : 'max-w-[28rem] aspect-square'
+          effectiveIs3D ? 'max-w-[33rem] aspect-[11/9]' : 'max-w-[28rem] aspect-square'
         } ${
           mapZoom > 1
             ? `rounded-xl border border-white/10 bg-[#041120]/40 touch-none ${
@@ -860,8 +947,8 @@ export default function TacticalMapStage({
             style={{
               background:
                 'radial-gradient(ellipse at center, rgba(20, 128, 178, 0.24) 0%, rgba(2, 16, 34, 0) 72%)',
-              transform: is3D ? 'translateY(34px)' : 'translateY(0)',
-              opacity: is3D ? 0.9 : 0.45,
+              transform: effectiveIs3D ? 'translateY(34px)' : 'translateY(0)',
+              opacity: effectiveIs3D ? 0.9 : 0.45,
             }}
           />
 
@@ -874,52 +961,60 @@ export default function TacticalMapStage({
               transition: 'transform 500ms ease',
             }}
           >
-            {/* LAYER 1: Ambient Drop Shadow & 8 Extruded 3D Wall Skirt Depth Layers */}
-            <img
-              src={mapImage}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="pointer-events-none absolute inset-0 w-full h-full object-contain"
-              style={{
-                transform: is3D ? 'translateZ(-30px)' : 'translateZ(-4px)',
-                filter: 'brightness(0) blur(14px)',
-                opacity: is3D ? 0.62 : 0.25,
-                transition: 'transform 500ms ease, opacity 500ms ease',
-              }}
-            />
-            {DEPTH_LAYERS.map((layer) => {
-              const zPx = is3D ? -layer * 2 : 0
-              const bright = Math.max(0.11, 0.28 - layer * 0.02)
-              return (
-                <img
-                  key={layer}
-                  src={mapImage}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  className="pointer-events-none absolute inset-0 w-full h-full object-contain"
-                  style={{
-                    transform: `translateZ(${zPx}px)`,
-                    filter: `brightness(${bright}) sepia(0.55) hue-rotate(176deg) saturate(1.85) contrast(1.15)`,
-                    opacity: is3D ? 0.96 : 0,
-                    transition: 'transform 500ms ease, opacity 350ms ease',
-                  }}
-                />
-              )
-            })}
+            {/* LAYER 1: Ambient Drop Shadow & 8 Extruded 3D Wall Skirt Depth Layers (flagship 3D maps) */}
+            {mapImage && (
+              <img
+                src={mapImage}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="pointer-events-none absolute inset-0 w-full h-full object-contain"
+                style={{
+                  transform: effectiveIs3D ? 'translateZ(-30px)' : 'translateZ(-4px)',
+                  filter: 'brightness(0) blur(14px)',
+                  opacity: effectiveIs3D ? 0.62 : 0.25,
+                  transition: 'transform 500ms ease, opacity 500ms ease',
+                }}
+              />
+            )}
+            {mapImage &&
+              isFlagshipIsometric &&
+              DEPTH_LAYERS.map((layer) => {
+                const zPx = effectiveIs3D ? -layer * 2 : 0
+                const bright = Math.max(0.11, 0.28 - layer * 0.02)
+                return (
+                  <img
+                    key={layer}
+                    src={mapImage}
+                    alt=""
+                    aria-hidden="true"
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 w-full h-full object-contain"
+                    style={{
+                      transform: `translateZ(${zPx}px)`,
+                      filter: `brightness(${bright}) sepia(0.55) hue-rotate(176deg) saturate(1.85) contrast(1.15)`,
+                      opacity: effectiveIs3D ? 0.96 : 0,
+                      transition: 'transform 500ms ease, opacity 350ms ease',
+                    }}
+                  />
+                )
+              })}
 
             {/* LAYER 2: Primary Playable Top Floor Surface & Interior Walls */}
-            <img
-              src={mapImage}
-              alt={`${mapName} tactical map`}
-              draggable={false}
-              className="pointer-events-none absolute inset-0 w-full h-full object-contain"
-              style={{
-                transform: 'translateZ(0px)',
-                filter: 'brightness(0.64) contrast(1.15) saturate(0.85)',
-              }}
-            />
+            {mapImage && (
+              <img
+                src={mapImage}
+                alt={`${mapName} tactical map`}
+                draggable={false}
+                className="pointer-events-none absolute inset-0 w-full h-full object-contain"
+                style={{
+                  transform: 'translateZ(0px)',
+                  filter: isFlagshipIsometric
+                    ? 'brightness(0.64) contrast(1.15) saturate(0.85)'
+                    : 'brightness(0.70) contrast(1.12) saturate(0.28) sepia(0.22) hue-rotate(176deg) drop-shadow(0 0 18px rgba(4, 17, 32, 0.85))',
+                }}
+              />
+            )}
 
             {/* LAYER 3 & 4: Isometric Floor Site Stencil Labels (inside floor projection group — parallel to corridor walls, zero 0deg flat squash) + Clipped Telemetry */}
             <svg
@@ -931,9 +1026,11 @@ export default function TacticalMapStage({
             >
               <defs>
                 {/* Exact playable floor polygon mask excluding outer 3D skirts & surrounding void */}
-                <clipPath id={floorClipId}>
-                  <path clipRule="evenodd" d={floorGeometry.clipPathD} />
-                </clipPath>
+                {floorGeometry && (
+                  <clipPath id={floorClipId}>
+                    <path clipRule="evenodd" d={floorGeometry.clipPathD} />
+                  </clipPath>
+                )}
 
                 {coneEntries.map((entry, idx) => {
                   if (!entry.end || !Number.isFinite(entry.end.x) || !Number.isFinite(entry.end.y)) {
@@ -995,6 +1092,61 @@ export default function TacticalMapStage({
                   )
                 })()}
               </defs>
+
+              {/* Tactical Grid Surface Fallback for unknown / custom maps */}
+              {!mapImage && (
+                <g aria-hidden="true">
+                  <rect
+                    x="50"
+                    y="50"
+                    width="900"
+                    height="900"
+                    rx="24"
+                    fill="#06162A"
+                    fillOpacity="0.72"
+                    stroke="rgba(138, 184, 241, 0.22)"
+                    strokeWidth="1.5"
+                  />
+                  {[150, 250, 350, 450, 550, 650, 750, 850].map((coord) => (
+                    <g key={coord}>
+                      <line
+                        x1={coord}
+                        y1="50"
+                        x2={coord}
+                        y2="950"
+                        stroke="rgba(138, 184, 241, 0.09)"
+                        strokeWidth="1"
+                        strokeDasharray="4 6"
+                      />
+                      <line
+                        x1="50"
+                        y1={coord}
+                        x2="950"
+                        y2={coord}
+                        stroke="rgba(138, 184, 241, 0.09)"
+                        strokeWidth="1"
+                        strokeDasharray="4 6"
+                      />
+                    </g>
+                  ))}
+                  <line
+                    x1="485"
+                    y1="500"
+                    x2="515"
+                    y2="500"
+                    stroke="rgba(94, 234, 212, 0.22)"
+                    strokeWidth="1.2"
+                  />
+                  <line
+                    x1="500"
+                    y1="485"
+                    x2="500"
+                    y2="515"
+                    stroke="rgba(94, 234, 212, 0.22)"
+                    strokeWidth="1.2"
+                  />
+                </g>
+              )}
 
               {/* LAYER 3: Isometric floor stencils anchored cleanly around (0, 0) via translate + basis matrix (above tiles, below sightlines & pins) */}
               <g>
@@ -1104,7 +1256,7 @@ export default function TacticalMapStage({
               </g>
 
               {/* Strictly clipped tactical floor group */}
-              <g clipPath={`url(#${floorClipId})`}>
+              <g clipPath={floorGeometry ? `url(#${floorClipId})` : undefined}>
                 {/* Background / All-Holds 11° FOV cones & hairline sight axes */}
                 {coneEntries.map((entry, idx) => {
                   if (!entry.end || !Number.isFinite(entry.end.x) || !Number.isFinite(entry.end.y)) {
@@ -1348,10 +1500,46 @@ export default function TacticalMapStage({
                     utilityType={utilityType}
                     cx={activeUtilPos.x * 10}
                     cy={activeUtilPos.y * 10}
-                    is3D={is3D}
+                    is3D={effectiveIs3D}
                     visible={showUtility}
                     iconScale={iconScale}
                   />
+                )}
+
+                {/* 5b. Post-Shot Escape / Reposition Dashed Vector & Exit Ring */}
+                {!isAllHolds && showEscapePath && activePos && activeEscapeEnd && (
+                  <g
+                    style={{
+                      opacity: escapeHovered || isEscapeActive ? 0.92 : 0.62,
+                      transition: 'opacity 200ms ease-out',
+                    }}
+                  >
+                    <line
+                      x1={activePos.x * 10}
+                      y1={activePos.y * 10}
+                      x2={activeEscapeEnd.x * 10}
+                      y2={activeEscapeEnd.y * 10}
+                      stroke={escapeColor}
+                      strokeOpacity="0.75"
+                      strokeWidth="1.4"
+                      strokeDasharray="4 3"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                    <g
+                      transform={`translate(${activeEscapeEnd.x * 10}, ${activeEscapeEnd.y * 10}) scale(${iconScale})`}
+                    >
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="5.5"
+                        fill="rgba(6, 16, 27, 0.88)"
+                        stroke={escapeColor}
+                        strokeWidth="1.4"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </g>
+                  </g>
                 )}
 
                 {/* 6. Hero-drop Weak-Anchor & Sniper Ground Concentric Rings centered on exact anchor coordinates */}
@@ -1451,6 +1639,48 @@ export default function TacticalMapStage({
                         className="pointer-events-none absolute bottom-7 left-1/2 -translate-x-1/2 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#FF6B6B]/35 text-[11px] font-medium text-white whitespace-nowrap shadow-xl tabular-nums z-40"
                       >
                         Contact / Re-peek · {contactLabelSec}s
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })()}
+
+            {/* Interactive Hover Target for Escape Exit Marker */}
+            {!isAllHolds && showEscapePath && activePos && activeEscapeEnd && (() => {
+              const escapeEdgeTransform =
+                activeEscapeEnd.x < 18
+                  ? 'translateX(-12%)'
+                  : activeEscapeEnd.x > 82
+                    ? 'translateX(-88%)'
+                    : 'translateX(-50%)'
+              return (
+                <div
+                  className="absolute z-10 w-0 h-0"
+                  style={{
+                    left: `${activeEscapeEnd.x}%`,
+                    top: `${activeEscapeEnd.y}%`,
+                    transform: 'translateZ(2px)',
+                    transformStyle: 'preserve-3d',
+                  }}
+                >
+                  <div
+                    onMouseEnter={() => setEscapeHovered(true)}
+                    onMouseLeave={() => setEscapeHovered(false)}
+                    aria-label={`${escapeLabel} at ${formatTime(escapeTimeSec)}`}
+                    className="pointer-events-auto absolute left-0 top-0 w-5 h-5 cursor-default"
+                    style={{
+                      transform: `translate(-50%, -50%) ${billboardTransform} scale(${iconScale})`,
+                      transition: 'transform 500ms ease',
+                    }}
+                  >
+                    {escapeHovered && (
+                      <div
+                        role="tooltip"
+                        className="pointer-events-none absolute bottom-6 left-1/2 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#A78BFA]/40 text-[11px] font-medium text-white whitespace-nowrap shadow-xl tabular-nums z-40"
+                        style={{ transform: escapeEdgeTransform }}
+                      >
+                        {escapeLabel} · {formatTime(escapeTimeSec)}
                       </div>
                     )}
                   </div>
@@ -1764,41 +1994,58 @@ export default function TacticalMapStage({
             })()}
 
             {/* Hover Tooltips for Non-Selected Holds & Weak Anchors */}
-            {hoveredEntry && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute z-40 w-0 h-0"
-                style={{
-                  left: `${hoveredEntry.pos.x}%`,
-                  top: `${hoveredEntry.pos.y}%`,
-                  transform: 'translateZ(2px)',
-                  transformStyle: 'preserve-3d',
-                }}
-              >
+            {hoveredEntry && (() => {
+              const holdTooltipTransform =
+                hoveredEntry.pos.x < 18
+                  ? 'translateX(-12%)'
+                  : hoveredEntry.pos.x > 82
+                    ? 'translateX(-88%)'
+                    : 'translateX(-50%)'
+              const weaponLabel =
+                SNIPER_WEAPON_LABELS[getRoundSniperWeapon(hoveredEntry.raw)] || 'Sniper'
+              const sniperName =
+                sniperMap[hoveredEntry.raw.sniperId]?.name || hoveredEntry.raw.sniperId
+              return (
                 <div
-                  className="w-0 h-0"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute z-40 w-0 h-0"
                   style={{
+                    left: `${hoveredEntry.pos.x}%`,
+                    top: `${hoveredEntry.pos.y}%`,
+                    transform: 'translateZ(2px)',
                     transformStyle: 'preserve-3d',
-                    transform: billboardTransform,
-                    transition: 'transform 500ms ease',
                   }}
                 >
                   <div
-                    className="absolute left-0 bottom-3 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl"
-                    style={{ transform: 'translateX(-50%)' }}
+                    className="w-0 h-0"
+                    style={{
+                      transformStyle: 'preserve-3d',
+                      transform: billboardTransform,
+                      transition: 'transform 500ms ease',
+                    }}
                   >
-                    R{hoveredEntry.raw.roundNumber} ·{' '}
-                    {sniperMap[hoveredEntry.raw.sniperId]?.name || hoveredEntry.raw.sniperId} ·{' '}
-                    {hoveredEntry.raw.targetArea || 'Hold'} · {hoveredEntry.raw.outcome}
-                    {hoveredCountAtPos > 1 ? ` (+${hoveredCountAtPos - 1})` : ''}
+                    <div
+                      className="absolute left-0 bottom-3 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl"
+                      style={{ transform: holdTooltipTransform }}
+                    >
+                      R{hoveredEntry.raw.roundNumber} · {hoveredEntry.raw.targetArea || 'Hold'} ·{' '}
+                      {weaponLabel} · {sniperName}
+                      {hoveredCountAtPos > 1 ? ` (+${hoveredCountAtPos - 1})` : ''}
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )
+            })()}
 
             {isAllHolds && hoveredDropperCluster && (() => {
               const r = hoveredDropperCluster.entries[0].raw
               const d = r.heroDrop
+              const dropperTooltipTransform =
+                hoveredDropperCluster.x < 18
+                  ? 'translateX(-12%)'
+                  : hoveredDropperCluster.x > 82
+                    ? 'translateX(-88%)'
+                    : 'translateX(-50%)'
               return (
                 <div
                   aria-hidden="true"
@@ -1820,7 +2067,7 @@ export default function TacticalMapStage({
                   >
                     <div
                       className="absolute left-0 bottom-3 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#FBBF24]/35 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl"
-                      style={{ transform: 'translateX(-50%)' }}
+                      style={{ transform: dropperTooltipTransform }}
                     >
                       Weak Anchor: {d.dropperName || 'Dropper'} ({d.dropperAgent || 'Agent'}) ·{' '}
                       {d.keptWeapon || 'Pistol'}
@@ -1860,14 +2107,29 @@ export default function TacticalMapStage({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
+            disabled={!isFlagshipIsometric}
             onClick={onToggle3D}
-            aria-pressed={!is3D}
-            title={is3D ? 'Switch to 2D top-down view' : 'Switch to 3D isometric view'}
-            aria-label={is3D ? 'Switch to 2D top-down view' : 'Switch to 3D isometric view'}
-            className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer ${
-              is3D
-                ? 'bg-[#091C2E]/85 border-cyan-500/20 text-[#D3E4F8] hover:text-[#6BF0CC] hover:border-[#6BF0CC]/45'
-                : 'bg-[#103656]/90 border-[#6BF0CC]/55 text-[#6BF0CC]'
+            aria-pressed={!effectiveIs3D}
+            title={
+              !isFlagshipIsometric
+                ? '3D isometric view is exclusive to Pearl & Ascent'
+                : effectiveIs3D
+                  ? 'Switch to 2D top-down view'
+                  : 'Switch to 3D isometric view'
+            }
+            aria-label={
+              !isFlagshipIsometric
+                ? '2D radar top-down view'
+                : effectiveIs3D
+                  ? 'Switch to 2D top-down view'
+                  : 'Switch to 3D isometric view'
+            }
+            className={`w-8 h-8 rounded-lg border inline-flex items-center justify-center transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
+              !isFlagshipIsometric
+                ? 'bg-[#091C2E]/70 border-cyan-500/15 text-[#7F97B0]'
+                : effectiveIs3D
+                  ? 'bg-[#091C2E]/85 border-cyan-500/20 text-[#D3E4F8] hover:text-[#6BF0CC] hover:border-[#6BF0CC]/45'
+                  : 'bg-[#103656]/90 border-[#6BF0CC]/55 text-[#6BF0CC]'
             }`}
           >
             <Layers className="w-4 h-4" aria-hidden="true" />
@@ -1918,7 +2180,7 @@ export default function TacticalMapStage({
             </button>
           </div>
 
-          {(mapZoom > 1 || !is3D) && (
+          {(mapZoom > 1 || (isFlagshipIsometric && !is3D)) && (
             <button
               type="button"
               onClick={handleResetAllView}
@@ -2019,6 +2281,46 @@ export default function TacticalMapStage({
             )}
             <span>Counter utility</span>
           </button>
+
+          {!isAllHolds && Boolean(activeEscapeEnd) && (
+            <button
+              type="button"
+              onClick={() => setShowEscapePath((prev) => !prev)}
+              aria-pressed={showEscapePath}
+              title={
+                showEscapePath
+                  ? 'Hide post-shot escape vector on map'
+                  : 'Show post-shot escape vector on map'
+              }
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap px-1.5 py-0.5 rounded transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A78BFA] ${
+                showEscapePath
+                  ? 'bg-white/[0.08] text-slate-100'
+                  : 'opacity-45 text-slate-500 line-through hover:opacity-80'
+              }`}
+            >
+              <svg viewBox="0 0 18 10" className="w-4 h-2.5 shrink-0" aria-hidden="true">
+                <line
+                  x1="1"
+                  y1="5"
+                  x2="13"
+                  y2="5"
+                  stroke={escapeColor}
+                  strokeWidth="1.4"
+                  strokeDasharray="3 2"
+                  strokeLinecap="round"
+                />
+                <circle
+                  cx="14.5"
+                  cy="5"
+                  r="2.4"
+                  fill="#06101B"
+                  stroke={escapeColor}
+                  strokeWidth="1.2"
+                />
+              </svg>
+              <span>Escape path</span>
+            </button>
+          )}
 
           <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <svg viewBox="0 0 12 12" className="w-3 h-3 shrink-0" aria-hidden="true">

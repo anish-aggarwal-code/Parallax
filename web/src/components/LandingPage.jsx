@@ -12,6 +12,7 @@ import {
   Download,
   FileCode2,
   History,
+  Layers,
   Loader2,
   Play,
   Terminal,
@@ -88,7 +89,7 @@ async function checkMatchFile(file) {
     return {
       ok: false,
       title: `Over the ${MAX_FILE_MB} MB browser limit`,
-      detail: `"${file.name}" is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Import the compact .json written by the parser CLI. See Supported files.`,
+      detail: `"${file.name}" is ${(file.size / (1024 * 1024)).toFixed(1)} MB. Import the compact .json written by the parser CLI. See File guide.`,
     }
   }
 
@@ -396,32 +397,43 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
     [onMatchLoaded]
   )
 
-  const handleSelectedFile = useCallback(
-    async (file) => {
-      if (!file) return
+  const handleSelectedFiles = useCallback(
+    async (inputFiles) => {
+      const list = Array.from(inputFiles || []).filter(Boolean)
+      if (list.length === 0) return
+
       importRequestRef.current += 1
       const requestId = importRequestRef.current
       setMenuOpen(false)
       setGuideOpen(false)
       setPasteOpen(false)
       setFeedback(null)
-      setParsingName(file.name)
+      setParsingName(
+        list.length === 1 ? list[0].name : `${list.length} match files (series)`,
+      )
 
       // Let the loading indicator paint before JSON.parse blocks the main thread
       await new Promise((resolve) => requestAnimationFrame(() => window.setTimeout(resolve, 0)))
-      const result = await checkMatchFile(file)
-      if (requestId !== importRequestRef.current) return
-      setParsingName(null)
 
-      if (!result.ok) {
-        setFeedback({ title: result.title, detail: result.detail })
-        return
+      for (const file of list) {
+        const result = await checkMatchFile(file)
+        if (requestId !== importRequestRef.current) return
+        if (!result.ok) {
+          setParsingName(null)
+          setFeedback({ title: result.title, detail: result.detail })
+          return
+        }
       }
+
+      setParsingName(null)
       if (typeof onFileSelected === 'function') {
-        onFileSelected(file)
+        onFileSelected(list.length === 1 ? list[0] : list)
         return
       }
-      completeImport(result.payload, true)
+      if (list.length === 1) {
+        const single = await checkMatchFile(list[0])
+        if (single.ok) completeImport(single.payload, true)
+      }
     },
     [completeImport, onFileSelected]
   )
@@ -611,8 +623,8 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       e.preventDefault()
       dragDepthRef.current = 0
       setIsDragging(false)
-      const file = e.dataTransfer?.files?.[0]
-      if (file) handleSelectedFile(file)
+      const files = Array.from(e.dataTransfer?.files || [])
+      if (files.length > 0) handleSelectedFiles(files)
     }
 
     window.addEventListener('dragenter', onDragEnter)
@@ -625,7 +637,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
       window.removeEventListener('dragleave', onDragLeave)
       window.removeEventListener('drop', onDrop)
     }
-  }, [handleSelectedFile])
+  }, [handleSelectedFiles])
 
   const lastImportSubtitle = useMemo(() => {
     if (!lastCachedMeta) return 'None cached yet'
@@ -726,9 +738,9 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
               type="button"
               aria-haspopup="dialog"
               onClick={openGuide}
-              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-md bg-[#031226]/40 text-sm font-medium text-[#E2EEF9] hover:text-[#6BF0CC] hover:bg-[#072742]/80 transition-colors duration-150 cursor-pointer"
+              className="text-sm font-medium text-slate-300 hover:text-white transition-colors px-1 py-1 cursor-pointer"
             >
-              Supported files
+              File guide
             </button>
           </nav>
         </header>
@@ -750,8 +762,9 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                     feedback ? 'max-lg:hidden [@media(max-height:700px)]:hidden' : ''
                   }`}
                 >
-                  Scout VALORANT Operator holds, opening duels, and Hero-Drops from one GRID match
-                  file—then export a coach brief.
+                  Scout VALORANT sniper holds (Operator, Outlaw, Marshal &amp; Tour de Force),
+                  economy tiers, and Hero-Drops from a match or full series—then export a coach
+                  brief.
                 </p>
               </div>
 
@@ -801,6 +814,22 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                         onKeyDown={handleMenuKeyDown}
                         className="absolute left-0 top-full mt-2 w-72 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-[#8AB8F1]/25 shadow-2xl p-1.5 z-30 flex flex-col gap-1"
                       >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          tabIndex={-1}
+                          onClick={openFilePicker}
+                          className="w-full flex items-start gap-3 px-3 py-2.5 rounded-lg text-left text-sm font-medium text-[#E7F2FF] hover:bg-[#133252] transition-colors cursor-pointer"
+                        >
+                          <Layers className="w-4 h-4 text-[#6EF2C1] shrink-0 mt-0.5" aria-hidden="true" />
+                          <span className="flex flex-col min-w-0">
+                            <span>Import multi-match series</span>
+                            <span className="text-xs text-[#8FA5BA] font-normal">
+                              Select 2–3 map .json files at once
+                            </span>
+                          </span>
+                        </button>
+
                         <button
                           type="button"
                           role="menuitem"
@@ -860,20 +889,10 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
 
                 {/* Privacy line */}
                 {!feedback && (
-                  <div className="flex flex-col items-start text-[13px] md:text-sm leading-relaxed text-[#9AB0C9]">
-                    <p>
-                      <span className="inline-block">Your match file never leaves this device ·</span>{' '}
-                      <span className="inline-block">JSON up to {MAX_FILE_MB} MB</span>
-                    </p>
-                    <button
-                      type="button"
-                      aria-haspopup="dialog"
-                      onClick={openGuide}
-                      className="min-h-[28px] rounded-sm underline underline-offset-4 hover:text-[#6EF2C1] transition-colors cursor-pointer"
-                    >
-                      Supported files
-                    </button>
-                  </div>
+                  <p className="text-[13px] md:text-sm leading-relaxed text-[#9AB0C9]">
+                    Your match files never leave this device · Single match or series JSON up to{' '}
+                    {MAX_FILE_MB} MB
+                  </p>
                 )}
 
                 {/* Inline validation / error feedback */}
@@ -905,7 +924,7 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                           onClick={openGuide}
                           className="min-h-[32px] px-3 rounded-md border border-[#FFDAD6]/40 hover:border-white text-white text-[13px] font-semibold transition-colors cursor-pointer"
                         >
-                          Supported files
+                          File guide
                         </button>
                       </div>
                     </div>
@@ -928,12 +947,13 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                 ref={fileInputRef}
                 type="file"
                 accept=".json,.jsonl,application/json"
+                multiple
                 className="sr-only"
                 tabIndex={-1}
                 aria-hidden="true"
                 onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) handleSelectedFile(file)
+                  const files = Array.from(e.target.files || [])
+                  if (files.length > 0) handleSelectedFiles(files)
                   e.target.value = ''
                 }}
               />

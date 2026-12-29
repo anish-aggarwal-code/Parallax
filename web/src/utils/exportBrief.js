@@ -9,8 +9,10 @@ import {
   getContactProfile,
   getCounterPlayGroups,
   getEconomyTierBreakdown,
+  getEscapeBreakdown,
   getHoldAreas,
   getMacroTendencySummary,
+  getMatchCount,
   getOpeningDuelSummary,
   getOperatorSplit,
   getPage3Kpis,
@@ -219,11 +221,18 @@ function dominantTierSniperLabel(weaponCounts) {
     .join(' / ')
 }
 
+function formatEscapeSummaryLine(rounds) {
+  const { totalWithEscape, items } = getEscapeBreakdown(rounds)
+  if (totalWithEscape === 0 || items.length === 0) return null
+  return items.map((item) => `${item.label} ${item.count}`).join(' · ')
+}
+
 /** Opening duels, weak anchors and per-player counts, each with the rounds behind them. */
 function getInsightLines(matchData, rounds, weaponFilter = 'ALL') {
   const scoped = { ...matchData, rounds }
   const openingDuels = getOpeningDuelSummary(scoped)
   const { weakAnchorAreas, heroDropTotal } = getMacroTendencySummary(scoped)
+  const escapeLine = formatEscapeSummaryLine(rounds)
   const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const shareLabel = normalized(weaponFilter) === 'operator' ? 'Operator' : 'Sniper'
 
@@ -231,6 +240,7 @@ function getInsightLines(matchData, rounds, weaponFilter = 'ALL') {
     `Opening duels: won ${formatSample(openingDuels.wins, openingDuels.total, 'opening duel')}${
       openingDuels.total > 0 ? ` · ${formatRoundRefs(openingDuels.rounds)}` : ''
     }`,
+    ...(escapeLine ? [`Post-shot escape: ${escapeLine}`] : []),
     ...weakAnchorAreas.map(
       (anchor) =>
         `Weak anchor ${anchor.area}: ${formatSample(anchor.count, heroDropTotal, 'Hero-Drop')} · ${formatRoundRefs(anchor.rounds)}`,
@@ -387,6 +397,7 @@ export function buildFullSeriesMarkdown(matchData) {
   )
 
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const sourceLabel = isSynthetic ? 'Sample Match' : 'GRID VCT Data'
 
@@ -479,7 +490,7 @@ export function buildFullSeriesMarkdown(matchData) {
     '',
     `- **Opponent:** ${opponent}`,
     `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
-    `- **Scope:** Full Series · All Snipers`,
+    `- **Scope:** ${matchCount > 1 ? `${matchCount}-Match Series` : 'Full Series'} · All Snipers`,
     `- **Maps Covered:** ${populatedMaps.size > 0 ? [...populatedMaps].join(', ') : 'None'}`,
     `- **Total Sniper Rounds:** ${totalSeriesRounds}`,
     '',
@@ -517,6 +528,7 @@ export function buildMarkdownBrief(params) {
   const counterPlayPlan = getCounterPlayGroups(rounds)
   const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const mapLabel = !isWildcard(filters?.map) ? filters.map : 'All Maps'
   const sideLabel =
@@ -553,15 +565,17 @@ export function buildMarkdownBrief(params) {
     kpis,
     opNoun,
   })
+  const escapeSummaryLine = formatEscapeSummaryLine(rounds)
+  const seriesHeadingTag = matchCount > 1 ? ` · ${matchCount}-Match Series` : ''
 
-  const lines = [`# ${opponent} — ${mapLabel} · ${sideLabel}`]
+  const lines = [`# ${opponent}${seriesHeadingTag} — ${mapLabel} · ${sideLabel}`]
   if (isSynthetic) {
     lines.push('> **[SAMPLE MATCH]** Generated from synthetic match telemetry.')
   }
   lines.push(
     '',
     '## Scope',
-    `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
+    `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}${matchCount > 1 ? ` (${matchCount}-Match Series)` : ''}`,
     `- **Map / Side:** ${mapLabel} · ${sideLabel}`,
     `- **Weapon Filter:** ${weaponFilterLabel}`,
     `- **Economy Tier:** ${economyTierLabel}`,
@@ -592,6 +606,7 @@ export function buildMarkdownBrief(params) {
     `## Top Hold Positions (from ${rounds.length} ${pluralize(rounds.length, opNoun)})`,
     '',
     `- **Average contact:** ${formatContactProfileLine(rounds, weaponFilter)}`,
+    ...(escapeSummaryLine ? [`- **Post-shot escape:** ${escapeSummaryLine}`] : []),
   )
 
   if (holdTendencies.length === 0) {
@@ -884,6 +899,7 @@ export async function renderPngBriefBlob(params) {
         .map((sniper) => [sniper.playerId, sniper]),
     )
   const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const mapLabel = !isWildcard(filters?.map) ? filters.map : 'All Maps'
   const sideLabel =
@@ -903,7 +919,8 @@ export async function renderPngBriefBlob(params) {
       : 'Standard Buy'
     : 'All Buy Types'
 
-  const headline = `${opponent} · ${mapLabel} · ${sideLabel}`
+  const seriesHeadlineTag = matchCount > 1 ? ` · ${matchCount}-Match Series` : ''
+  const headline = `${opponent}${seriesHeadlineTag} · ${mapLabel} · ${sideLabel}`
   const scopeText = `Scope: ${weaponFilterLabel} · ${economyTierLabel} · ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel} · ${rounds.length} ${pluralize(
     rounds.length,
     opNoun,
