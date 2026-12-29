@@ -18,6 +18,7 @@ import {
   getRoundKey,
   getRoundSniperWeapon,
 } from '../utils/matchAnalytics'
+import { classifyAngleAggression } from '../utils/angleClassifier'
 
 const DEPTH_LAYERS = [1, 2, 3, 4, 5, 6, 7, 8]
 const MIN_ZOOM = 1
@@ -2005,6 +2006,9 @@ export default function TacticalMapStage({
                 SNIPER_WEAPON_LABELS[getRoundSniperWeapon(hoveredEntry.raw)] || 'Sniper'
               const sniperName =
                 sniperMap[hoveredEntry.raw.sniperId]?.name || hoveredEntry.raw.sniperId
+              const angleLabel =
+                hoveredEntry.raw.angleClassification?.angleLabel ||
+                classifyAngleAggression(hoveredEntry.raw).label
               return (
                 <div
                   aria-hidden="true"
@@ -2028,8 +2032,8 @@ export default function TacticalMapStage({
                       className="absolute left-0 bottom-3 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl"
                       style={{ transform: holdTooltipTransform }}
                     >
-                      R{hoveredEntry.raw.roundNumber} · {hoveredEntry.raw.targetArea || 'Hold'} ·{' '}
-                      {weaponLabel} · {sniperName}
+                      R{hoveredEntry.raw.roundNumber} · {angleLabel} ·{' '}
+                      {hoveredEntry.raw.targetArea || 'Hold'} · {weaponLabel} · {sniperName}
                       {hoveredCountAtPos > 1 ? ` (+${hoveredCountAtPos - 1})` : ''}
                     </div>
                   </div>

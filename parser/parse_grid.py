@@ -14,6 +14,11 @@ from typing import Any, Iterable
 
 from compression import zstd
 
+try:
+    from parser.angle_classifier import build_round_angle_classification
+except ImportError:
+    from angle_classifier import build_round_angle_classification
+
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MAP_DATA_PATH = PROJECT_ROOT / "web" / "src" / "data" / "valorantMaps.json"
@@ -1421,7 +1426,7 @@ def _build_round_row(
         sightline_end,
         maps_data,
     )
-    return {
+    round_row = {
         "roundNumber": round_data["round_number"],
         "sniperId": sniper_id,
         "map": _map_key(round_data["map"], maps_data),
@@ -1445,6 +1450,10 @@ def _build_round_row(
         "escapeProfile": escape_profile,
         "heroDrop": hero_drop,
     }
+    round_row["angleClassification"] = build_round_angle_classification(
+        round_row, {"mapsData": maps_data}
+    )
+    return round_row
 
 
 def _counter_plan(

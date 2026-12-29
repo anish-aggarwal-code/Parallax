@@ -1,3 +1,5 @@
+import { ANGLE_LABELS, ANGLE_TYPES, classifyAngleAggression } from './angleClassifier.js'
+
 const ALL_FILTERS = { map: 'ALL', side: 'ALL', weaponFilter: 'ALL', economyTier: 'ALL' }
 const DUEL_OUTCOMES = ['kill', 'death', 'trade']
 const OP_DEATH_OUTCOMES = ['death', 'trade']
@@ -590,6 +592,60 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
     weakAnchorAreas: [...anchors.entries()]
       .map(([area, areaRounds]) => ({ area, count: areaRounds.length, rounds: areaRounds }))
       .sort((left, right) => right.count - left.count || left.area.localeCompare(right.area)),
+    angleBreakdown: buildAngleBreakdown(rounds),
+  }
+}
+
+function buildAngleBreakdown(sortedRounds) {
+  const rounds = Array.isArray(sortedRounds) ? sortedRounds : []
+  const totalRounds = rounds.length
+  const buckets = Object.fromEntries(ANGLE_TYPES.map((type) => [type, []]))
+
+  for (const round of rounds) {
+    const rawType = normalized(round?.angleClassification?.angleType)
+    const type = ANGLE_TYPES.includes(rawType)
+      ? rawType
+      : classifyAngleAggression(round).angleType
+    buckets[type].push(round)
+  }
+
+  const counts = ANGLE_TYPES.map((type) => buckets[type].length)
+  const rawPcts = counts.map((count) => (totalRounds > 0 ? (count * 100) / totalRounds : 0))
+  const flooredPcts = rawPcts.map((val) => Math.floor(val))
+  const remainder = totalRounds > 0 ? 100 - flooredPcts.reduce((sum, val) => sum + val, 0) : 0
+  if (remainder > 0) {
+    const order = rawPcts
+      .map((val, idx) => ({ idx, rem: val - flooredPcts[idx], count: counts[idx] }))
+      .sort((a, b) => b.rem - a.rem || b.count - a.count || a.idx - b.idx)
+    for (let i = 0; i < remainder; i += 1) {
+      flooredPcts[order[i].idx] += 1
+    }
+  }
+
+  return ANGLE_TYPES.map((type, idx) => {
+    const groupRounds = buckets[type]
+    const duelRounds = groupRounds.filter(isDuel)
+    const duelWins = countOutcome(groupRounds, 'kill')
+    const duelTotal = duelRounds.length
+    const duelWinPct = duelTotal === 0 ? 0 : Math.round((duelWins / duelTotal) * 100)
+    return {
+      type,
+      label: ANGLE_LABELS[type],
+      count: groupRounds.length,
+      pct: totalRounds === 0 ? 0 : flooredPcts[idx],
+      duelWins,
+      duelTotal,
+      duelWinPct,
+      rounds: groupRounds,
+    }
+  })
+}
+
+export function getAngleSummary(matchData, filters = ALL_FILTERS) {
+  const rounds = sortRounds(getFilteredRounds(matchData, filters))
+  return {
+    totalRounds: rounds.length,
+    angleBreakdown: buildAngleBreakdown(rounds),
   }
 }
 

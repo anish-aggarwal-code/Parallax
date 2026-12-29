@@ -811,3 +811,115 @@ def test_synthetic_jsonl_covers_tour_de_force_headhunter_marshal_and_bonus(tmp_p
         "bonus": 1,
         "full_buy": 0,
     }
+
+
+def test_angle_classifier_and_parse_grid_parity():
+    from parser.angle_classifier import (
+        build_round_angle_classification,
+        classify_angle_aggression,
+    )
+
+    maps = read_map_data()
+
+    agg = classify_angle_aggression(
+        {
+            "map": "Pearl",
+            "side": "defense",
+            "phase": "opening",
+            "targetArea": "B Main / B Screen",
+            "outcome": "kill",
+            "timeSec": 9,
+            "position": {"x": 11.2, "y": 60.5},
+            "sightlineEnd": {"x": 9.04, "y": 42.77},
+            "escapeProfile": {"type": "dash", "label": "Tailwind Dash"},
+        },
+        {"mapsData": maps},
+    )
+    assert agg["angleType"] == "aggressive"
+    assert agg["label"] == "Aggressive"
+    assert agg["confidence"] == "high"
+    assert agg["signals"] == {
+        "zoneDepth": "forward",
+        "timingBucket": "early",
+        "isOffAxisOrExposed": False,
+    }
+
+    pas = classify_angle_aggression(
+        {
+            "map": "Pearl",
+            "side": "attack",
+            "phase": "post-plant",
+            "targetArea": "B Screen / B Main Post-Plant",
+            "outcome": "kill",
+            "timeSec": 74,
+            "position": {"x": 9.04, "y": 42.77},
+            "sightlineEnd": {"x": 11.2, "y": 60.5},
+            "escapeProfile": {"type": "held_angle", "label": "Held Angle"},
+        },
+        {"mapsData": maps},
+    )
+    assert pas["angleType"] == "passive"
+    assert pas["confidence"] == "high"
+
+    off = classify_angle_aggression(
+        {
+            "map": "Pearl",
+            "side": "attack",
+            "phase": "mid",
+            "targetArea": "B Link / B Site",
+            "outcome": "kill",
+            "timeSec": 16,
+            "position": {"x": 43.8, "y": 50.8},
+            "sightlineEnd": {"x": 26.5, "y": 50.8},
+            "escapeProfile": {"type": "teleport", "label": "Rendezvous TP"},
+        },
+        {"mapsData": maps},
+    )
+    assert off["angleType"] == "off_angle"
+    assert off["label"] == "Off-angle"
+    assert off["confidence"] == "high"
+    assert off["signals"]["isOffAxisOrExposed"] is True
+
+    mibr = json.loads(
+        (ROOT / "parser" / "output" / "mibr_2775970.json").read_text(encoding="utf-8")
+    )
+    for round_item in mibr["rounds"]:
+        attached = build_round_angle_classification(round_item, {"mapsData": maps})
+        assert attached["angleType"] in ("aggressive", "passive", "off_angle")
+        assert attached["angleLabel"] in ("Aggressive", "Passive", "Off-angle")
+        assert attached["angleConfidence"] in ("high", "medium")
+        assert isinstance(attached["angleReason"], str) and attached["angleReason"]
+
+    round_row = _build_round_row(
+        {
+            "round_number": 5,
+            "map": "Pearl",
+            "side": "defender",
+            "winner_team_id": "blue",
+            "players": {
+                "sniper": {
+                    "side": "defender",
+                    "name": "Kiro",
+                    "agent": "jett",
+                    "loadout_value": 5500,
+                    "inventory_items": ["Operator"],
+                }
+            },
+            "sniper_weapons_by_player": {"sniper": {"operator"}},
+            "contacts": {"sniper": {"time_sec": 9.0, "opponent_id": None}},
+            "postfreeze_positions": {"sniper": {"x": -4500, "y": 4000}},
+            "first_contact_positions": {},
+            "hero_drops": {},
+            "kills": [{"killer_id": "sniper", "victim_id": "opp1", "time_sec": 9.0}],
+        },
+        "sniper",
+        "blue",
+        maps,
+    )
+    assert "angleClassification" in round_row
+    assert round_row["angleClassification"]["angleType"] in (
+        "aggressive",
+        "passive",
+        "off_angle",
+    )
+    assert round_row["angleClassification"]["angleReason"]

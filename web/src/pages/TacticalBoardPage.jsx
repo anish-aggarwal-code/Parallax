@@ -41,6 +41,7 @@ import {
 import valorantAgents from '../data/valorantAgents.json'
 import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
+import { ANGLE_LABELS, classifyAngleAggression } from '../utils/angleClassifier'
 import {
   aggregateSeriesMatches,
   appendMatchesToSeries,
@@ -50,6 +51,7 @@ import {
   countUniqueRounds,
   formatSample,
   getActiveCounterPlay,
+  getAngleSummary,
   getCounterPlayGroups,
   getEconomyTierBreakdown,
   getHeroDropRounds,
@@ -85,6 +87,69 @@ const WEAPON_FILTER_OPTIONS = [
   { id: 'marshal', label: 'Marshal', shortUnit: 'Marshal' },
   { id: 'tour_de_force', label: 'Tour de Force', shortUnit: 'Tour de Force' },
 ]
+const ANGLE_FILTER_OPTIONS = [
+  { id: 'aggressive', label: 'Aggressive' },
+  { id: 'passive', label: 'Passive' },
+  { id: 'off_angle', label: 'Off-angle' },
+]
+const ANGLE_ACCENT_CLASSES = {
+  aggressive: 'text-[#F87171]',
+  passive: 'text-[#38BDF8]',
+  off_angle: 'text-[#A78BFA]',
+}
+
+function resolveRoundAngleInfo(round) {
+  if (!round) return null
+  const pre = round.angleClassification
+  if (pre?.angleType && pre?.angleLabel) {
+    return {
+      angleType: pre.angleType,
+      angleLabel: pre.angleLabel,
+      angleReason: pre.angleReason || '',
+    }
+  }
+  const computed = classifyAngleAggression(round)
+  return {
+    angleType: computed.angleType,
+    angleLabel: computed.label,
+    angleReason: computed.reason,
+  }
+}
+
+function AngleTagInline({ info, alignRight = false }) {
+  const [open, setOpen] = useState(false)
+  if (!info?.angleLabel) return null
+  const accentClass = ANGLE_ACCENT_CLASSES[info.angleType] || 'text-[#38BDF8]'
+
+  return (
+    <span
+      className="relative inline-flex items-center"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <span
+        tabIndex={0}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        aria-describedby={info.angleReason && open ? 'angle-rationale-tooltip' : undefined}
+        className={`font-medium ${accentClass} cursor-help rounded-sm focus-visible:outline-2 focus-visible:outline-[#5EEAD4]`}
+      >
+        {info.angleLabel}
+      </span>
+      {open && info.angleReason && (
+        <span
+          id="angle-rationale-tooltip"
+          role="tooltip"
+          className={`pointer-events-none absolute bottom-full mb-1.5 w-max max-w-[260px] px-2.5 py-1.5 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white leading-snug shadow-2xl tabular-nums z-50 whitespace-normal ${
+            alignRight ? 'right-0 text-right' : 'left-1/2 -translate-x-1/2 text-center'
+          }`}
+        >
+          {info.angleReason}
+        </span>
+      )}
+    </span>
+  )
+}
 
 function norm(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : ''
@@ -187,6 +252,7 @@ export default function TacticalBoardPage({
   const [selectedSniperId, setSelectedSniperId] = useState('ALL')
   const [selectedWeapon, setSelectedWeapon] = useState('ALL')
   const [selectedEconomyTier, setSelectedEconomyTier] = useState('ALL')
+  const [selectedAngleType, setSelectedAngleType] = useState('ALL')
   const [selectedPhase, setSelectedPhase] = useState('ALL')
   const [selectedEconomy, setSelectedEconomy] = useState('ALL')
   const [selectedRoundKey, setSelectedRoundKey] = useState(null)
@@ -227,7 +293,7 @@ export default function TacticalBoardPage({
     return map
   }, [snipers])
 
-  // Apply Sniper, Phase, and Hero-Drop pre-filter before invoking matchAnalytics.js
+  // Apply Sniper, Angle Type, Phase, and Hero-Drop pre-filter before invoking matchAnalytics.js
   // (matchAnalytics.js filters internally by map, side, weaponFilter, and economyTier)
   const scopedMatchData = useMemo(() => {
     const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
@@ -235,10 +301,28 @@ export default function TacticalBoardPage({
       if (selectedSniperId !== 'ALL' && round?.sniperId !== selectedSniperId) return false
       if (selectedPhase !== 'ALL' && norm(round?.phase) !== norm(selectedPhase)) return false
       if (selectedEconomy !== 'ALL' && norm(round?.economy) !== norm(selectedEconomy)) return false
+      if (
+        selectedAngleType !== 'ALL' &&
+        resolveRoundAngleInfo(round)?.angleType !== selectedAngleType
+      ) {
+        return false
+      }
       return true
     })
     return { ...matchData, rounds: subset }
-  }, [matchData, selectedSniperId, selectedPhase, selectedEconomy])
+  }, [matchData, selectedSniperId, selectedPhase, selectedEconomy, selectedAngleType])
+
+  const mapSidePreAngleRounds = useMemo(() => {
+    const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
+    return allRounds.filter((round) => {
+      if (norm(round?.map) !== norm(selectedMap)) return false
+      if (selectedSide !== 'ALL' && norm(round?.side) !== norm(selectedSide)) return false
+      if (selectedSniperId !== 'ALL' && round?.sniperId !== selectedSniperId) return false
+      if (selectedPhase !== 'ALL' && norm(round?.phase) !== norm(selectedPhase)) return false
+      if (selectedEconomy !== 'ALL' && norm(round?.economy) !== norm(selectedEconomy)) return false
+      return true
+    })
+  }, [matchData, selectedMap, selectedSide, selectedSniperId, selectedPhase, selectedEconomy])
 
   const mapSideBaseRounds = useMemo(() => {
     const rounds = Array.isArray(scopedMatchData?.rounds) ? scopedMatchData.rounds : []
@@ -272,6 +356,22 @@ export default function TacticalBoardPage({
     })
     return counts
   }, [mapSideBaseRounds, selectedWeapon])
+
+  const angleCounts = useMemo(() => {
+    const scoped = mapSidePreAngleRounds.filter((r) => {
+      if (selectedWeapon !== 'ALL' && getRoundSniperWeapon(r) !== selectedWeapon) return false
+      if (selectedEconomyTier !== 'ALL' && getRoundEconomyTier(r) !== selectedEconomyTier) {
+        return false
+      }
+      return true
+    })
+    const counts = { ALL: scoped.length, aggressive: 0, passive: 0, off_angle: 0 }
+    scoped.forEach((r) => {
+      const t = resolveRoundAngleInfo(r)?.angleType
+      if (t && t in counts) counts[t] += 1
+    })
+    return counts
+  }, [mapSidePreAngleRounds, selectedWeapon, selectedEconomyTier])
 
   const analyticsFilters = useMemo(
     () => ({
@@ -336,6 +436,19 @@ export default function TacticalBoardPage({
         economyTier: 'ALL',
       }),
     [scopedMatchData, selectedMap, selectedSide, selectedWeapon],
+  )
+  const angleSummary = useMemo(
+    () =>
+      getAngleSummary(
+        { ...matchData, rounds: mapSidePreAngleRounds },
+        {
+          map: selectedMap,
+          side: selectedSide,
+          weaponFilter: selectedWeapon,
+          economyTier: selectedEconomyTier,
+        },
+      ),
+    [matchData, mapSidePreAngleRounds, selectedMap, selectedSide, selectedWeapon, selectedEconomyTier],
   )
   const opNoun = getScopedRoundNoun(filteredRounds, selectedWeapon)
 
@@ -572,6 +685,12 @@ export default function TacticalBoardPage({
       ) {
         setSelectedEconomyTier('ALL')
       }
+      if (
+        selectedAngleType !== 'ALL' &&
+        resolveRoundAngleInfo(round)?.angleType !== selectedAngleType
+      ) {
+        setSelectedAngleType('ALL')
+      }
       if (selectedPhase !== 'ALL' && norm(round.phase) !== norm(selectedPhase)) {
         setSelectedPhase('ALL')
       }
@@ -586,6 +705,7 @@ export default function TacticalBoardPage({
       selectedSniperId,
       selectedWeapon,
       selectedEconomyTier,
+      selectedAngleType,
       selectedPhase,
       selectedEconomy,
       handleSelectRound,
@@ -652,6 +772,7 @@ export default function TacticalBoardPage({
     setSelectedSniperId('ALL')
     setSelectedWeapon('ALL')
     setSelectedEconomyTier('ALL')
+    setSelectedAngleType('ALL')
     setSelectedPhase('ALL')
     setSelectedEconomy('ALL')
     setSelectedRoundKey(null)
@@ -747,6 +868,7 @@ export default function TacticalBoardPage({
   const activeFiltersCount =
     (selectedWeapon !== 'ALL' ? 1 : 0) +
     (selectedEconomyTier !== 'ALL' ? 1 : 0) +
+    (selectedAngleType !== 'ALL' ? 1 : 0) +
     (selectedPhase !== 'ALL' ? 1 : 0) +
     (selectedEconomy !== 'ALL' ? 1 : 0) +
     (selectedSide === 'ALL' ? 1 : 0)
@@ -764,6 +886,7 @@ export default function TacticalBoardPage({
       : null,
     selectedWeapon !== 'ALL' ? SNIPER_WEAPON_LABELS[selectedWeapon] : null,
     selectedEconomyTier !== 'ALL' ? ECONOMY_TIER_LABELS[selectedEconomyTier] : null,
+    selectedAngleType !== 'ALL' ? ANGLE_LABELS[selectedAngleType] : null,
     selectedPhase !== 'ALL' ? formatPhaseLabel(selectedPhase) : null,
     selectedEconomy !== 'ALL'
       ? selectedEconomy === 'hero-drop'
@@ -791,6 +914,7 @@ export default function TacticalBoardPage({
   const activeEconomyTier = selectedRound ? getRoundEconomyTier(selectedRound) : 'full_buy'
   const activeEconomyTierLabel = ECONOMY_TIER_LABELS[activeEconomyTier] || 'Full Buy'
   const activeEscapeLabel = selectedRound?.escapeProfile?.label || null
+  const activeAngleInfo = selectedRound ? resolveRoundAngleInfo(selectedRound) : null
   const scopedFilterLabel =
     selectedWeapon === 'ALL' ? 'Sniper' : SNIPER_WEAPON_LABELS[selectedWeapon] || 'Sniper'
   const activeSniperFilter = selectedSniperId === 'ALL' ? null : sniperMap[selectedSniperId]
@@ -1220,6 +1344,60 @@ export default function TacticalBoardPage({
                           </div>
                         </div>
 
+                        {/* Angle Type */}
+                        <div className="flex flex-col gap-1.5">
+                          <span className="text-[11px] font-medium text-[#9FB2C5]">
+                            Angle Type
+                          </span>
+                          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by angle type">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsPlaying(false)
+                                setSelectedAngleType('ALL')
+                                setSelectedRoundKey(null)
+                              }}
+                              aria-pressed={selectedAngleType === 'ALL'}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium tabular-nums transition-colors cursor-pointer ${
+                                selectedAngleType === 'ALL'
+                                  ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4]'
+                                  : 'bg-[#041222] border-white/10 text-slate-200 hover:border-cyan-400/35 hover:text-white'
+                              }`}
+                            >
+                              <span>All Angles</span>
+                              <span className="text-[10.5px] opacity-75">{angleCounts.ALL}</span>
+                            </button>
+                            {ANGLE_FILTER_OPTIONS.map((option) => {
+                              const count = angleCounts[option.id] ?? 0
+                              const isActive = selectedAngleType === option.id
+                              const isDisabled = count === 0 && !isActive
+                              return (
+                                <button
+                                  key={option.id}
+                                  type="button"
+                                  disabled={isDisabled}
+                                  aria-pressed={isActive}
+                                  onClick={() => {
+                                    setIsPlaying(false)
+                                    setSelectedAngleType(option.id)
+                                    setSelectedRoundKey(null)
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium tabular-nums transition-colors ${
+                                    isActive
+                                      ? 'bg-[#5EEAD4]/15 border-[#5EEAD4]/50 text-[#5EEAD4] cursor-pointer'
+                                      : isDisabled
+                                        ? 'bg-[#041222]/40 border-white/5 text-slate-500 opacity-45 cursor-not-allowed'
+                                        : 'bg-[#041222] border-white/10 text-slate-200 hover:border-cyan-400/35 hover:text-white cursor-pointer'
+                                  }`}
+                                >
+                                  <span>{option.label}</span>
+                                  <span className="text-[10.5px] opacity-75">{count}</span>
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+
                         {/* Side, Phase & Hero-Drop Selects */}
                         <div className="grid grid-cols-3 gap-2 pt-1 border-t border-white/10">
                           <label className="flex flex-col gap-1">
@@ -1536,10 +1714,20 @@ export default function TacticalBoardPage({
                           className="h-7 sm:h-8 max-w-[165px] w-auto opacity-90 select-none"
                         />
                       </div>
-                      <span className="text-[11px] text-[#8EA4BE] leading-tight">
-                        Dropped {selectedRound.heroDrop.droppedWeapon || activeWeaponLabel}
+                      <span className="text-[11px] text-[#8EA4BE] leading-tight inline-flex flex-wrap items-center justify-center gap-x-1">
+                        <span>
+                          Dropped {selectedRound.heroDrop.droppedWeapon || activeWeaponLabel}
+                        </span>
                         {activeEscapeLabel && (
-                          <span className="text-[#CBD5E1]"> · {activeEscapeLabel}</span>
+                          <span className="text-[#CBD5E1]">· {activeEscapeLabel}</span>
+                        )}
+                        {activeAngleInfo && (
+                          <>
+                            <span aria-hidden="true" className="text-white/25">
+                              ·
+                            </span>
+                            <AngleTagInline info={activeAngleInfo} />
+                          </>
                         )}
                       </span>
                     </div>
@@ -1590,29 +1778,37 @@ export default function TacticalBoardPage({
                       weapon={activeWeapon}
                       className="h-7 sm:h-8 max-w-[156px] w-auto shrink-0 opacity-95 select-none"
                     />
-                    <span className="text-xs text-[#9FB3C8] truncate">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[#9FB3C8] min-w-0">
                       <span className="font-medium text-white/90">{activeWeaponLabel}</span>
-                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                      <span aria-hidden="true" className="text-white/25">
                         ·
                       </span>
                       <span>{activeEconomyTierLabel}</span>
-                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                      <span aria-hidden="true" className="text-white/25">
                         ·
                       </span>
                       <span>{formatPhaseLabel(selectedRound.phase)}</span>
-                      <span aria-hidden="true" className="text-white/25 mx-1.5">
+                      <span aria-hidden="true" className="text-white/25">
                         ·
                       </span>
                       <span>{formatOutcomeLabel(selectedRound.outcome)}</span>
                       {activeEscapeLabel && (
                         <>
-                          <span aria-hidden="true" className="text-white/25 mx-1.5">
+                          <span aria-hidden="true" className="text-white/25">
                             ·
                           </span>
                           <span className="text-[#CBD5E1]">{activeEscapeLabel}</span>
                         </>
                       )}
-                    </span>
+                      {activeAngleInfo && (
+                        <>
+                          <span aria-hidden="true" className="text-white/25">
+                            ·
+                          </span>
+                          <AngleTagInline info={activeAngleInfo} alignRight />
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
               )
@@ -1957,9 +2153,11 @@ export default function TacticalBoardPage({
           operatorSplit={operatorSplit}
           weaponBreakdown={weaponBreakdown}
           economyBreakdown={economyBreakdown}
+          angleBreakdown={angleSummary.angleBreakdown}
           heroDropRounds={heroDropRounds}
           selectedWeapon={selectedWeapon}
           selectedEconomyTier={selectedEconomyTier}
+          selectedAngleType={selectedAngleType}
           opNoun={opNoun}
           activeKey={activeRoundKey}
           selectedMap={selectedMap}
@@ -1975,6 +2173,11 @@ export default function TacticalBoardPage({
             setIsPlaying(false)
             setSelectedRoundKey(null)
             setSelectedEconomyTier((prev) => (prev === tierId ? 'ALL' : tierId))
+          }}
+          onToggleAngleFilter={(angleId) => {
+            setIsPlaying(false)
+            setSelectedRoundKey(null)
+            setSelectedAngleType((prev) => (prev === angleId ? 'ALL' : angleId))
           }}
           onInspect={inspectFromBreakdown}
           onBackToMap={scrollToTop}

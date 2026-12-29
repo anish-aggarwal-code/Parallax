@@ -1,5 +1,6 @@
 import { clampToPlayableFloor, isPointInSafeFloor } from './mapFloorGeometry.js'
-import sampleMatch from './sampleMatch.json'
+import sampleMatch from './sampleMatch.json' with { type: 'json' }
+import { buildRoundAngleClassification } from '../utils/angleClassifier.js'
 
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 const LAST_MATCH_STORAGE_KEY = 'parallax_last_imported_match_v1'
@@ -357,11 +358,18 @@ export function normalizeMatchProfile(data) {
         const sniperWeapon = normalizeSniperWeapon(round.sniperWeapon, 'operator')
         const economyTier = inferEconomyTier({ ...round, sniperWeapon })
         const escapeProfile = inferEscapeProfile(round, sniperAgentMap)
+        const angleClassification = buildRoundAngleClassification({
+          ...round,
+          sniperWeapon,
+          economyTier,
+          escapeProfile,
+        })
         return {
           ...round,
           sniperWeapon,
           economyTier,
           escapeProfile,
+          angleClassification,
         }
       })
     : data.rounds
@@ -534,6 +542,17 @@ export function validateMatchProfile(data) {
           title: 'Out-of-bounds escapeProfile coordinates',
           detail: `Round ${round.roundNumber ?? i + 1} has escapeProfile.endPos outside 0–100 bounds.`,
         }
+      }
+    }
+    if (
+      round.angleClassification !== undefined &&
+      round.angleClassification !== null &&
+      !isPlainObject(round.angleClassification)
+    ) {
+      return {
+        ok: false,
+        title: 'Invalid angleClassification field',
+        detail: `Round ${round.roundNumber ?? i + 1} angleClassification must be an object when provided.`,
       }
     }
   }

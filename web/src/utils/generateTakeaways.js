@@ -3,6 +3,7 @@ import {
   SMALL_SAMPLE_SIZE,
   countUniqueRounds,
   formatSample,
+  getAngleSummary,
   getEconomyTierBreakdown,
   getEscapeBreakdown,
   getHeroDropRounds,
@@ -518,6 +519,71 @@ export function generateTakeaways({
       rounds: dedupeSortedRounds([...(p1.rounds || []), ...(p2.rounds || [])]),
     })
   }
+
+  // 6. ANGLE TENDENCY — Aggressive / Passive / Off-angle / Mixed prescription
+  const { angleBreakdown } = getAngleSummary(scopedData, scopedFilters)
+  const byAngle = Object.fromEntries(angleBreakdown.map((item) => [item.type, item]))
+  const aggAngle = byAngle.aggressive || { count: 0, pct: 0, rounds: [] }
+  const pasAngle = byAngle.passive || { count: 0, pct: 0, rounds: [] }
+  const offAngle = byAngle.off_angle || { count: 0, pct: 0, rounds: [] }
+
+  let angleAccent = '#F59E0B'
+  let angleEvidence = `${totalRounds} ${pluralize(totalRounds, resolvedOpNoun)}`
+  let angleRounds = rounds
+  let angleBuilt
+
+  if (aggAngle.pct >= 50) {
+    const sample = formatSample(aggAngle.count, totalRounds, resolvedOpNoun)
+    angleAccent = '#F87171'
+    angleEvidence = sample
+    angleRounds = aggAngle.rounds
+    angleBuilt = buildSegments([
+      'Aggressive forward profile — ',
+      { text: `${aggAngle.pct}% (${sample})`, strong: true },
+      ' are early forward peeks; open rounds with flash/smoke on main chokes to punish early lines instead of slow-defaulting.',
+    ])
+  } else if (pasAngle.pct >= 50) {
+    const sample = formatSample(pasAngle.count, totalRounds, resolvedOpNoun)
+    angleAccent = '#38BDF8'
+    angleEvidence = sample
+    angleRounds = pasAngle.rounds
+    angleBuilt = buildSegments([
+      'Passive pixel-hold profile — ',
+      { text: `${pasAngle.pct}% (${sample})`, strong: true },
+      ' are deep site/post-plant holds; save recon drone, dart, or flash for late site hits rather than burning utility early.',
+    ])
+  } else if (offAngle.pct >= 25) {
+    const sample = formatSample(offAngle.count, totalRounds, resolvedOpNoun)
+    angleAccent = '#F59E0B'
+    angleEvidence = sample
+    angleRounds = offAngle.rounds
+    angleBuilt = buildSegments([
+      'Frequent off-angle trapper — ',
+      { text: `${offAngle.pct}% (${sample})`, strong: true },
+      ' are exposed cross-angles; clear non-default pockets with utility and swing in pairs to force trades.',
+    ])
+  } else {
+    angleBuilt = buildSegments([
+      'Mixed angle profile (',
+      {
+        text: `${aggAngle.pct}% Aggressive · ${pasAngle.pct}% Passive · ${offAngle.pct}% Off-angle`,
+        strong: true,
+      },
+      ') — vary default timing so they cannot script early peeks or late pixel holds.',
+    ])
+  }
+
+  takeaways.push({
+    id: 'angle-tendency',
+    category: 'ANGLE TENDENCY',
+    accentColor: angleAccent,
+    sampleSize: totalRounds,
+    isLowSample: totalRounds < SMALL_SAMPLE_SIZE,
+    evidenceLabel: angleEvidence,
+    segments: angleBuilt.segments,
+    text: angleBuilt.text,
+    rounds: dedupeSortedRounds(angleRounds),
+  })
 
   return takeaways
 }

@@ -10,6 +10,7 @@ import {
   SMALL_SAMPLE_SIZE,
   countUniqueRounds,
   formatSample,
+  getAngleSummary,
   getEscapeBreakdown,
   getHoldAreas,
   getMatchCount,
@@ -18,6 +19,16 @@ import {
 } from '../utils/matchAnalytics'
 
 const OPERATOR_COLORS = ['#5EEAD4', '#38BDF8', '#818CF8', '#60A5FA']
+const ANGLE_COLORS = {
+  aggressive: '#F87171',
+  passive: '#38BDF8',
+  off_angle: '#F59E0B',
+}
+const ANGLE_SUBTITLES = {
+  aggressive: 'Forward early-space peeks',
+  passive: 'Deep site & pixel holds',
+  off_angle: 'Non-default exposed cross-angles',
+}
 const WEAPON_COLORS = {
   operator: '#5EEAD4',
   outlaw: '#38BDF8',
@@ -71,9 +82,11 @@ export default function ScoutingRead({
   operatorSplit,
   weaponBreakdown = [],
   economyBreakdown = [],
+  angleBreakdown = null,
   heroDropRounds = null,
   selectedWeapon = 'ALL',
   selectedEconomyTier = 'ALL',
+  selectedAngleType = 'ALL',
   opNoun,
   activeKey,
   selectedMap,
@@ -82,6 +95,7 @@ export default function ScoutingRead({
   activeFilterTags = [],
   onToggleWeaponFilter,
   onToggleEconomyTierFilter,
+  onToggleAngleFilter,
   onInspect,
   onBackToMap,
   onOpenExport,
@@ -180,6 +194,34 @@ export default function ScoutingRead({
   }, [weaponBreakdown])
   const isOperatorOnlyFilter = String(selectedWeapon || '').trim().toLowerCase() === 'operator'
   const shareHeading = isOperatorOnlyFilter ? 'Operator share' : 'Sniper share'
+
+  const resolvedAngleBreakdown = useMemo(() => {
+    if (Array.isArray(angleBreakdown) && angleBreakdown.length > 0) return angleBreakdown
+    if (Array.isArray(summary?.angleBreakdown) && summary.angleBreakdown.length > 0) {
+      return summary.angleBreakdown
+    }
+    return getAngleSummary({ rounds: filteredRounds }).angleBreakdown
+  }, [angleBreakdown, summary, filteredRounds])
+
+  const angleTotalRounds = useMemo(
+    () => resolvedAngleBreakdown.reduce((sum, item) => sum + (item.count || 0), 0),
+    [resolvedAngleBreakdown],
+  )
+  const angleNoun = useMemo(() => {
+    const allAngleRounds = resolvedAngleBreakdown.flatMap((row) => row.rounds || [])
+    const shared =
+      allAngleRounds.length > 0 && countUniqueRounds(allAngleRounds) !== allAngleRounds.length
+    const base = isOperatorOnlyFilter ? 'Op' : 'sniper'
+    return `${base} ${shared ? 'hold' : 'round'}`
+  }, [resolvedAngleBreakdown, isOperatorOnlyFilter])
+  const dominantAngleCallout = useMemo(() => {
+    if (angleTotalRounds === 0) return '0 rounds'
+    const sorted = resolvedAngleBreakdown.slice().sort((a, b) => b.count - a.count)
+    const top = sorted[0]
+    const tied = sorted.filter((row) => row.count === top.count)
+    if (tied.length > 1) return 'Balanced profile'
+    return `${top.pct}% ${top.label}`
+  }, [resolvedAngleBreakdown, angleTotalRounds])
 
   const subtitleParts = [
     selectedMap,
@@ -944,6 +986,208 @@ export default function ScoutingRead({
               )}
             </article>
           </div>
+
+          {/* Angle Aggression Breakdown Visual */}
+          <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <div className="flex flex-wrap items-baseline gap-3">
+                <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                  Angle aggression
+                </h3>
+                {selectedAngleType !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => onToggleAngleFilter?.('ALL')}
+                    className="text-[11px] font-medium text-[#5EEAD4] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Show all
+                  </button>
+                )}
+                <span className="text-xs text-slate-400">
+                  Classified by zone depth, contact timing &amp; cover offset
+                </span>
+              </div>
+
+              <div className="flex items-baseline gap-2.5 tabular-nums">
+                <span
+                  className={`text-sm font-semibold ${
+                    angleTotalRounds > 0 && angleTotalRounds < SMALL_SAMPLE_SIZE
+                      ? 'text-[#EAB308]/95'
+                      : 'text-white'
+                  }`}
+                >
+                  {dominantAngleCallout}
+                </span>
+                {angleTotalRounds > 0 && (
+                  <SampleSize total={angleTotalRounds}>
+                    {angleTotalRounds} {pluralize(angleTotalRounds, angleNoun)}
+                  </SampleSize>
+                )}
+              </div>
+            </div>
+
+            {angleTotalRounds === 0 ? (
+              <p className="text-sm text-[#8EA4BE] py-2">
+                No angle aggression telemetry available for this slice.
+              </p>
+            ) : (
+              <>
+                {/* Compact 3-Segment Proportional Bar */}
+                <div
+                  role="group"
+                  aria-label="Angle aggression distribution"
+                  className={`h-2 w-full rounded-full overflow-hidden flex bg-white/5 ${
+                    resolvedAngleBreakdown.filter((r) => r.count > 0).length > 1 ? 'gap-[2px]' : ''
+                  }`}
+                >
+                  {resolvedAngleBreakdown
+                    .filter((item) => item.count > 0)
+                    .map((item) => {
+                      const color = ANGLE_COLORS[item.type] || '#38BDF8'
+                      const isSelected = selectedAngleType === item.type
+                      const isDimmed = selectedAngleType !== 'ALL' && !isSelected
+                      return (
+                        <button
+                          key={item.type}
+                          type="button"
+                          onClick={() => onToggleAngleFilter?.(item.type)}
+                          aria-pressed={isSelected}
+                          title={`${item.label} · ${item.pct}% (${formatSample(
+                            item.count,
+                            angleTotalRounds,
+                            angleNoun,
+                          )})`}
+                          aria-label={`Filter by ${item.label}, ${item.pct}%`}
+                          className={`h-full transition-opacity cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
+                            isDimmed ? 'opacity-35 hover:opacity-80' : 'opacity-100 hover:opacity-85'
+                          }`}
+                          style={{
+                            width: `${(item.count / angleTotalRounds) * 100}%`,
+                            backgroundColor: color,
+                          }}
+                        />
+                      )
+                    })}
+                </div>
+
+                {/* 3 Structured Hairline-Separated Rows */}
+                <div className="flex flex-col divide-y divide-white/[0.06]">
+                  {resolvedAngleBreakdown.map((item) => {
+                    const color = ANGLE_COLORS[item.type] || '#38BDF8'
+                    const isSelected = selectedAngleType === item.type
+                    const isDimmed = selectedAngleType !== 'ALL' && !isSelected
+                    const isEmpty = item.count === 0
+                    const canFilter = !isEmpty || isSelected
+                    const barWidth =
+                      item.count > 0 ? Math.max(4, Math.min(100, item.pct)) : 0
+
+                    return (
+                      <div
+                        key={item.type}
+                        className={`grid grid-cols-1 md:grid-cols-12 gap-x-6 gap-y-2 items-center py-3 first:pt-1 last:pb-0 transition-opacity ${
+                          isEmpty && !isSelected
+                            ? 'opacity-45'
+                            : isDimmed
+                              ? 'opacity-55 hover:opacity-100'
+                              : 'opacity-100'
+                        }`}
+                      >
+                        {/* Left: Dot + Interactive Label + Micro-Subtitle */}
+                        <div className="md:col-span-4 flex flex-col gap-0.5 min-w-0">
+                          <button
+                            type="button"
+                            disabled={!canFilter}
+                            aria-pressed={isSelected}
+                            onClick={() => canFilter && onToggleAngleFilter?.(item.type)}
+                            className={`group inline-flex items-center gap-2.5 text-left w-fit rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
+                              canFilter ? 'cursor-pointer' : 'cursor-not-allowed'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span
+                              className={`text-sm font-semibold transition-colors ${
+                                isSelected
+                                  ? 'text-[#5EEAD4]'
+                                  : canFilter
+                                    ? 'text-white group-hover:text-[#5EEAD4]'
+                                    : 'text-[#8EA4BE]'
+                              }`}
+                            >
+                              {item.label}
+                            </span>
+                          </button>
+                          <span className="text-xs text-[#8EA4BE] pl-5">
+                            {ANGLE_SUBTITLES[item.type]}
+                          </span>
+                        </div>
+
+                        {/* Middle: Proportional Bar + % + Sample Count */}
+                        <button
+                          type="button"
+                          disabled={!canFilter}
+                          onClick={() => canFilter && onToggleAngleFilter?.(item.type)}
+                          aria-label={`Filter by ${item.label}: ${item.pct}% (${formatSample(
+                            item.count,
+                            angleTotalRounds,
+                            angleNoun,
+                          )})`}
+                          className={`md:col-span-4 flex flex-col gap-1.5 text-left rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
+                            canFilter ? 'cursor-pointer' : 'cursor-not-allowed'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                            <span className="text-sm font-bold text-white">{item.pct}%</span>
+                            <SampleSize total={angleTotalRounds}>
+                              {formatSample(item.count, angleTotalRounds, angleNoun)}
+                            </SampleSize>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-white/5 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${barWidth}%`,
+                                backgroundColor: color,
+                              }}
+                            />
+                          </div>
+                        </button>
+
+                        {/* Right: Duel Win Rate + Borderless Proof Round Links */}
+                        <div className="md:col-span-4 flex flex-wrap items-center justify-between md:justify-end gap-x-4 gap-y-1.5">
+                          <span className="text-xs tabular-nums text-[#CBD5E1] whitespace-nowrap">
+                            {item.duelTotal > 0 ? (
+                              <span
+                                className={
+                                  item.duelWinPct >= 50 ? 'text-[#CBD5E1]' : 'text-[#8EA4BE]'
+                                }
+                              >
+                                {item.duelWinPct}% duel win
+                              </span>
+                            ) : (
+                              <span className="text-[#6E849C]">—</span>
+                            )}
+                          </span>
+
+                          {item.rounds.length > 0 && (
+                            <RoundPills
+                              rounds={item.rounds}
+                              activeKey={activeKey}
+                              onInspect={onInspect}
+                              context={`${item.label} angle hold`}
+                            />
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </>
+            )}
+          </article>
 
           {/* Card C — Sniper Roster Share & Opening Duels */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6">

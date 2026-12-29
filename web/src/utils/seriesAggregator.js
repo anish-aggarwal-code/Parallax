@@ -4,6 +4,7 @@ import {
   normalizeMatchProfile,
   normalizeSniperWeapon,
 } from '../data/dataAdapter.js'
+import { buildRoundAngleClassification } from './angleClassifier.js'
 
 const DUEL_OUTCOMES = new Set(['kill', 'death', 'trade'])
 const OP_DEATH_OUTCOMES = new Set(['death', 'trade'])
@@ -367,6 +368,12 @@ export function aggregateSeriesMatches(items = []) {
         sniperId: resolvedSniperId,
         sniperWeapon,
         economyTier,
+        angleClassification: buildRoundAngleClassification({
+          ...round,
+          sniperId: resolvedSniperId,
+          sniperWeapon,
+          economyTier,
+        }),
         matchId: entry.matchId,
         matchLabel: shortLabel,
       })

@@ -6,6 +6,7 @@ import {
   countUniqueRounds,
   formatKpiSamples,
   formatSample,
+  getAngleSummary,
   getContactProfile,
   getCounterPlayGroups,
   getEconomyTierBreakdown,
@@ -54,6 +55,12 @@ const WEAPON_SHORT_LABELS = {
   outlaw: 'Outlaw',
   marshal: 'Marshal',
   tour_de_force: 'Ult',
+}
+
+const ANGLE_COLORS = {
+  aggressive: '#F87171',
+  passive: '#38BDF8',
+  off_angle: '#F59E0B',
 }
 
 function sanitizeSlug(value, fallback = 'all') {
@@ -225,6 +232,29 @@ function formatEscapeSummaryLine(rounds) {
   const { totalWithEscape, items } = getEscapeBreakdown(rounds)
   if (totalWithEscape === 0 || items.length === 0) return null
   return items.map((item) => `${item.label} ${item.count}`).join(' · ')
+}
+
+function buildAngleMarkdownLines(angleBreakdown, totalRounds, opNoun) {
+  if (totalRounds === 0) {
+    return ['No sniper rounds recorded for Angle Aggression in this filter.']
+  }
+  const rows = [
+    '| Angle Type | Frequency | Rounds | Duel Win |',
+    '| --- | --- | --- | --- |',
+  ]
+  angleBreakdown.forEach((item) => {
+    const freqText = `${item.pct}%`
+    const roundsSample = formatSample(item.count, totalRounds, opNoun)
+    const refs = item.rounds.length > 0 ? ` (${formatRoundRefs(item.rounds)})` : ''
+    const duelText =
+      item.duelTotal > 0
+        ? `${item.duelWinPct}% (${formatSample(item.duelWins, item.duelTotal, 'duel')})`
+        : '—'
+    rows.push(
+      `| ${item.label} | ${freqText} | ${escapeMdCell(`${roundsSample}${refs}`)} | ${escapeMdCell(duelText)} |`,
+    )
+  })
+  return rows
 }
 
 /** Opening duels, weak anchors and per-player counts, each with the rounds behind them. */
@@ -557,6 +587,7 @@ export function buildMarkdownBrief(params) {
     filters?.map || 'ALL',
     filters?.side || 'ALL',
   )
+  const { angleBreakdown } = getAngleSummary({ ...matchData, rounds })
 
   const takeaways = generateTakeaways({
     matchData,
@@ -602,6 +633,10 @@ export function buildMarkdownBrief(params) {
     '## Economy-Tier Buy Rates',
     '',
     ...buildEconomyMarkdownLines(econRows, opNoun),
+    '',
+    '### Angle Aggression',
+    '',
+    ...buildAngleMarkdownLines(angleBreakdown, rounds.length, opNoun),
     '',
     `## Top Hold Positions (from ${rounds.length} ${pluralize(rounds.length, opNoun)})`,
     '',
@@ -948,6 +983,7 @@ export async function renderPngBriefBlob(params) {
     filters?.map || 'ALL',
     filters?.side || 'ALL',
   )
+  const { angleBreakdown } = getAngleSummary({ ...matchData, rounds })
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready
@@ -1075,7 +1111,9 @@ export async function renderPngBriefBlob(params) {
   const kpiHeight = 114
   const arsenalTop = kpiTop + kpiHeight + 26
   const arsenalHeight = 96
-  const bodyTop = arsenalTop + arsenalHeight + 30
+  const angleBandTop = arsenalTop + arsenalHeight + 16
+  const angleBandHeight = 46
+  const bodyTop = angleBandTop + angleBandHeight + 24
   const footerY = bodyTop + bodyHeight + 38
   const logicalHeight = Math.max(minH, footerY + 42)
 
@@ -1273,6 +1311,57 @@ export async function renderPngBriefBlob(params) {
         ? `${tier.uniqueRounds} ${pluralize(tier.uniqueRounds, 'rd')}`
         : '0 rounds'
     ctx.fillText(getClippedSingleLine(ctx, subText, tierCellW), tx, ty + 30)
+  })
+
+  // Crisp Compact Band: Angle Aggression Split Bar + Inline Percentage Readout
+  drawHairline(ctx, padding, angleBandTop + angleBandHeight, W - padding, angleBandTop + angleBandHeight)
+
+  ctx.fillStyle = '#9FB2C5'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('ANGLE AGGRESSION', leftX, angleBandTop + 25)
+
+  const angleBarX = leftX + 166
+  const angleBarY = angleBandTop + 17
+  const angleBarW = 540
+  const angleBarH = 9
+  drawRoundedRect(ctx, angleBarX, angleBarY, angleBarW, angleBarH, 4.5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.fill()
+
+  if (rounds.length > 0) {
+    let segX = angleBarX
+    const activeAngles = angleBreakdown.filter((item) => item.count > 0)
+    ctx.save()
+    drawRoundedRect(ctx, angleBarX, angleBarY, angleBarW, angleBarH, 4.5)
+    ctx.clip()
+    activeAngles.forEach((seg, idx) => {
+      const w = (seg.count / rounds.length) * angleBarW
+      ctx.fillStyle = ANGLE_COLORS[seg.type] || '#38BDF8'
+      ctx.fillRect(segX, angleBarY, w - (idx < activeAngles.length - 1 ? 2 : 0), angleBarH)
+      segX += w
+    })
+    ctx.restore()
+  }
+
+  let readoutX = angleBarX + angleBarW + 28
+  angleBreakdown.forEach((item, idx) => {
+    const color = ANGLE_COLORS[item.type] || '#38BDF8'
+    const textY = angleBandTop + 25
+    if (idx > 0) {
+      ctx.fillStyle = '#475569'
+      ctx.font = `500 12.5px ${UI_FONT_FAMILY}`
+      ctx.fillText('·', readoutX - 16, textY)
+    }
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(readoutX + 4, textY - 4, 3.8, 0, Math.PI * 2)
+    ctx.fill()
+
+    const labelStr = `${item.label} ${item.pct}%`
+    ctx.fillStyle = item.count > 0 ? '#E7F2FF' : '#8EA4BE'
+    ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
+    ctx.fillText(labelStr, readoutX + 13, textY)
+    readoutX += ctx.measureText(labelStr).width + 38
   })
 
   // 2-Column Editorial Body
