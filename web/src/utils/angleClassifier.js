@@ -154,20 +154,33 @@ export function classifyAngleAggression(round, context = {}) {
   const rawArea = typeof round?.targetArea === 'string' ? round.targetArea.trim() : ''
   const primaryHold = rawArea ? rawArea.split('/')[0].trim() : ''
   const holdZone = primaryHold || rawArea || 'Hold'
-  const phase = norm(round?.phase)
+  const rawPhase = norm(round?.phase)
+  const phase = rawPhase === 'post-plant' ? 'post_plant' : rawPhase
   const side = norm(round?.side) || 'defense'
   const outcome = norm(round?.outcome)
   const timeSec = Number.isFinite(round?.timeSec) ? round.timeSec : null
   const timeTag = formatClock(timeSec)
 
+  const explicitlyNotPlanted = round?.spikePlanted === false || phase === 'late_preplant'
+  const hasTimestampedPostPlant =
+    round?.spikePlanted === true &&
+    Number.isFinite(round?.plantTimeSec) &&
+    timeSec !== null &&
+    timeSec >= round.plantTimeSec
   const isPostPlantOrRetake =
-    phase === 'post-plant' || phase === 'retake' || POST_PLANT_RE.test(rawArea)
+    phase === 'retake' ||
+    (!explicitlyNotPlanted &&
+      (phase === 'post_plant' ||
+        round?.isPostPlant === true ||
+        hasTimestampedPostPlant ||
+        ((round?.spikePlanted === true || round?.spikePlanted === undefined) &&
+          POST_PLANT_RE.test(rawArea))))
 
-  // Signal B — Contact Timing ('early' | 'mid' | 'late')
+  // Signal B — Contact Timing ('early' <= 20s | 'mid' 21–40s | 'late' > 40s or post_plant)
   let timingBucket = 'mid'
-  if (isPostPlantOrRetake || (timeSec !== null && timeSec >= 26)) {
+  if (isPostPlantOrRetake || phase === 'late_preplant' || (timeSec !== null && timeSec > 40)) {
     timingBucket = 'late'
-  } else if (timeSec !== null && timeSec <= 13) {
+  } else if (timeSec !== null && timeSec <= 20) {
     timingBucket = 'early'
   }
 
@@ -265,8 +278,8 @@ export function classifyAngleAggression(round, context = {}) {
     }
   } else if (isPostPlantOrRetake) {
     reason = `Post-plant pixel hold${timeTag ? ` (${timeTag})` : ''} anchoring ${holdZone}`
-  } else if (timingBucket === 'late') {
-    reason = `Late-round pixel hold${timeTag ? ` (${timeTag})` : ''} anchoring ${holdZone}`
+  } else if (timingBucket === 'late' || phase === 'late_preplant') {
+    reason = `Late pre-plant pixel hold${timeTag ? ` (${timeTag})` : ''} anchoring ${holdZone}`
   } else if (SITE_BOX_RE.test(holdZone)) {
     reason = `Anchored site hold${timeTag ? ` (${timeTag})` : ''} at ${holdZone}`
   } else {

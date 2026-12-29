@@ -469,6 +469,24 @@ def _update_round_from_game(
     if isinstance(clock, dict) and isinstance(clock.get("currentSeconds"), (int, float)):
         round_data["clock"] = float(clock["currentSeconds"])
         round_data["clock_ticks_backwards"] = bool(clock.get("ticksBackwards", True))
+    if round_data.get("live") and (
+        game_state.get("bombPlanted") is True or game_state.get("spikePlanted") is True
+    ):
+        round_data["spike_planted"] = True
+        if round_data.get("plant_time_sec") is None:
+            explicit_plant = game_state.get("plantTimeSec", game_state.get("bombPlantedAt"))
+            if isinstance(explicit_plant, (int, float)) and not isinstance(explicit_plant, bool):
+                round_data["plant_time_sec"] = max(0.0, float(explicit_plant))
+    if round_data.get("live"):
+        for objective in game_state.get("objectives", []) or []:
+            if not isinstance(objective, dict):
+                continue
+            obj_type = str(objective.get("type") or objective.get("id") or "").casefold()
+            if "plantbomb" in obj_type and (
+                bool(objective.get("completed"))
+                or (isinstance(objective.get("completionCount"), (int, float)) and objective["completionCount"] >= 1)
+            ):
+                round_data["spike_planted"] = True
     for team in game_state.get("teams", []):
         if not isinstance(team, dict):
             continue
@@ -867,6 +885,7 @@ def _new_round(
         "hero_drops": {},
         "economy_start": {},
         "economy_end": {},
+        "spike_planted": False,
         "plant_time_sec": None,
         "postfreeze_positions": {},
     }
@@ -958,10 +977,17 @@ def _apply_event(
 
     actor_id = str(actor.get("id")) if actor.get("id") is not None else None
     target_id = str(target.get("id")) if target.get("id") is not None else None
-    if event_type == "player-completed-plantBomb":
-        round_data["plant_time_sec"] = _time_seconds(
-            round_data, round_data.get("clock"), at
-        )
+    event_cf = event_type.casefold()
+    is_plant_completed = event_type in (
+        "player-completed-plantBomb",
+        "team-completed-plantBomb",
+    ) or ("plantbomb" in event_cf and "completed" in event_cf)
+    if is_plant_completed:
+        round_data["spike_planted"] = True
+        if round_data["plant_time_sec"] is None:
+            round_data["plant_time_sec"] = _time_seconds(
+                round_data, round_data.get("clock"), at
+            )
 
     if event_type == "player-used-ability" and actor_id:
         actor_player = round_data["players"].get(actor_id, {})
@@ -1320,14 +1346,37 @@ def _derive_escape_profile(
     }
 
 
-def _phase_for_time(time_sec: float, plant_time_sec: float | None = None) -> str:
-    if plant_time_sec is not None and time_sec >= plant_time_sec:
-        return "post-plant"
-    if time_sec <= 14:
+def _timing_window_for_time(time_sec: float | None) -> str | None:
+    if (
+        not isinstance(time_sec, (int, float))
+        or isinstance(time_sec, bool)
+        or time_sec < 0
+    ):
+        return None
+    if time_sec <= 20:
+        return "0_20"
+    if time_sec <= 40:
+        return "20_40"
+    return "40_plus"
+
+
+def _phase_for_time(
+    time_sec: float,
+    plant_time_sec: float | None = None,
+    spike_planted: bool | None = None,
+) -> str:
+    """Resolve event-gated tactical phase without inferring post_plant from elapsed clock alone."""
+    is_planted = (
+        spike_planted is True
+        or (spike_planted is None and plant_time_sec is not None)
+    )
+    if is_planted and plant_time_sec is not None and time_sec >= plant_time_sec:
+        return "post_plant"
+    if time_sec <= 20:
         return "opening"
-    if time_sec <= 35:
+    if time_sec <= 40:
         return "mid"
-    return "post-plant"
+    return "late_preplant"
 
 
 def _build_round_row(
@@ -1414,7 +1463,13 @@ def _build_round_row(
         time_sec,
         sniper_weapon=sniper_weapon,
     )
-    phase = _phase_for_time(time_sec, round_data.get("plant_time_sec"))
+    plant_time_sec = round_data.get("plant_time_sec")
+    spike_planted = bool(round_data.get("spike_planted") or plant_time_sec is not None)
+    rounded_plant_time = (
+        round(float(plant_time_sec), 2) if plant_time_sec is not None else None
+    )
+    timing_window = _timing_window_for_time(time_sec)
+    phase = _phase_for_time(time_sec, plant_time_sec, spike_planted)
     kills = sum(kill["killer_id"] == sniper_id for kill in round_data["kills"])
     escape_profile = _derive_escape_profile(
         round_data,
@@ -1432,6 +1487,9 @@ def _build_round_row(
         "map": _map_key(round_data["map"], maps_data),
         "side": side,
         "phase": phase,
+        "spikePlanted": spike_planted,
+        "plantTimeSec": rounded_plant_time,
+        "timingWindow": timing_window,
         "economy": economy,
         "economyTier": economy_tier,
         "sniperWeapon": sniper_weapon,

@@ -20,6 +20,19 @@ export const SNIPER_WEAPON_LABELS = {
   tour_de_force: 'Tour de Force',
 }
 export const CANONICAL_ECONOMY_TIERS = ['eco', 'force', 'bonus', 'full_buy']
+export const CANONICAL_TIMING_WINDOWS = ['0_20', '20_40', '40_plus']
+export const CANONICAL_PHASES = ['opening', 'mid', 'late_preplant', 'post_plant']
+export const TIMING_WINDOW_LABELS = {
+  '0_20': '0–20s',
+  '20_40': '20–40s',
+  '40_plus': '40s+',
+}
+export const PHASE_LABELS = {
+  opening: 'Opening (0–20s)',
+  mid: 'Mid-Round (20–40s)',
+  late_preplant: 'Late Pre-Plant (40s+)',
+  post_plant: 'Post-Plant',
+}
 export const CANONICAL_ESCAPE_TYPES = [
   'dash',
   'teleport',
@@ -115,6 +128,81 @@ export function inferEconomyTier(round) {
     return rn === 1 || rn === 13 ? 'eco' : 'force'
   }
   return 'full_buy'
+}
+
+/**
+ * Compute pure round-clock timing window bucket ("0_20" | "20_40" | "40_plus").
+ */
+export function computeTimingWindow(contactTimeSec) {
+  if (
+    typeof contactTimeSec !== 'number' ||
+    !Number.isFinite(contactTimeSec) ||
+    contactTimeSec < 0
+  ) {
+    return null
+  }
+  if (contactTimeSec <= 20) return '0_20'
+  if (contactTimeSec <= 40) return '20_40'
+  return '40_plus'
+}
+
+/**
+ * Resolve event-gated tactical phase and decoupled clock timing window.
+ * Never infers "post_plant" solely from elapsed time > 35s.
+ */
+export function resolveRoundTimingAndPhase(round) {
+  const contactTime =
+    typeof round?.timeSec === 'number' && Number.isFinite(round.timeSec) && round.timeSec >= 0
+      ? round.timeSec
+      : null
+  const hasExplicitSpikeBool = typeof round?.spikePlanted === 'boolean'
+  const rawPlantTime =
+    typeof round?.plantTimeSec === 'number' &&
+    Number.isFinite(round.plantTimeSec) &&
+    round.plantTimeSec >= 0
+      ? round.plantTimeSec
+      : null
+  const plantTimeSec = hasExplicitSpikeBool && !round.spikePlanted ? null : rawPlantTime
+  const spikePlanted = hasExplicitSpikeBool
+    ? round.spikePlanted
+    : plantTimeSec !== null || round?.isPostPlant === true
+
+  const timingWindow = computeTimingWindow(contactTime)
+
+  const hasTimestampedPostPlant =
+    spikePlanted === true &&
+    plantTimeSec !== null &&
+    contactTime !== null &&
+    contactTime >= plantTimeSec
+  const hasLegacyExplicitPostPlant =
+    round?.isPostPlant === true && (!hasExplicitSpikeBool || round.spikePlanted === true)
+
+  let phase
+  if (hasTimestampedPostPlant || hasLegacyExplicitPostPlant) {
+    phase = 'post_plant'
+  } else if (contactTime !== null) {
+    if (contactTime <= 20) phase = 'opening'
+    else if (contactTime <= 40) phase = 'mid'
+    else phase = 'late_preplant'
+  } else {
+    const raw = String(round?.phase || '').trim().toLowerCase()
+    if (raw === 'post_plant' || raw === 'post-plant') {
+      phase = spikePlanted || round?.isPostPlant === true ? 'post_plant' : 'late_preplant'
+    } else if (raw === 'late_preplant' || raw === 'late-preplant' || raw === 'late') {
+      phase = 'late_preplant'
+    } else if (raw === 'mid' || raw === 'mid-round') {
+      phase = 'mid'
+    } else {
+      phase = 'opening'
+    }
+  }
+
+  return {
+    spikePlanted,
+    plantTimeSec,
+    timingWindow,
+    phase,
+  }
 }
 
 function normalizeRoundsByEconomyTier(rawMapTiers) {
@@ -358,14 +446,24 @@ export function normalizeMatchProfile(data) {
         const sniperWeapon = normalizeSniperWeapon(round.sniperWeapon, 'operator')
         const economyTier = inferEconomyTier({ ...round, sniperWeapon })
         const escapeProfile = inferEscapeProfile(round, sniperAgentMap)
+        const { spikePlanted, plantTimeSec, timingWindow, phase } =
+          resolveRoundTimingAndPhase(round)
         const angleClassification = buildRoundAngleClassification({
           ...round,
+          phase,
+          spikePlanted,
+          plantTimeSec,
+          timingWindow,
           sniperWeapon,
           economyTier,
           escapeProfile,
         })
         return {
           ...round,
+          phase,
+          spikePlanted,
+          plantTimeSec,
+          timingWindow,
           sniperWeapon,
           economyTier,
           escapeProfile,

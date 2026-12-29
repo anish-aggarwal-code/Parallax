@@ -43,7 +43,7 @@ const PIPELINE_STEPS = [
 ]
 
 const VALID_SIDES = new Set(['attack', 'defense'])
-const VALID_PHASES = new Set(['opening', 'mid', 'post-plant'])
+const VALID_PHASES = new Set(['opening', 'mid', 'late_preplant', 'post_plant', 'post-plant'])
 const VALID_ECONOMIES = new Set(['full-buy', 'hero-drop'])
 
 function isPlainObject(value) {
@@ -386,7 +386,7 @@ export default function AnalysisPipelinePage({
           if (round.phase && !VALID_PHASES.has(normalizeToken(round.phase))) {
             throw createPipelineError(
               'Invalid round phase',
-              `Round ${roundNum} has invalid phase "${round.phase}". Expected "opening", "mid", or "post-plant".`
+              `Round ${roundNum} has invalid phase "${round.phase}". Expected "opening", "mid", "late_preplant", or "post_plant".`
             )
           }
           if (round.economy && !VALID_ECONOMIES.has(normalizeToken(round.economy))) {

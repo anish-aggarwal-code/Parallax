@@ -36,6 +36,7 @@ import {
   CANONICAL_SNIPER_WEAPONS,
   SNIPER_WEAPON_LABELS,
   importMatchFiles,
+  resolveRoundTimingAndPhase,
   saveLastImportedMatch,
 } from '../data/dataAdapter'
 import valorantAgents from '../data/valorantAgents.json'
@@ -64,6 +65,7 @@ import {
   getRoundSniperWeapon,
   getRoundTimelineEvents,
   getSniperWeaponBreakdown,
+  getTimingSummary,
   pluralize,
 } from '../utils/matchAnalytics'
 
@@ -163,11 +165,43 @@ function formatClock(sec) {
   return `${mins}:${String(rem).padStart(2, '0')}`
 }
 
-function formatPhaseLabel(phase) {
+const TIMING_FILTER_LABELS = {
+  early_0_20: '0–20s',
+  mid_20_40: '20–40s',
+  late_40_plus: '40s+ Pre-Plant',
+  post_plant: 'Post-Plant',
+}
+
+function normalizePhaseToken(phase) {
   const p = norm(phase)
+  if (p === 'early') return 'opening'
+  if (p === 'mid-round') return 'mid'
+  if (p === 'late-preplant' || p === 'late') return 'late_preplant'
+  if (p === 'post-plant') return 'post_plant'
+  return p
+}
+
+function resolveRoundCanonicalPhase(round) {
+  if (!round || typeof round !== 'object') return 'opening'
+  return resolveRoundTimingAndPhase(round).phase
+}
+
+function resolveTimingBucketId(round) {
+  if (!round || typeof round !== 'object') return null
+  const { phase, timingWindow } = resolveRoundTimingAndPhase(round)
+  if (phase === 'post_plant') return 'post_plant'
+  if (timingWindow === '0_20') return 'early_0_20'
+  if (timingWindow === '20_40') return 'mid_20_40'
+  if (timingWindow === '40_plus') return 'late_40_plus'
+  return null
+}
+
+function formatPhaseLabel(phase, round = null) {
+  const p = normalizePhaseToken(round ? resolveRoundCanonicalPhase(round) : phase)
   if (p === 'opening') return 'Opening'
-  if (p === 'mid' || p === 'mid-round') return 'Mid'
-  if (p === 'post-plant') return 'Post-Plant'
+  if (p === 'mid') return 'Mid-Round'
+  if (p === 'late_preplant') return 'Late Pre-Plant'
+  if (p === 'post_plant') return 'Post-Plant'
   return phase || 'All'
 }
 
@@ -253,6 +287,7 @@ export default function TacticalBoardPage({
   const [selectedWeapon, setSelectedWeapon] = useState('ALL')
   const [selectedEconomyTier, setSelectedEconomyTier] = useState('ALL')
   const [selectedAngleType, setSelectedAngleType] = useState('ALL')
+  const [selectedTimingWindow, setSelectedTimingWindow] = useState('ALL')
   const [selectedPhase, setSelectedPhase] = useState('ALL')
   const [selectedEconomy, setSelectedEconomy] = useState('ALL')
   const [selectedRoundKey, setSelectedRoundKey] = useState(null)
@@ -293,13 +328,20 @@ export default function TacticalBoardPage({
     return map
   }, [snipers])
 
-  // Apply Sniper, Angle Type, Phase, and Hero-Drop pre-filter before invoking matchAnalytics.js
+  // Apply Sniper, Angle Type, Timing Window, Phase, and Hero-Drop pre-filter before invoking matchAnalytics.js
   // (matchAnalytics.js filters internally by map, side, weaponFilter, and economyTier)
   const scopedMatchData = useMemo(() => {
     const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
+    const expectedPhase =
+      selectedPhase === 'ALL' ? 'ALL' : normalizePhaseToken(selectedPhase)
     const subset = allRounds.filter((round) => {
       if (selectedSniperId !== 'ALL' && round?.sniperId !== selectedSniperId) return false
-      if (selectedPhase !== 'ALL' && norm(round?.phase) !== norm(selectedPhase)) return false
+      if (
+        expectedPhase !== 'ALL' &&
+        resolveRoundCanonicalPhase(round) !== expectedPhase
+      ) {
+        return false
+      }
       if (selectedEconomy !== 'ALL' && norm(round?.economy) !== norm(selectedEconomy)) return false
       if (
         selectedAngleType !== 'ALL' &&
@@ -307,22 +349,95 @@ export default function TacticalBoardPage({
       ) {
         return false
       }
+      if (
+        selectedTimingWindow !== 'ALL' &&
+        resolveTimingBucketId(round) !== selectedTimingWindow
+      ) {
+        return false
+      }
       return true
     })
     return { ...matchData, rounds: subset }
-  }, [matchData, selectedSniperId, selectedPhase, selectedEconomy, selectedAngleType])
+  }, [
+    matchData,
+    selectedSniperId,
+    selectedPhase,
+    selectedEconomy,
+    selectedAngleType,
+    selectedTimingWindow,
+  ])
 
   const mapSidePreAngleRounds = useMemo(() => {
     const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
+    const expectedPhase =
+      selectedPhase === 'ALL' ? 'ALL' : normalizePhaseToken(selectedPhase)
     return allRounds.filter((round) => {
       if (norm(round?.map) !== norm(selectedMap)) return false
       if (selectedSide !== 'ALL' && norm(round?.side) !== norm(selectedSide)) return false
       if (selectedSniperId !== 'ALL' && round?.sniperId !== selectedSniperId) return false
-      if (selectedPhase !== 'ALL' && norm(round?.phase) !== norm(selectedPhase)) return false
+      if (
+        expectedPhase !== 'ALL' &&
+        resolveRoundCanonicalPhase(round) !== expectedPhase
+      ) {
+        return false
+      }
       if (selectedEconomy !== 'ALL' && norm(round?.economy) !== norm(selectedEconomy)) return false
+      if (
+        selectedTimingWindow !== 'ALL' &&
+        resolveTimingBucketId(round) !== selectedTimingWindow
+      ) {
+        return false
+      }
       return true
     })
-  }, [matchData, selectedMap, selectedSide, selectedSniperId, selectedPhase, selectedEconomy])
+  }, [
+    matchData,
+    selectedMap,
+    selectedSide,
+    selectedSniperId,
+    selectedPhase,
+    selectedEconomy,
+    selectedTimingWindow,
+  ])
+
+  const mapSidePreTimingRounds = useMemo(() => {
+    const allRounds = Array.isArray(matchData?.rounds) ? matchData.rounds : []
+    const expectedPhase =
+      selectedPhase === 'ALL' ? 'ALL' : normalizePhaseToken(selectedPhase)
+    return allRounds.filter((round) => {
+      if (norm(round?.map) !== norm(selectedMap)) return false
+      if (selectedSide !== 'ALL' && norm(round?.side) !== norm(selectedSide)) return false
+      if (selectedSniperId !== 'ALL' && round?.sniperId !== selectedSniperId) return false
+      if (
+        expectedPhase !== 'ALL' &&
+        resolveRoundCanonicalPhase(round) !== expectedPhase
+      ) {
+        return false
+      }
+      if (selectedEconomy !== 'ALL' && norm(round?.economy) !== norm(selectedEconomy)) return false
+      if (
+        selectedAngleType !== 'ALL' &&
+        resolveRoundAngleInfo(round)?.angleType !== selectedAngleType
+      ) {
+        return false
+      }
+      if (selectedWeapon !== 'ALL' && getRoundSniperWeapon(round) !== selectedWeapon) return false
+      if (selectedEconomyTier !== 'ALL' && getRoundEconomyTier(round) !== selectedEconomyTier) {
+        return false
+      }
+      return true
+    })
+  }, [
+    matchData,
+    selectedMap,
+    selectedSide,
+    selectedSniperId,
+    selectedPhase,
+    selectedEconomy,
+    selectedAngleType,
+    selectedWeapon,
+    selectedEconomyTier,
+  ])
 
   const mapSideBaseRounds = useMemo(() => {
     const rounds = Array.isArray(scopedMatchData?.rounds) ? scopedMatchData.rounds : []
@@ -449,6 +564,19 @@ export default function TacticalBoardPage({
         },
       ),
     [matchData, mapSidePreAngleRounds, selectedMap, selectedSide, selectedWeapon, selectedEconomyTier],
+  )
+  const timingSummary = useMemo(
+    () =>
+      getTimingSummary(
+        { ...matchData, rounds: mapSidePreTimingRounds },
+        {
+          map: selectedMap,
+          side: selectedSide,
+          weaponFilter: selectedWeapon,
+          economyTier: selectedEconomyTier,
+        },
+      ),
+    [matchData, mapSidePreTimingRounds, selectedMap, selectedSide, selectedWeapon, selectedEconomyTier],
   )
   const opNoun = getScopedRoundNoun(filteredRounds, selectedWeapon)
 
@@ -691,7 +819,16 @@ export default function TacticalBoardPage({
       ) {
         setSelectedAngleType('ALL')
       }
-      if (selectedPhase !== 'ALL' && norm(round.phase) !== norm(selectedPhase)) {
+      if (
+        selectedTimingWindow !== 'ALL' &&
+        resolveTimingBucketId(round) !== selectedTimingWindow
+      ) {
+        setSelectedTimingWindow('ALL')
+      }
+      if (
+        selectedPhase !== 'ALL' &&
+        resolveRoundCanonicalPhase(round) !== normalizePhaseToken(selectedPhase)
+      ) {
         setSelectedPhase('ALL')
       }
       if (selectedEconomy !== 'ALL' && norm(round.economy) !== norm(selectedEconomy)) {
@@ -706,6 +843,7 @@ export default function TacticalBoardPage({
       selectedWeapon,
       selectedEconomyTier,
       selectedAngleType,
+      selectedTimingWindow,
       selectedPhase,
       selectedEconomy,
       handleSelectRound,
@@ -773,6 +911,7 @@ export default function TacticalBoardPage({
     setSelectedWeapon('ALL')
     setSelectedEconomyTier('ALL')
     setSelectedAngleType('ALL')
+    setSelectedTimingWindow('ALL')
     setSelectedPhase('ALL')
     setSelectedEconomy('ALL')
     setSelectedRoundKey(null)
@@ -843,6 +982,7 @@ export default function TacticalBoardPage({
         sniperId: selectedSniperId,
         weaponFilter: selectedWeapon,
         economyTier: selectedEconomyTier,
+        timingWindow: selectedTimingWindow,
         phase: selectedPhase,
         economy: selectedEconomy,
       },
@@ -857,6 +997,7 @@ export default function TacticalBoardPage({
       selectedSniperId,
       selectedWeapon,
       selectedEconomyTier,
+      selectedTimingWindow,
       selectedPhase,
       selectedEconomy,
       kpis,
@@ -887,6 +1028,7 @@ export default function TacticalBoardPage({
     selectedWeapon !== 'ALL' ? SNIPER_WEAPON_LABELS[selectedWeapon] : null,
     selectedEconomyTier !== 'ALL' ? ECONOMY_TIER_LABELS[selectedEconomyTier] : null,
     selectedAngleType !== 'ALL' ? ANGLE_LABELS[selectedAngleType] : null,
+    selectedTimingWindow !== 'ALL' ? TIMING_FILTER_LABELS[selectedTimingWindow] : null,
     selectedPhase !== 'ALL' ? formatPhaseLabel(selectedPhase) : null,
     selectedEconomy !== 'ALL'
       ? selectedEconomy === 'hero-drop'
@@ -1429,9 +1571,10 @@ export default function TacticalBoardPage({
                               className="rounded-lg bg-[#041222] border border-cyan-500/20 px-2 py-1 text-xs text-white focus:border-[#6BF0CC] focus:outline-none"
                             >
                               <option value="ALL">All</option>
-                              <option value="opening">Opening</option>
-                              <option value="mid">Mid</option>
-                              <option value="post-plant">Post-Plant</option>
+                              <option value="opening">Opening (0–20s)</option>
+                              <option value="mid">Mid-Round (20–40s)</option>
+                              <option value="late_preplant">Late Pre-Plant (40s+)</option>
+                              <option value="post_plant">Post-Plant</option>
                             </select>
                           </label>
 
@@ -1787,7 +1930,7 @@ export default function TacticalBoardPage({
                       <span aria-hidden="true" className="text-white/25">
                         ·
                       </span>
-                      <span>{formatPhaseLabel(selectedRound.phase)}</span>
+                      <span>{formatPhaseLabel(selectedRound.phase, selectedRound)}</span>
                       <span aria-hidden="true" className="text-white/25">
                         ·
                       </span>
@@ -1975,11 +2118,13 @@ export default function TacticalBoardPage({
                       const milestoneText =
                         ev.type === 'utility'
                           ? `${utilName}${zoneShort ? ` ${zoneShort}` : ''}`
-                          : ev.type === 'contact'
-                            ? 'First Contact'
-                            : ev.type === 'escape'
-                              ? ev.label || 'Escape'
-                              : ev.label || 'Sniper Eliminated'
+                          : ev.type === 'spike_plant'
+                            ? ev.label || 'Spike Planted'
+                            : ev.type === 'contact'
+                              ? 'First Contact'
+                              : ev.type === 'escape'
+                                ? ev.label || 'Escape'
+                                : ev.label || 'Sniper Eliminated'
                       const fullTooltip = `${formatClock(ev.timeSec)} · ${milestoneText}`
                       const edgeAlign =
                         pct < 12
@@ -2024,6 +2169,13 @@ export default function TacticalBoardPage({
                                 aria-hidden="true"
                                 className="w-2 h-2 rounded-full bg-[#38BDF8] ring-2 ring-[#041120] transition-transform"
                                 style={{ transform: isHovered ? 'scale(1.3)' : 'scale(1)' }}
+                              />
+                            )}
+                            {ev.type === 'spike_plant' && (
+                              <span
+                                aria-hidden="true"
+                                className="w-[2.5px] h-3.5 rounded-full bg-[#FBBF24] ring-1 ring-[#5EEAD4]/60 shadow-[0_0_6px_rgba(251,191,36,0.5)] transition-transform"
+                                style={{ transform: isHovered ? 'scaleY(1.25)' : 'scale(1)' }}
                               />
                             )}
                             {ev.type === 'contact' && (
@@ -2154,10 +2306,12 @@ export default function TacticalBoardPage({
           weaponBreakdown={weaponBreakdown}
           economyBreakdown={economyBreakdown}
           angleBreakdown={angleSummary.angleBreakdown}
+          timingSummary={timingSummary}
           heroDropRounds={heroDropRounds}
           selectedWeapon={selectedWeapon}
           selectedEconomyTier={selectedEconomyTier}
           selectedAngleType={selectedAngleType}
+          selectedTimingWindow={selectedTimingWindow}
           opNoun={opNoun}
           activeKey={activeRoundKey}
           selectedMap={selectedMap}
@@ -2178,6 +2332,11 @@ export default function TacticalBoardPage({
             setIsPlaying(false)
             setSelectedRoundKey(null)
             setSelectedAngleType((prev) => (prev === angleId ? 'ALL' : angleId))
+          }}
+          onToggleTimingFilter={(timingId) => {
+            setIsPlaying(false)
+            setSelectedRoundKey(null)
+            setSelectedTimingWindow((prev) => (prev === timingId ? 'ALL' : timingId))
           }}
           onInspect={inspectFromBreakdown}
           onBackToMap={scrollToTop}

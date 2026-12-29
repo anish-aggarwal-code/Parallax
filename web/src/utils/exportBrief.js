@@ -1,6 +1,6 @@
 import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter.js'
-import valorantAgents from '../data/valorantAgents.json'
-import valorantWeapons from '../data/valorantWeapons.json'
+import valorantAgents from '../data/valorantAgents.json' with { type: 'json' }
+import valorantWeapons from '../data/valorantWeapons.json' with { type: 'json' }
 import { generateTakeaways } from './generateTakeaways.js'
 import {
   countUniqueRounds,
@@ -20,6 +20,7 @@ import {
   getRoundEconomyTier,
   getRoundSniperWeapon,
   getSniperWeaponBreakdown,
+  getTimingSummary,
   isScoutedTeamLoss,
   pluralize,
   sortRounds,
@@ -116,8 +117,8 @@ function formatPhaseLabel(phase) {
   const p = normalized(phase)
   if (p === 'opening' || p === 'early') return 'Opening'
   if (p === 'mid' || p === 'mid-round') return 'Mid'
-  if (p === 'post-plant') return 'Post-Plant'
-  if (p === 'late') return 'Late'
+  if (p === 'late_preplant' || p === 'late-preplant' || p === 'late') return 'Late Pre-Plant'
+  if (p === 'post_plant' || p === 'post-plant') return 'Post-Plant'
   return phase || 'All Phases'
 }
 
@@ -173,12 +174,12 @@ function getPhaseBucket(phase) {
   const p = normalized(phase)
   if (p === 'opening' || p === 'early') return 'Opening'
   if (p === 'mid' || p === 'mid-round') return 'Mid'
-  if (p === 'post-plant') return 'Post-Plant'
-  if (p === 'late') return 'Late'
+  if (p === 'late_preplant' || p === 'late-preplant' || p === 'late') return 'Late Pre-Plant'
+  if (p === 'post_plant' || p === 'post-plant') return 'Post-Plant'
   return 'Other'
 }
 
-const PHASE_ORDER = ['Opening', 'Mid', 'Post-Plant', 'Late', 'Other']
+const PHASE_ORDER = ['Opening', 'Mid', 'Late Pre-Plant', 'Post-Plant', 'Other']
 
 function getHoldTendencies(rounds) {
   return getHoldAreas(rounds)
@@ -252,6 +253,45 @@ function buildAngleMarkdownLines(angleBreakdown, totalRounds, opNoun) {
         : '—'
     rows.push(
       `| ${item.label} | ${freqText} | ${escapeMdCell(`${roundsSample}${refs}`)} | ${escapeMdCell(duelText)} |`,
+    )
+  })
+  return rows
+}
+
+const TIMING_EXPORT_LABELS = {
+  early_0_20: '0–20s (Early)',
+  mid_20_40: '20–40s (Mid)',
+  late_40_plus: '40s+ Pre-Plant',
+  post_plant: 'Post-Plant (Spike down)',
+}
+
+const TIMING_PNG_COLORS = {
+  early_0_20: '#5EEAD4',
+  mid_20_40: '#38BDF8',
+  late_40_plus: '#94A3B8',
+  post_plant: '#FBBF24',
+}
+
+function buildTimingMarkdownLines(timingSummary, opNoun) {
+  const timed = timingSummary?.knownTimingRounds || 0
+  if (timed === 0) {
+    return ['No timed sniper contacts recorded for this filter.']
+  }
+  const rows = [
+    '| Window | Frequency | Top Hold | Duel Win | Rounds |',
+    '| --- | --- | --- | --- | --- |',
+  ]
+  timingSummary.timingBreakdown.forEach((bucket) => {
+    const label = TIMING_EXPORT_LABELS[bucket.id] || bucket.label
+    const freqText = `${bucket.pct}% (${formatSample(bucket.count, timed, opNoun)})`
+    const holdText = bucket.dominantArea || '—'
+    const duelText =
+      bucket.duelTotal > 0
+        ? `${bucket.duelWinPct}% (${formatSample(bucket.duelWins, bucket.duelTotal, 'duel')})`
+        : '—'
+    const roundsText = bucket.rounds.length > 0 ? formatRoundRefs(bucket.rounds) : '—'
+    rows.push(
+      `| ${escapeMdCell(label)} | ${escapeMdCell(freqText)} | ${escapeMdCell(holdText)} | ${escapeMdCell(duelText)} | ${escapeMdCell(roundsText)} |`,
     )
   })
   return rows
@@ -452,6 +492,7 @@ export function buildFullSeriesMarkdown(matchData) {
       const display = resolveDisplayKpis(sectionKpis, sectionRounds, 'ALL')
       const arsenalRows = buildArsenalSummary(matchData, sectionRounds)
       const econRows = buildEconomyTierSummary(matchData, sectionRounds, mapName, side)
+      const timingSummary = getTimingSummary({ ...matchData, rounds: sectionRounds })
       const holdTendencies = getHoldTendencies(sectionRounds)
       const drops = getFilteredHeroDrops(sectionRounds)
       const counterPlayPlan = getCounterPlayGroups(sectionRounds)
@@ -474,6 +515,10 @@ export function buildFullSeriesMarkdown(matchData) {
         '### Economy-Tier Buy Rates',
         '',
         ...buildEconomyMarkdownLines(econRows, opNoun),
+        '',
+        '### Contact Timing (0–20s vs 20–40s)',
+        '',
+        ...buildTimingMarkdownLines(timingSummary, opNoun),
         '',
         `### Top Hold Positions (from ${sectionRounds.length} ${pluralize(sectionRounds.length, opNoun)})`,
         '',
@@ -588,6 +633,7 @@ export function buildMarkdownBrief(params) {
     filters?.side || 'ALL',
   )
   const { angleBreakdown } = getAngleSummary({ ...matchData, rounds })
+  const timingSummary = getTimingSummary({ ...matchData, rounds })
 
   const takeaways = generateTakeaways({
     matchData,
@@ -637,6 +683,10 @@ export function buildMarkdownBrief(params) {
     '### Angle Aggression',
     '',
     ...buildAngleMarkdownLines(angleBreakdown, rounds.length, opNoun),
+    '',
+    '### Contact Timing (0–20s vs 20–40s)',
+    '',
+    ...buildTimingMarkdownLines(timingSummary, opNoun),
     '',
     `## Top Hold Positions (from ${rounds.length} ${pluralize(rounds.length, opNoun)})`,
     '',
@@ -984,6 +1034,7 @@ export async function renderPngBriefBlob(params) {
     filters?.side || 'ALL',
   )
   const { angleBreakdown } = getAngleSummary({ ...matchData, rounds })
+  const timingSummary = getTimingSummary({ ...matchData, rounds })
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready
@@ -1113,7 +1164,9 @@ export async function renderPngBriefBlob(params) {
   const arsenalHeight = 96
   const angleBandTop = arsenalTop + arsenalHeight + 16
   const angleBandHeight = 46
-  const bodyTop = angleBandTop + angleBandHeight + 24
+  const timingBandTop = angleBandTop + angleBandHeight
+  const timingBandHeight = 44
+  const bodyTop = timingBandTop + timingBandHeight + 24
   const footerY = bodyTop + bodyHeight + 38
   const logicalHeight = Math.max(minH, footerY + 42)
 
@@ -1362,6 +1415,65 @@ export async function renderPngBriefBlob(params) {
     ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
     ctx.fillText(labelStr, readoutX + 13, textY)
     readoutX += ctx.measureText(labelStr).width + 38
+  })
+
+  // Crisp Compact Band: Contact Timing Split (0–20s vs 20–40s + 40s+ Pre-Plant + Post-Plant)
+  drawHairline(ctx, padding, timingBandTop + timingBandHeight, W - padding, timingBandTop + timingBandHeight)
+
+  ctx.fillStyle = '#9FB2C5'
+  ctx.font = `600 11px ${UI_FONT_FAMILY}`
+  ctx.fillText('TIMING (0–20s vs 20–40s)', leftX, timingBandTop + 26)
+
+  const timingBarX = leftX + 206
+  const timingBarY = timingBandTop + 18
+  const timingBarW = 410
+  const timingBarH = 9
+  drawRoundedRect(ctx, timingBarX, timingBarY, timingBarW, timingBarH, 4.5)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.fill()
+
+  const timedTotal = timingSummary.knownTimingRounds || 0
+  if (timedTotal > 0) {
+    let segX = timingBarX
+    const activeTiming = timingSummary.timingBreakdown.filter((item) => item.count > 0)
+    ctx.save()
+    drawRoundedRect(ctx, timingBarX, timingBarY, timingBarW, timingBarH, 4.5)
+    ctx.clip()
+    activeTiming.forEach((seg, idx) => {
+      const w = (seg.count / timedTotal) * timingBarW
+      ctx.fillStyle = TIMING_PNG_COLORS[seg.id] || '#38BDF8'
+      ctx.fillRect(segX, timingBarY, w - (idx < activeTiming.length - 1 ? 2 : 0), timingBarH)
+      segX += w
+    })
+    ctx.restore()
+  }
+
+  let timingReadX = timingBarX + timingBarW + 24
+  const timingShortLabels = {
+    early_0_20: '0–20s',
+    mid_20_40: '20–40s',
+    late_40_plus: '40s+ Pre',
+    post_plant: 'Post-Plant',
+  }
+  timingSummary.timingBreakdown.forEach((item, idx) => {
+    const color = TIMING_PNG_COLORS[item.id] || '#38BDF8'
+    const textY = timingBandTop + 26
+    if (idx > 0) {
+      ctx.fillStyle = '#475569'
+      ctx.font = `500 12px ${UI_FONT_FAMILY}`
+      ctx.fillText('·', timingReadX - 14, textY)
+    }
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(timingReadX + 4, textY - 4, 3.6, 0, Math.PI * 2)
+    ctx.fill()
+
+    const countSuffix = item.id === 'early_0_20' || item.id === 'mid_20_40' ? ` (${item.count}/${timedTotal})` : ''
+    const labelStr = `${timingShortLabels[item.id] || item.shortLabel} ${item.pct}%${countSuffix}`
+    ctx.fillStyle = item.count > 0 ? '#E7F2FF' : '#8EA4BE'
+    ctx.font = `600 12px ${UI_FONT_FAMILY}`
+    ctx.fillText(labelStr, timingReadX + 12, textY)
+    timingReadX += ctx.measureText(labelStr).width + 32
   })
 
   // 2-Column Editorial Body

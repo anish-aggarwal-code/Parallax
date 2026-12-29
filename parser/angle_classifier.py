@@ -239,20 +239,43 @@ def classify_angle_aggression(
     )
     primary_hold = raw_area.split("/")[0].strip() if raw_area else ""
     hold_zone = primary_hold or raw_area or "Hold"
-    phase = _norm(round_data.get("phase"))
+    raw_phase = _norm(round_data.get("phase"))
+    phase = "post_plant" if raw_phase == "post-plant" else raw_phase
     side = _norm(round_data.get("side")) or "defense"
     outcome = _norm(round_data.get("outcome"))
     time_sec = _as_finite_float(round_data.get("timeSec"))
+    plant_time_sec = _as_finite_float(round_data.get("plantTimeSec"))
+    spike_planted_flag = round_data.get("spikePlanted")
     time_tag = _format_clock(time_sec)
 
-    is_post_plant_or_retake = phase in ("post-plant", "retake") or bool(
-        POST_PLANT_RE.search(raw_area)
+    explicitly_not_planted = (spike_planted_flag is False) or (phase == "late_preplant")
+    has_timestamped_post_plant = (
+        spike_planted_flag is True
+        and plant_time_sec is not None
+        and time_sec is not None
+        and time_sec >= plant_time_sec
+    )
+    is_post_plant_or_retake = phase == "retake" or (
+        not explicitly_not_planted
+        and (
+            phase == "post_plant"
+            or round_data.get("isPostPlant") is True
+            or has_timestamped_post_plant
+            or (
+                (spike_planted_flag is True or spike_planted_flag is None)
+                and bool(POST_PLANT_RE.search(raw_area))
+            )
+        )
     )
 
-    # Signal B — Contact Timing ('early' | 'mid' | 'late')
-    if is_post_plant_or_retake or (time_sec is not None and time_sec >= 26.0):
+    # Signal B — Contact Timing ('early' <= 20s | 'mid' 21–40s | 'late' > 40s or post_plant)
+    if (
+        is_post_plant_or_retake
+        or phase == "late_preplant"
+        or (time_sec is not None and time_sec > 40.0)
+    ):
         timing_bucket = "late"
-    elif time_sec is not None and time_sec <= 13.0:
+    elif time_sec is not None and time_sec <= 20.0:
         timing_bucket = "early"
     else:
         timing_bucket = "mid"
@@ -360,8 +383,8 @@ def classify_angle_aggression(
             reason = f"Proactive forward hold{suffix} contesting {hold_zone}"
     elif is_post_plant_or_retake:
         reason = f"Post-plant pixel hold{suffix} anchoring {hold_zone}"
-    elif timing_bucket == "late":
-        reason = f"Late-round pixel hold{suffix} anchoring {hold_zone}"
+    elif timing_bucket == "late" or phase == "late_preplant":
+        reason = f"Late pre-plant pixel hold{suffix} anchoring {hold_zone}"
     elif SITE_BOX_RE.search(hold_zone):
         reason = f"Anchored site hold{suffix} at {hold_zone}"
     else:

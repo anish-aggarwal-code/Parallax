@@ -1,4 +1,5 @@
 import { ANGLE_LABELS, ANGLE_TYPES, classifyAngleAggression } from './angleClassifier.js'
+import { resolveRoundTimingAndPhase } from '../data/dataAdapter.js'
 
 const ALL_FILTERS = { map: 'ALL', side: 'ALL', weaponFilter: 'ALL', economyTier: 'ALL' }
 const DUEL_OUTCOMES = ['kill', 'death', 'trade']
@@ -311,7 +312,11 @@ export function getCoachTakeaways(matchData, filters = ALL_FILTERS) {
     summary.avgFirstContactSec === null
       ? 'No opening first-contact timings are available for this filter.'
       : `Opening Op contact averages ${summary.avgFirstContactSec}s into the round, indicating an ${
-          summary.avgFirstContactSec <= 15 ? 'early-peek' : 'delayed-contact'
+          summary.avgFirstContactSec <= 20
+            ? 'early-peek'
+            : summary.avgFirstContactSec <= 40
+              ? 'mid-round'
+              : 'delayed-contact'
         } habit.`
 
   const heroDropCallout =
@@ -503,11 +508,11 @@ export function getContactProfile(rounds) {
     profile:
       avgSec === null
         ? null
-        : avgSec <= 14
+        : avgSec <= 20
           ? 'Early Peeker'
-          : avgSec <= 35
+          : avgSec <= 40
             ? 'Mid-Round Hold'
-            : 'Late / Retake',
+            : 'Late Pre-Plant',
   }
 }
 
@@ -580,6 +585,7 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
     if (typeof anchorArea !== 'string' || !anchorArea.trim()) continue
     anchors.set(anchorArea, [...(anchors.get(anchorArea) || []), round])
   }
+  const timingSummary = buildTimingSummary(rounds)
 
   return {
     totalRounds: rounds.length,
@@ -593,6 +599,128 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
       .map(([area, areaRounds]) => ({ area, count: areaRounds.length, rounds: areaRounds }))
       .sort((left, right) => right.count - left.count || left.area.localeCompare(right.area)),
     angleBreakdown: buildAngleBreakdown(rounds),
+    knownTimingRounds: timingSummary.knownTimingRounds,
+    timingBreakdown: timingSummary.timingBreakdown,
+    windowComparison: timingSummary.windowComparison,
+  }
+}
+
+const TIMING_BUCKETS = [
+  {
+    id: 'early_0_20',
+    key: 'early_0_20',
+    windowKey: '0_20',
+    label: 'Opening (0–20s)',
+    shortLabel: '0–20s',
+  },
+  {
+    id: 'mid_20_40',
+    key: 'mid_20_40',
+    windowKey: '20_40',
+    label: 'Mid-Round (20–40s)',
+    shortLabel: '20–40s',
+  },
+  {
+    id: 'late_40_plus',
+    key: 'late_40_plus',
+    windowKey: '40_plus',
+    label: 'Late Pre-Plant (40s+)',
+    shortLabel: '40s+',
+  },
+  {
+    id: 'post_plant',
+    key: 'post_plant',
+    windowKey: 'post_plant',
+    label: 'Post-Plant',
+    shortLabel: 'Post-Plant',
+  },
+]
+
+function allocateRoundedPercentages(counts, total) {
+  if (!total || total <= 0) return counts.map(() => 0)
+  const raw = counts.map((count) => (count * 100) / total)
+  const floored = raw.map((val) => Math.floor(val))
+  const remainder = 100 - floored.reduce((sum, val) => sum + val, 0)
+  if (remainder > 0) {
+    const order = raw
+      .map((val, idx) => ({ idx, rem: val - floored[idx], count: counts[idx] }))
+      .sort((a, b) => b.rem - a.rem || b.count - a.count || a.idx - b.idx)
+    for (let i = 0; i < remainder; i += 1) {
+      floored[order[i].idx] += 1
+    }
+  }
+  return floored
+}
+
+function buildTimingSummary(rounds) {
+  const ordered = sortRounds(Array.isArray(rounds) ? rounds : [])
+  const grouped = Object.fromEntries(TIMING_BUCKETS.map((bucket) => [bucket.id, []]))
+  let knownTimingRounds = 0
+
+  for (const round of ordered) {
+    const { phase, timingWindow } = resolveRoundTimingAndPhase(round)
+    if (phase === 'post_plant') {
+      grouped.post_plant.push(round)
+      knownTimingRounds += 1
+    } else if (timingWindow === '0_20') {
+      grouped.early_0_20.push(round)
+      knownTimingRounds += 1
+    } else if (timingWindow === '20_40') {
+      grouped.mid_20_40.push(round)
+      knownTimingRounds += 1
+    } else if (timingWindow === '40_plus') {
+      grouped.late_40_plus.push(round)
+      knownTimingRounds += 1
+    }
+  }
+
+  const pcts = allocateRoundedPercentages(
+    TIMING_BUCKETS.map((bucket) => grouped[bucket.id].length),
+    knownTimingRounds,
+  )
+
+  const timingBreakdown = TIMING_BUCKETS.map((bucket, idx) => {
+    const bucketRounds = grouped[bucket.id]
+    const duelRounds = bucketRounds.filter(isDuel)
+    const duelWins = countOutcome(bucketRounds, 'kill')
+    const duelTotal = duelRounds.length
+    const duelWinPct = duelTotal === 0 ? 0 : Math.round((duelWins / duelTotal) * 100)
+    const holdAreas = getHoldAreas(bucketRounds)
+    return {
+      ...bucket,
+      count: bucketRounds.length,
+      pct: pcts[idx],
+      duelWins,
+      duelsFought: duelTotal,
+      duelTotal,
+      duelWinPct,
+      dominantArea: holdAreas[0]?.area || null,
+      holdAreas: holdAreas.slice(0, 2),
+      rounds: bucketRounds,
+    }
+  })
+
+  return {
+    totalRounds: ordered.length,
+    knownTimingRounds,
+    timingBreakdown,
+    windowComparison: {
+      early: timingBreakdown[0],
+      mid: timingBreakdown[1],
+      latePrePlant: timingBreakdown[2],
+      postPlant: timingBreakdown[3],
+    },
+  }
+}
+
+export function getTimingSummary(matchData, filters = ALL_FILTERS) {
+  const rounds = getFilteredRounds(matchData, filters)
+  const contact = getContactProfile(rounds)
+  return {
+    avgContactTimeSec: contact.avgSec,
+    contactSampleSize: contact.sampleSize,
+    aggressionProfile: contact.profile,
+    ...buildTimingSummary(rounds),
   }
 }
 
@@ -724,6 +852,7 @@ export function getEconomyTierBreakdown(matchData, filters = ALL_FILTERS) {
 
 export function getRoundTimelineEvents(round) {
   const contactTime = Number.isFinite(round?.timeSec) ? round.timeSec : 12
+  const { spikePlanted, plantTimeSec } = resolveRoundTimingAndPhase(round)
   const events = [{ type: 'setup', timeSec: 0, position: round?.position }]
 
   if (Number.isFinite(round?.counterPlay?.utilityTimeSec)) {
@@ -734,6 +863,14 @@ export function getRoundTimelineEvents(round) {
       utilityType: round.counterPlay.utilityType,
       utilityPos: round.counterPlay.utilityPos,
       repeekPos: round.counterPlay.repeekPos,
+    })
+  }
+
+  if (spikePlanted === true && Number.isFinite(plantTimeSec) && plantTimeSec > 0) {
+    events.push({
+      type: 'spike_plant',
+      timeSec: plantTimeSec,
+      label: 'Spike Planted',
     })
   }
 

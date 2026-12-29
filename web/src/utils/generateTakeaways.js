@@ -16,6 +16,7 @@ import {
   getRoundKey,
   getRoundSniperWeapon,
   getSniperWeaponBreakdown,
+  getTimingSummary,
   pluralize,
   sortRounds,
 } from './matchAnalytics.js'
@@ -185,9 +186,9 @@ export function generateTakeaways({
     const paceLabel =
       avgSec === null
         ? null
-        : avgSec <= 14
+        : avgSec <= 20
           ? 'early'
-          : avgSec <= 35
+          : avgSec <= 40
             ? 'mid-round'
             : 'late'
 
@@ -214,6 +215,111 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: primaryRounds,
+    })
+  }
+
+  // 1b. TIMING SPLIT — 0–20s vs 20–40s tendency comparison & late pre-plant vs post-plant split
+  const timingStats = getTimingSummary(scopedData, scopedFilters)
+  if (timingStats.knownTimingRounds > 0) {
+    const { early, mid, latePrePlant, postPlant } = timingStats.windowComparison
+    const totalTimed = timingStats.knownTimingRounds
+    const earlyZone = early.dominantArea
+    const midZone = mid.dominantArea
+
+    let timingBuilt
+    if (early.count > mid.count && early.count > 0) {
+      const midComparison =
+        mid.count > 0
+          ? [
+              ` vs ${mid.pct}% (${formatSample(mid.count, totalTimed, resolvedOpNoun)}) in `,
+              { text: '20–40s', strong: true },
+              midZone && earlyZone && midZone !== earlyZone
+                ? ` (pivoting toward ${midZone})`
+                : midZone
+                  ? ` (${midZone})`
+                  : '',
+            ]
+          : [
+              ' with ',
+              { text: `0 in 20–40s`, strong: true },
+              latePrePlant.count > 0 && postPlant.count > 0
+                ? ` (${latePrePlant.count} at 40s+ Pre-Plant, ${postPlant.count} Post-Plant)`
+                : latePrePlant.count > 0
+                  ? ` (${latePrePlant.count} at 40s+ Pre-Plant)`
+                  : postPlant.count > 0
+                    ? ` (${postPlant.count} Post-Plant)`
+                    : '',
+            ]
+      timingBuilt = buildSegments([
+        'Front-loaded ',
+        { text: '0–20s', strong: true },
+        ' pressure — ',
+        { text: `${early.pct}% (${formatSample(early.count, totalTimed, resolvedOpNoun)})`, strong: true },
+        ' happen in 0–20s',
+        earlyZone ? ' around ' : '',
+        earlyZone ? { text: earlyZone, strong: true } : null,
+        ...midComparison,
+        '; invest opening utility immediately at barrier drop.',
+      ])
+    } else if (mid.count > early.count && mid.count > 0) {
+      timingBuilt = buildSegments([
+        'Delayed ',
+        { text: '20–40s', strong: true },
+        ' tendency — ',
+        { text: `${mid.pct}% (${formatSample(mid.count, totalTimed, resolvedOpNoun)})`, strong: true },
+        ' occur in 20–40s',
+        midZone ? ' around ' : '',
+        midZone ? { text: midZone, strong: true } : null,
+        ` vs ${early.pct}% (${formatSample(early.count, totalTimed, resolvedOpNoun)}) in 0–20s`,
+        earlyZone && midZone && earlyZone !== midZone ? ` (${earlyZone} early)` : '',
+        '; hold secondary recon and flash past 0:20 instead of burning utility at barrier drop.',
+      ])
+    } else if (early.count > 0 && early.count === mid.count) {
+      timingBuilt = buildSegments([
+        'Balanced ',
+        { text: '0–20s vs 20–40s', strong: true },
+        ' tempo — ',
+        { text: `${early.pct}% (${early.count} of ${totalTimed})`, strong: true },
+        ' hit in 0–20s',
+        earlyZone ? ` (${earlyZone})` : '',
+        ' and ',
+        { text: `${mid.pct}% (${mid.count} of ${totalTimed})`, strong: true },
+        ' in 20–40s',
+        midZone ? ` (${midZone})` : '',
+        '; layer barrier-drop smoke with a 0:20+ mid-round re-clear.',
+      ])
+    } else {
+      const lateParts = []
+      if (latePrePlant.count > 0) {
+        lateParts.push(`${latePrePlant.pct}% (${latePrePlant.count} of ${totalTimed}) in 40s+ Pre-Plant`)
+      }
+      if (postPlant.count > 0) {
+        lateParts.push(`${postPlant.pct}% (${postPlant.count} of ${totalTimed}) Post-Plant`)
+      }
+      timingBuilt = buildSegments([
+        'Late-round contact profile — ',
+        { text: lateParts.join(' · ') || `${totalTimed} late contacts`, strong: true },
+        ' with ',
+        { text: '0 contacts in 0–20s or 20–40s', strong: true },
+        '; keep late-round utility available for site hits and retake stalls.',
+      ])
+    }
+
+    const timingProofRounds =
+      early.count > 0 || mid.count > 0
+        ? dedupeSortedRounds([...early.rounds, ...mid.rounds])
+        : dedupeSortedRounds([...latePrePlant.rounds, ...postPlant.rounds])
+
+    takeaways.push({
+      id: 'timing-split',
+      category: 'TIMING SPLIT',
+      accentColor: '#38BDF8',
+      sampleSize: totalTimed,
+      isLowSample: totalTimed < SMALL_SAMPLE_SIZE,
+      evidenceLabel: `0–20s: ${early.count} vs 20–40s: ${mid.count}`,
+      segments: timingBuilt.segments,
+      text: timingBuilt.text,
+      rounds: timingProofRounds,
     })
   }
 
@@ -550,7 +656,7 @@ export function generateTakeaways({
     angleBuilt = buildSegments([
       'Passive pixel-hold profile — ',
       { text: `${pasAngle.pct}% (${sample})`, strong: true },
-      ' are deep site/post-plant holds; save recon drone, dart, or flash for late site hits rather than burning utility early.',
+      ' are deep site or late holds; save recon drone, dart, or flash for late site hits rather than burning utility early.',
     ])
   } else if (offAngle.pct >= 25) {
     const sample = formatSample(offAngle.count, totalRounds, resolvedOpNoun)

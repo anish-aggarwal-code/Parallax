@@ -53,13 +53,30 @@ test('classifies late and post-plant B Screen and A Heaven pixel holds as passiv
   assert.equal(postPlantScreen.signals.zoneDepth, 'deep')
   assert.equal(postPlantScreen.signals.timingBucket, 'late')
 
-  const lateHeaven = classifyAngleAggression({
+  const midHeaven = classifyAngleAggression({
     map: 'Ascent',
     side: 'defense',
     phase: 'mid',
+    spikePlanted: false,
     targetArea: 'A Heaven',
     outcome: 'no_contact',
     timeSec: 32,
+    position: { x: 82, y: 20 },
+    sightlineEnd: { x: 75, y: 34 },
+  })
+  assert.equal(midHeaven.angleType, 'passive')
+  assert.equal(midHeaven.label, 'Passive')
+  assert.equal(midHeaven.signals.zoneDepth, 'deep')
+  assert.equal(midHeaven.signals.timingBucket, 'mid')
+
+  const lateHeaven = classifyAngleAggression({
+    map: 'Ascent',
+    side: 'defense',
+    phase: 'late_preplant',
+    spikePlanted: false,
+    targetArea: 'A Heaven',
+    outcome: 'no_contact',
+    timeSec: 44,
     position: { x: 82, y: 20 },
     sightlineEnd: { x: 75, y: 34 },
   })
@@ -67,6 +84,8 @@ test('classifies late and post-plant B Screen and A Heaven pixel holds as passiv
   assert.equal(lateHeaven.label, 'Passive')
   assert.equal(lateHeaven.signals.zoneDepth, 'deep')
   assert.equal(lateHeaven.signals.timingBucket, 'late')
+  assert.match(lateHeaven.reason, /Late pre-plant/)
+  assert.doesNotMatch(lateHeaven.reason, /Post-plant/)
 })
 
 test('classifies open Mid Plaza / B Link non-default cross-angles with mobility as off_angle', () => {

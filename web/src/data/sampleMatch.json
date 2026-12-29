@@ -3,7 +3,10 @@
     "opponentTeam": "Team Vesper",
     "matchLabel": "Scrim Telemetry · Pearl & Ascent",
     "isSynthetic": true,
-    "maps": ["Pearl", "Ascent"],
+    "maps": [
+      "Pearl",
+      "Ascent"
+    ],
     "mapRoundTotals": {
       "Pearl": {
         "attack": 12,
@@ -78,8 +81,14 @@
       "economy": "hero-drop",
       "economyTier": "full_buy",
       "targetArea": "B Main / B Screen",
-      "position": { "x": 11.2, "y": 60.5 },
-      "sightlineEnd": { "x": 9.04, "y": 42.77 },
+      "position": {
+        "x": 11.2,
+        "y": 60.5
+      },
+      "sightlineEnd": {
+        "x": 9.04,
+        "y": 42.77
+      },
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 1,
@@ -88,8 +97,14 @@
         "callout": "Avoid Kiro's B Main Operator angle; fast-hit A Site against Mako's Sheriff anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 6,
-        "utilityPos": { "x": 9.9, "y": 49.86 },
-        "repeekPos": { "x": 9.04, "y": 42.77 },
+        "utilityPos": {
+          "x": 9.9,
+          "y": 49.86
+        },
+        "repeekPos": {
+          "x": 9.04,
+          "y": 42.77
+        },
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Held the B Main-to-B Screen angle from B Site before attackers crossed the choke.",
@@ -97,7 +112,10 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 10.8,
-        "endPos": { "x": 10.5, "y": 71.8 }
+        "endPos": {
+          "x": 10.5,
+          "y": 71.8
+        }
       },
       "heroDrop": {
         "dropperName": "Mako",
@@ -105,8 +123,14 @@
         "droppedWeapon": "Operator",
         "keptWeapon": "Sheriff",
         "dropperArea": "A Site",
-        "dropperPosition": { "x": 91.49, "y": 40.01 }
-      }
+        "dropperPosition": {
+          "x": 91.49,
+          "y": 40.01
+        }
+      },
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 6,
@@ -118,8 +142,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "B Main / B Screen",
-      "position": { "x": 11.2, "y": 60.5 },
-      "sightlineEnd": { "x": 9.04, "y": 42.77 },
+      "position": {
+        "x": 11.2,
+        "y": 60.5
+      },
+      "sightlineEnd": {
+        "x": 9.04,
+        "y": 42.77
+      },
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
@@ -128,8 +158,14 @@
         "callout": "Flash B Screen at 0:08, then swing from B Screen to clear B Main.",
         "utilityType": "flash",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 9.86, "y": 49.51 },
-        "repeekPos": { "x": 9.04, "y": 42.77 },
+        "utilityPos": {
+          "x": 9.86,
+          "y": 49.51
+        },
+        "repeekPos": {
+          "x": 9.04,
+          "y": 42.77
+        },
         "strategyType": "utility_deny"
       },
       "note": "Held a tight B Screen angle as attackers delayed their default.",
@@ -137,9 +173,15 @@
         "type": "reposition",
         "label": "Dry Fall-Back",
         "timeSec": 14.2,
-        "endPos": { "x": 10.5, "y": 69 }
+        "endPos": {
+          "x": 10.5,
+          "y": 69
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 8,
@@ -147,12 +189,18 @@
       "sniperWeapon": "operator",
       "map": "Pearl",
       "side": "defense",
-      "phase": "mid",
+      "phase": "late_preplant",
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "Mid Plaza / Mid Shops",
-      "position": { "x": 39.2, "y": 69.5 },
-      "sightlineEnd": { "x": 37.2, "y": 82.8 },
+      "position": {
+        "x": 39.2,
+        "y": 69.5
+      },
+      "sightlineEnd": {
+        "x": 37.2,
+        "y": 82.8
+      },
       "outcome": "death",
       "timeSec": 41,
       "killsInRound": 0,
@@ -161,8 +209,14 @@
         "callout": "Recon Mid Shops at 0:31, then swing from Mid Plaza to clear the defensive Mid angle.",
         "utilityType": "recon",
         "utilityTimeSec": 31,
-        "utilityPos": { "x": 38.04, "y": 77.21 },
-        "repeekPos": { "x": 37.2, "y": 82.8 },
+        "utilityPos": {
+          "x": 38.04,
+          "y": 77.21
+        },
+        "repeekPos": {
+          "x": 37.2,
+          "y": 82.8
+        },
         "strategyType": "utility_deny"
       },
       "note": "Rotated into the Mid Plaza lane after B noise; caught by a flash and double swing.",
@@ -172,7 +226,10 @@
         "timeSec": 42.5,
         "endPos": null
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "40_plus"
     },
     {
       "roundNumber": 10,
@@ -184,8 +241,14 @@
       "economy": "hero-drop",
       "economyTier": "force",
       "targetArea": "A Site / A Main",
-      "position": { "x": 89.5, "y": 40.2 },
-      "sightlineEnd": { "x": 81.6, "y": 40.6 },
+      "position": {
+        "x": 89.5,
+        "y": 40.2
+      },
+      "sightlineEnd": {
+        "x": 81.6,
+        "y": 40.6
+      },
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
@@ -194,8 +257,14 @@
         "callout": "Avoid Soren's A Main Operator angle; fast-hit B Site against Vex's Classic anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 9,
-        "utilityPos": { "x": 84.76, "y": 40.44 },
-        "repeekPos": { "x": 81.6, "y": 40.6 },
+        "utilityPos": {
+          "x": 84.76,
+          "y": 40.44
+        },
+        "repeekPos": {
+          "x": 81.6,
+          "y": 40.6
+        },
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Held the A Site-to-A Main sightline with Rendezvous tucked behind cover.",
@@ -203,7 +272,10 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 15.6,
-        "endPos": { "x": 82.5, "y": 35 }
+        "endPos": {
+          "x": 82.5,
+          "y": 35
+        }
       },
       "heroDrop": {
         "dropperName": "Vex",
@@ -211,8 +283,14 @@
         "droppedWeapon": "Operator",
         "keptWeapon": "Classic",
         "dropperArea": "B Site",
-        "dropperPosition": { "x": 25.82, "y": 46.36 }
-      }
+        "dropperPosition": {
+          "x": 25.82,
+          "y": 46.36
+        }
+      },
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 15,
@@ -224,8 +302,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "B Screen / B Main",
-      "position": { "x": 9.04, "y": 42.77 },
-      "sightlineEnd": { "x": 11.2, "y": 60.5 },
+      "position": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "sightlineEnd": {
+        "x": 11.2,
+        "y": 60.5
+      },
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
@@ -234,8 +318,14 @@
         "callout": "Smoke B Screen at 0:05, then re-peek from B Main.",
         "utilityType": "smoke",
         "utilityTimeSec": 5,
-        "utilityPos": { "x": 10.34, "y": 53.41 },
-        "repeekPos": { "x": 11.2, "y": 60.5 },
+        "utilityPos": {
+          "x": 10.34,
+          "y": 53.41
+        },
+        "repeekPos": {
+          "x": 11.2,
+          "y": 60.5
+        },
         "strategyType": "utility_deny"
       },
       "note": "Counter-peeked the B Screen-to-B Main lane as defenders contested the entry.",
@@ -243,9 +333,15 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 12.8,
-        "endPos": { "x": 16.5, "y": 42.5 }
+        "endPos": {
+          "x": 16.5,
+          "y": 42.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 18,
@@ -253,12 +349,18 @@
       "sniperWeapon": "operator",
       "map": "Pearl",
       "side": "attack",
-      "phase": "post-plant",
+      "phase": "post_plant",
       "economy": "hero-drop",
       "economyTier": "full_buy",
       "targetArea": "B Screen / B Main Post-Plant",
-      "position": { "x": 9.04, "y": 42.77 },
-      "sightlineEnd": { "x": 11.2, "y": 60.5 },
+      "position": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "sightlineEnd": {
+        "x": 11.2,
+        "y": 60.5
+      },
       "outcome": "kill",
       "timeSec": 74,
       "killsInRound": 2,
@@ -267,8 +369,14 @@
         "callout": "Let Kiro hold B Screen with the Operator; stack A Site to punish Mako's Ghost lurk.",
         "utilityType": "molly",
         "utilityTimeSec": 64,
-        "utilityPos": { "x": 9.56, "y": 47.03 },
-        "repeekPos": { "x": 11.2, "y": 60.5 },
+        "utilityPos": {
+          "x": 9.56,
+          "y": 47.03
+        },
+        "repeekPos": {
+          "x": 11.2,
+          "y": 60.5
+        },
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Played the B Screen-to-B Main post-plant line through the default plant.",
@@ -284,8 +392,14 @@
         "droppedWeapon": "Operator",
         "keptWeapon": "Ghost",
         "dropperArea": "A Site",
-        "dropperPosition": { "x": 91.49, "y": 40.01 }
-      }
+        "dropperPosition": {
+          "x": 91.49,
+          "y": 40.01
+        }
+      },
+      "spikePlanted": true,
+      "plantTimeSec": 52,
+      "timingWindow": "40_plus"
     },
     {
       "roundNumber": 5,
@@ -297,8 +411,14 @@
       "economy": "hero-drop",
       "economyTier": "force",
       "targetArea": "Mid Catwalk / Mid Courtyard",
-      "position": { "x": 52.8, "y": 42.4 },
-      "sightlineEnd": { "x": 49.78, "y": 49.27 },
+      "position": {
+        "x": 52.8,
+        "y": 42.4
+      },
+      "sightlineEnd": {
+        "x": 49.78,
+        "y": 49.27
+      },
       "outcome": "kill",
       "timeSec": 8,
       "killsInRound": 1,
@@ -307,8 +427,14 @@
         "callout": "Avoid Kiro's Mid Catwalk Operator; fast-hit B Site against Vex's Sheriff anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 4,
-        "utilityPos": { "x": 50.99, "y": 46.52 },
-        "repeekPos": { "x": 49.78, "y": 49.27 },
+        "utilityPos": {
+          "x": 50.99,
+          "y": 46.52
+        },
+        "repeekPos": {
+          "x": 49.78,
+          "y": 49.27
+        },
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Took an immediate Mid Catwalk-to-Courtyard peek with dash ready.",
@@ -316,7 +442,10 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 9.8,
-        "endPos": { "x": 47.2, "y": 42.4 }
+        "endPos": {
+          "x": 47.2,
+          "y": 42.4
+        }
       },
       "heroDrop": {
         "dropperName": "Vex",
@@ -324,8 +453,14 @@
         "droppedWeapon": "Operator",
         "keptWeapon": "Sheriff",
         "dropperArea": "B Site",
-        "dropperPosition": { "x": 28.55, "y": 73.73 }
-      }
+        "dropperPosition": {
+          "x": 28.55,
+          "y": 73.73
+        }
+      },
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 9,
@@ -337,8 +472,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "A Wine / A Main",
-      "position": { "x": 47.8, "y": 7.2 },
-      "sightlineEnd": { "x": 48.42, "y": 20.07 },
+      "position": {
+        "x": 47.8,
+        "y": 7.2
+      },
+      "sightlineEnd": {
+        "x": 48.42,
+        "y": 20.07
+      },
       "outcome": "death",
       "timeSec": 36,
       "killsInRound": 0,
@@ -347,8 +488,14 @@
         "callout": "Recon A Main at 0:27, then swing from A Main to clear the A Wine angle.",
         "utilityType": "recon",
         "utilityTimeSec": 27,
-        "utilityPos": { "x": 48.16, "y": 14.66 },
-        "repeekPos": { "x": 48.42, "y": 20.07 },
+        "utilityPos": {
+          "x": 48.16,
+          "y": 14.66
+        },
+        "repeekPos": {
+          "x": 48.42,
+          "y": 20.07
+        },
         "strategyType": "utility_deny"
       },
       "note": "Was pushed off A Wine by recon and forced into a close rifle duel at A Main.",
@@ -358,7 +505,10 @@
         "timeSec": 37.5,
         "endPos": null
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "20_40"
     },
     {
       "roundNumber": 11,
@@ -370,8 +520,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "B Site / B Boat House",
-      "position": { "x": 28.55, "y": 73.73 },
-      "sightlineEnd": { "x": 23.55, "y": 88.22 },
+      "position": {
+        "x": 28.55,
+        "y": 73.73
+      },
+      "sightlineEnd": {
+        "x": 23.55,
+        "y": 88.22
+      },
       "outcome": "kill",
       "timeSec": 10,
       "killsInRound": 1,
@@ -380,8 +536,14 @@
         "callout": "Flash B Boat House at 0:07, then swing into B Site to clear the defensive B angle.",
         "utilityType": "flash",
         "utilityTimeSec": 7,
-        "utilityPos": { "x": 25.05, "y": 83.87 },
-        "repeekPos": { "x": 23.55, "y": 88.22 },
+        "utilityPos": {
+          "x": 25.05,
+          "y": 83.87
+        },
+        "repeekPos": {
+          "x": 23.55,
+          "y": 88.22
+        },
         "strategyType": "utility_deny"
       },
       "note": "Held the B Site-to-Boat House lane before retreating from Market.",
@@ -389,9 +551,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 11.6,
-        "endPos": { "x": 25.2, "y": 78.8 }
+        "endPos": {
+          "x": 25.2,
+          "y": 78.8
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 16,
@@ -399,12 +567,18 @@
       "sniperWeapon": "operator",
       "map": "Ascent",
       "side": "attack",
-      "phase": "post-plant",
+      "phase": "post_plant",
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "A Main / A Wine Post-Plant",
-      "position": { "x": 48.42, "y": 20.07 },
-      "sightlineEnd": { "x": 47.8, "y": 7.2 },
+      "position": {
+        "x": 48.42,
+        "y": 20.07
+      },
+      "sightlineEnd": {
+        "x": 47.8,
+        "y": 7.2
+      },
       "outcome": "death",
       "timeSec": 69,
       "killsInRound": 0,
@@ -413,8 +587,14 @@
         "callout": "Smoke A Main at 1:02, then re-peek from A Wine.",
         "utilityType": "smoke",
         "utilityTimeSec": 62,
-        "utilityPos": { "x": 48.05, "y": 12.35 },
-        "repeekPos": { "x": 47.8, "y": 7.2 },
+        "utilityPos": {
+          "x": 48.05,
+          "y": 12.35
+        },
+        "repeekPos": {
+          "x": 47.8,
+          "y": 7.2
+        },
         "strategyType": "utility_deny"
       },
       "note": "Held the A Main-to-Wine lane against retake; traded after the first shot missed.",
@@ -424,7 +604,10 @@
         "timeSec": 70.5,
         "endPos": null
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": true,
+      "plantTimeSec": 48,
+      "timingWindow": "40_plus"
     },
     {
       "roundNumber": 7,
@@ -436,8 +619,14 @@
       "economy": "hero-drop",
       "economyTier": "force",
       "targetArea": "B Main / B Screen",
-      "position": { "x": 11.2, "y": 60.5 },
-      "sightlineEnd": { "x": 9.04, "y": 42.77 },
+      "position": {
+        "x": 11.2,
+        "y": 60.5
+      },
+      "sightlineEnd": {
+        "x": 9.04,
+        "y": 42.77
+      },
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 1,
@@ -446,8 +635,14 @@
         "callout": "Avoid Kiro's B Main Operator angle; fast-hit A Site against Mako's Classic anchor.",
         "utilityType": "smoke",
         "utilityTimeSec": 6,
-        "utilityPos": { "x": 9.9, "y": 49.86 },
-        "repeekPos": { "x": 9.04, "y": 42.77 },
+        "utilityPos": {
+          "x": 9.9,
+          "y": 49.86
+        },
+        "repeekPos": {
+          "x": 9.04,
+          "y": 42.77
+        },
         "strategyType": "exploit_weak_anchor"
       },
       "note": "Took the B Main-to-B Screen angle with a teammate-dropped Operator.",
@@ -455,7 +650,10 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 10.9,
-        "endPos": { "x": 10.5, "y": 71.8 }
+        "endPos": {
+          "x": 10.5,
+          "y": 71.8
+        }
       },
       "heroDrop": {
         "dropperName": "Mako",
@@ -463,8 +661,14 @@
         "droppedWeapon": "Operator",
         "keptWeapon": "Classic",
         "dropperArea": "A Site",
-        "dropperPosition": { "x": 91.49, "y": 40.01 }
-      }
+        "dropperPosition": {
+          "x": 91.49,
+          "y": 40.01
+        }
+      },
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 3,
@@ -476,8 +680,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "Mid Plaza / Mid Shops",
-      "position": { "x": 39.2, "y": 69.5 },
-      "sightlineEnd": { "x": 37.2, "y": 82.8 },
+      "position": {
+        "x": 39.2,
+        "y": 69.5
+      },
+      "sightlineEnd": {
+        "x": 37.2,
+        "y": 82.8
+      },
       "outcome": "death",
       "timeSec": 39,
       "killsInRound": 0,
@@ -486,8 +696,14 @@
         "callout": "Flash Mid Shops at 0:33, then swing from Mid Plaza to clear the defensive Mid angle.",
         "utilityType": "flash",
         "utilityTimeSec": 33,
-        "utilityPos": { "x": 37.96, "y": 77.75 },
-        "repeekPos": { "x": 37.2, "y": 82.8 },
+        "utilityPos": {
+          "x": 37.96,
+          "y": 77.75
+        },
+        "repeekPos": {
+          "x": 37.2,
+          "y": 82.8
+        },
         "strategyType": "utility_deny"
       },
       "note": "Lost the Mid Shops angle after the attackers layered a flash and swing.",
@@ -497,7 +713,10 @@
         "timeSec": 40.5,
         "endPos": null
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "20_40"
     },
     {
       "roundNumber": 12,
@@ -509,8 +728,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "B Screen / B Main",
-      "position": { "x": 9.04, "y": 42.77 },
-      "sightlineEnd": { "x": 11.2, "y": 60.5 },
+      "position": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "sightlineEnd": {
+        "x": 11.2,
+        "y": 60.5
+      },
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
@@ -519,8 +744,14 @@
         "callout": "Smoke B Screen at 0:05, then re-peek from B Main.",
         "utilityType": "smoke",
         "utilityTimeSec": 5,
-        "utilityPos": { "x": 10.34, "y": 53.41 },
-        "repeekPos": { "x": 11.2, "y": 60.5 },
+        "utilityPos": {
+          "x": 10.34,
+          "y": 53.41
+        },
+        "repeekPos": {
+          "x": 11.2,
+          "y": 60.5
+        },
         "strategyType": "utility_deny"
       },
       "note": "Counter-peeked the B Screen-to-B Main lane as defenders contested the entry.",
@@ -528,9 +759,15 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 13.7,
-        "endPos": { "x": 16.5, "y": 42.5 }
+        "endPos": {
+          "x": 16.5,
+          "y": 42.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 19,
@@ -538,12 +775,18 @@
       "sniperWeapon": "operator",
       "map": "Pearl",
       "side": "attack",
-      "phase": "post-plant",
+      "phase": "post_plant",
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "A Main / A Site Post-Plant",
-      "position": { "x": 81.6, "y": 40.6 },
-      "sightlineEnd": { "x": 89.5, "y": 40.2 },
+      "position": {
+        "x": 81.6,
+        "y": 40.6
+      },
+      "sightlineEnd": {
+        "x": 89.5,
+        "y": 40.2
+      },
       "outcome": "death",
       "timeSec": 75,
       "killsInRound": 0,
@@ -552,8 +795,14 @@
         "callout": "Molly A Main at 1:06, then re-peek from A Site.",
         "utilityType": "molly",
         "utilityTimeSec": 66,
-        "utilityPos": { "x": 83.5, "y": 40.5 },
-        "repeekPos": { "x": 89.5, "y": 40.2 },
+        "utilityPos": {
+          "x": 83.5,
+          "y": 40.5
+        },
+        "repeekPos": {
+          "x": 89.5,
+          "y": 40.2
+        },
         "strategyType": "utility_deny"
       },
       "note": "Was isolated at A Main when retake utility cleared the post-plant hold.",
@@ -563,7 +812,10 @@
         "timeSec": 76.5,
         "endPos": null
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": true,
+      "plantTimeSec": 50,
+      "timingWindow": "40_plus"
     },
     {
       "roundNumber": 20,
@@ -575,8 +827,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "B Screen / B Main",
-      "position": { "x": 9.04, "y": 42.77 },
-      "sightlineEnd": { "x": 11.2, "y": 60.5 },
+      "position": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "sightlineEnd": {
+        "x": 11.2,
+        "y": 60.5
+      },
       "outcome": "kill",
       "timeSec": 13,
       "killsInRound": 1,
@@ -585,8 +843,14 @@
         "callout": "Flash B Screen at 0:08, then re-peek from B Main.",
         "utilityType": "flash",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 10.38, "y": 53.76 },
-        "repeekPos": { "x": 11.2, "y": 60.5 },
+        "utilityPos": {
+          "x": 10.38,
+          "y": 53.76
+        },
+        "repeekPos": {
+          "x": 11.2,
+          "y": 60.5
+        },
         "strategyType": "utility_deny"
       },
       "note": "Flexed into the B Screen-to-B Main opening duel while the primary held the crossfire.",
@@ -594,9 +858,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 14.6,
-        "endPos": { "x": 15.8, "y": 41.2 }
+        "endPos": {
+          "x": 15.8,
+          "y": 41.2
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 22,
@@ -604,12 +874,18 @@
       "sniperWeapon": "operator",
       "map": "Pearl",
       "side": "attack",
-      "phase": "mid",
+      "phase": "late_preplant",
       "economy": "hero-drop",
       "economyTier": "force",
       "targetArea": "B Screen / B Main",
-      "position": { "x": 9.04, "y": 42.77 },
-      "sightlineEnd": { "x": 11.2, "y": 60.5 },
+      "position": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "sightlineEnd": {
+        "x": 11.2,
+        "y": 60.5
+      },
       "outcome": "kill",
       "timeSec": 44,
       "killsInRound": 2,
@@ -618,16 +894,25 @@
         "callout": "Avoid Soren's B Screen Operator; stack A Site to punish Mako's Ghost lurk.",
         "utilityType": "recon",
         "utilityTimeSec": 36,
-        "utilityPos": { "x": 10.29, "y": 53.05 },
-        "repeekPos": { "x": 11.2, "y": 60.5 },
+        "utilityPos": {
+          "x": 10.29,
+          "y": 53.05
+        },
+        "repeekPos": {
+          "x": 11.2,
+          "y": 60.5
+        },
         "strategyType": "exploit_weak_anchor"
       },
-      "note": "Used Mako's fallback weapon to secure a mid-round pick on the B lane before the plant.",
+      "note": "Used Mako's fallback weapon to secure a late pre-plant pick on the B lane.",
       "escapeProfile": {
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 45.7,
-        "endPos": { "x": 16.5, "y": 42.5 }
+        "endPos": {
+          "x": 16.5,
+          "y": 42.5
+        }
       },
       "heroDrop": {
         "dropperName": "Mako",
@@ -635,8 +920,14 @@
         "droppedWeapon": "Operator",
         "keptWeapon": "Ghost",
         "dropperArea": "A Site",
-        "dropperPosition": { "x": 91.49, "y": 40.01 }
-      }
+        "dropperPosition": {
+          "x": 91.49,
+          "y": 40.01
+        }
+      },
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "40_plus"
     },
     {
       "roundNumber": 17,
@@ -648,8 +939,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "Mid Courtyard / Mid Catwalk",
-      "position": { "x": 49.78, "y": 49.27 },
-      "sightlineEnd": { "x": 52.8, "y": 42.4 },
+      "position": {
+        "x": 49.78,
+        "y": 49.27
+      },
+      "sightlineEnd": {
+        "x": 52.8,
+        "y": 42.4
+      },
       "outcome": "kill",
       "timeSec": 8,
       "killsInRound": 1,
@@ -658,8 +955,14 @@
         "callout": "Smoke Mid Courtyard at 0:04, then re-peek from Mid Catwalk.",
         "utilityType": "smoke",
         "utilityTimeSec": 4,
-        "utilityPos": { "x": 51.59, "y": 45.15 },
-        "repeekPos": { "x": 52.8, "y": 42.4 },
+        "utilityPos": {
+          "x": 51.59,
+          "y": 45.15
+        },
+        "repeekPos": {
+          "x": 52.8,
+          "y": 42.4
+        },
         "strategyType": "utility_deny"
       },
       "note": "Claimed the Mid Courtyard-to-Catwalk lane on the barrier drop and denied the defender’s early peek.",
@@ -667,9 +970,15 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 9.8,
-        "endPos": { "x": 45, "y": 52.5 }
+        "endPos": {
+          "x": 45,
+          "y": 52.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 3,
@@ -681,8 +990,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "A Main / A Wine",
-      "position": { "x": 48.42, "y": 20.07 },
-      "sightlineEnd": { "x": 47.8, "y": 7.2 },
+      "position": {
+        "x": 48.42,
+        "y": 20.07
+      },
+      "sightlineEnd": {
+        "x": 47.8,
+        "y": 7.2
+      },
       "outcome": "death",
       "timeSec": 36,
       "killsInRound": 0,
@@ -691,8 +1006,14 @@
         "callout": "Flash A Main at 0:29, then re-peek from A Wine.",
         "utilityType": "flash",
         "utilityTimeSec": 29,
-        "utilityPos": { "x": 48.04, "y": 12.09 },
-        "repeekPos": { "x": 47.8, "y": 7.2 },
+        "utilityPos": {
+          "x": 48.04,
+          "y": 12.09
+        },
+        "repeekPos": {
+          "x": 47.8,
+          "y": 7.2
+        },
         "strategyType": "utility_deny"
       },
       "note": "Was caught re-peeking A Main into the Wine lane after defenders delayed their retake.",
@@ -702,7 +1023,10 @@
         "timeSec": 37.5,
         "endPos": null
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "20_40"
     },
     {
       "roundNumber": 18,
@@ -714,8 +1038,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "B Boat House / B Site",
-      "position": { "x": 23.55, "y": 88.22 },
-      "sightlineEnd": { "x": 28.55, "y": 73.73 },
+      "position": {
+        "x": 23.55,
+        "y": 88.22
+      },
+      "sightlineEnd": {
+        "x": 28.55,
+        "y": 73.73
+      },
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
@@ -724,8 +1054,14 @@
         "callout": "Smoke B Boat House at 0:09, then re-peek from B Site.",
         "utilityType": "smoke",
         "utilityTimeSec": 9,
-        "utilityPos": { "x": 25.8, "y": 81.7 },
-        "repeekPos": { "x": 28.55, "y": 73.73 },
+        "utilityPos": {
+          "x": 25.8,
+          "y": 81.7
+        },
+        "repeekPos": {
+          "x": 28.55,
+          "y": 73.73
+        },
         "strategyType": "utility_deny"
       },
       "note": "Held the B Boat House swing as the defense rotated toward B Site.",
@@ -733,9 +1069,15 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 15.9,
-        "endPos": { "x": 29.5, "y": 88.2 }
+        "endPos": {
+          "x": 29.5,
+          "y": 88.2
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 19,
@@ -747,8 +1089,14 @@
       "economy": "full-buy",
       "economyTier": "full_buy",
       "targetArea": "A Wine / A Main",
-      "position": { "x": 47.8, "y": 7.2 },
-      "sightlineEnd": { "x": 48.42, "y": 20.07 },
+      "position": {
+        "x": 47.8,
+        "y": 7.2
+      },
+      "sightlineEnd": {
+        "x": 48.42,
+        "y": 20.07
+      },
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
@@ -757,8 +1105,14 @@
         "callout": "Recon A Main at 0:07, then swing from A Main to clear the A Wine angle.",
         "utilityType": "recon",
         "utilityTimeSec": 7,
-        "utilityPos": { "x": 48.16, "y": 14.66 },
-        "repeekPos": { "x": 48.42, "y": 20.07 },
+        "utilityPos": {
+          "x": 48.16,
+          "y": 14.66
+        },
+        "repeekPos": {
+          "x": 48.42,
+          "y": 20.07
+        },
         "strategyType": "utility_deny"
       },
       "note": "Flexed into the A Wine-to-Main lane and converted first contact before rotating.",
@@ -766,9 +1120,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 12.6,
-        "endPos": { "x": 47.4, "y": 14 }
+        "endPos": {
+          "x": 47.4,
+          "y": 14
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 2,
@@ -780,8 +1140,14 @@
       "economy": "full-buy",
       "economyTier": "eco",
       "targetArea": "Mid Plaza / Mid Doors",
-      "position": { "x": 41.2, "y": 63.3 },
-      "sightlineEnd": { "x": 54.8, "y": 62.6 },
+      "position": {
+        "x": 41.2,
+        "y": 63.3
+      },
+      "sightlineEnd": {
+        "x": 54.8,
+        "y": 62.6
+      },
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
@@ -790,8 +1156,14 @@
         "callout": "Smoke Mid Doors at 0:08 to deny Kiro's early Marshal pick.",
         "utilityType": "smoke",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 49.36, "y": 62.88 },
-        "repeekPos": { "x": 54.8, "y": 62.6 },
+        "utilityPos": {
+          "x": 49.36,
+          "y": 62.88
+        },
+        "repeekPos": {
+          "x": 54.8,
+          "y": 62.6
+        },
         "strategyType": "utility_deny"
       },
       "note": "Peeked Mid Doors from Mid Plaza with an eco Marshal and found the opening pick before defenders traded.",
@@ -799,9 +1171,15 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 12.8,
-        "endPos": { "x": 39.2, "y": 69.5 }
+        "endPos": {
+          "x": 39.2,
+          "y": 69.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 3,
@@ -813,28 +1191,46 @@
       "economy": "full-buy",
       "economyTier": "bonus",
       "targetArea": "B Link / B Site",
-      "position": { "x": 43.8, "y": 50.8 },
-      "sightlineEnd": { "x": 26.5, "y": 50.8 },
+      "position": {
+        "x": 43.8,
+        "y": 50.8
+      },
+      "sightlineEnd": {
+        "x": 26.5,
+        "y": 50.8
+      },
       "outcome": "kill",
-      "timeSec": 16,
+      "timeSec": 22,
       "killsInRound": 1,
       "opponentWonRound": true,
       "counterPlay": {
         "callout": "Buy heavy shields or flash B Link before crossing B Site against Soren's Outlaw.",
         "utilityType": "flash",
-        "utilityTimeSec": 12,
-        "utilityPos": { "x": 33.07, "y": 50.8 },
-        "repeekPos": { "x": 26.5, "y": 50.8 },
+        "utilityTimeSec": 17,
+        "utilityPos": {
+          "x": 33.07,
+          "y": 50.8
+        },
+        "repeekPos": {
+          "x": 26.5,
+          "y": 50.8
+        },
         "strategyType": "utility_deny"
       },
       "note": "Carried an Outlaw into B Link overlooking B Site on the bonus round to punish light-shield defenders.",
       "escapeProfile": {
         "type": "teleport",
         "label": "Rendezvous TP",
-        "timeSec": 17.7,
-        "endPos": { "x": 47.5, "y": 50.8 }
+        "timeSec": 23.7,
+        "endPos": {
+          "x": 47.5,
+          "y": 50.8
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "20_40"
     },
     {
       "roundNumber": 16,
@@ -846,8 +1242,14 @@
       "economy": "full-buy",
       "economyTier": "force",
       "targetArea": "A Main / A Link",
-      "position": { "x": 81.6, "y": 36.2 },
-      "sightlineEnd": { "x": 81.2, "y": 48 },
+      "position": {
+        "x": 81.6,
+        "y": 36.2
+      },
+      "sightlineEnd": {
+        "x": 81.2,
+        "y": 48
+      },
       "outcome": "kill",
       "timeSec": 14,
       "killsInRound": 1,
@@ -856,8 +1258,14 @@
         "callout": "Respect Chamber's 8-orb Tour de Force on force buys; jump-spot A Main and trade with flash.",
         "utilityType": "flash",
         "utilityTimeSec": 9,
-        "utilityPos": { "x": 81.35, "y": 43.52 },
-        "repeekPos": { "x": 81.2, "y": 48 },
+        "utilityPos": {
+          "x": 81.35,
+          "y": 43.52
+        },
+        "repeekPos": {
+          "x": 81.2,
+          "y": 48
+        },
         "strategyType": "utility_deny"
       },
       "note": "Activated Chamber Ultimate on a force buy to win the opening duel from A Main toward A Link.",
@@ -865,9 +1273,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 15.6,
-        "endPos": { "x": 73.5, "y": 34.5 }
+        "endPos": {
+          "x": 73.5,
+          "y": 34.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 2,
@@ -879,8 +1293,14 @@
       "economy": "full-buy",
       "economyTier": "eco",
       "targetArea": "Mid Doors / Mid Plaza",
-      "position": { "x": 54.8, "y": 62.6 },
-      "sightlineEnd": { "x": 41.2, "y": 63.3 },
+      "position": {
+        "x": 54.8,
+        "y": 62.6
+      },
+      "sightlineEnd": {
+        "x": 41.2,
+        "y": 63.3
+      },
       "outcome": "kill",
       "timeSec": 10,
       "killsInRound": 1,
@@ -889,8 +1309,14 @@
         "callout": "Smoke Mid Doors at 0:06 before scaling Mid Plaza into Kiro's eco Marshal.",
         "utilityType": "smoke",
         "utilityTimeSec": 6,
-        "utilityPos": { "x": 46.64, "y": 63.02 },
-        "repeekPos": { "x": 41.2, "y": 63.3 },
+        "utilityPos": {
+          "x": 46.64,
+          "y": 63.02
+        },
+        "repeekPos": {
+          "x": 41.2,
+          "y": 63.3
+        },
         "strategyType": "utility_deny"
       },
       "note": "Held Mid Doors on an eco Marshal buy and landed first contact into Mid Plaza.",
@@ -898,9 +1324,15 @@
         "type": "reposition",
         "label": "Dry Fall-Back",
         "timeSec": 12.1,
-        "endPos": { "x": 54.8, "y": 57.5 }
+        "endPos": {
+          "x": 54.8,
+          "y": 57.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 5,
@@ -912,8 +1344,14 @@
       "economy": "full-buy",
       "economyTier": "force",
       "targetArea": "A Site / A Main",
-      "position": { "x": 89.5, "y": 40.2 },
-      "sightlineEnd": { "x": 81.6, "y": 40.6 },
+      "position": {
+        "x": 89.5,
+        "y": 40.2
+      },
+      "sightlineEnd": {
+        "x": 81.6,
+        "y": 40.6
+      },
       "outcome": "kill",
       "timeSec": 13,
       "killsInRound": 2,
@@ -922,8 +1360,14 @@
         "callout": "Buy heavy shields and flash A Main at 0:08 to punish Soren's force-buy Outlaw.",
         "utilityType": "flash",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 84.6, "y": 40.45 },
-        "repeekPos": { "x": 81.6, "y": 40.6 },
+        "utilityPos": {
+          "x": 84.6,
+          "y": 40.45
+        },
+        "repeekPos": {
+          "x": 81.6,
+          "y": 40.6
+        },
         "strategyType": "utility_deny"
       },
       "note": "Anchored A Site with a force-buy Outlaw and double-tagged light-armor attackers scaling A Main.",
@@ -931,9 +1375,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 14.6,
-        "endPos": { "x": 82.5, "y": 35 }
+        "endPos": {
+          "x": 82.5,
+          "y": 35
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 2,
@@ -945,8 +1395,14 @@
       "economy": "full-buy",
       "economyTier": "force",
       "targetArea": "Mid Cubby / Mid Courtyard",
-      "position": { "x": 46.2, "y": 34 },
-      "sightlineEnd": { "x": 47, "y": 48.8 },
+      "position": {
+        "x": 46.2,
+        "y": 34
+      },
+      "sightlineEnd": {
+        "x": 47,
+        "y": 48.8
+      },
       "outcome": "kill",
       "timeSec": 9,
       "killsInRound": 2,
@@ -955,8 +1411,14 @@
         "callout": "Flash Mid Cubby at 0:06 or upgrade to heavy armor before contesting Soren's force Outlaw.",
         "utilityType": "flash",
         "utilityTimeSec": 6,
-        "utilityPos": { "x": 46.7, "y": 43.18 },
-        "repeekPos": { "x": 47, "y": 48.8 },
+        "utilityPos": {
+          "x": 46.7,
+          "y": 43.18
+        },
+        "repeekPos": {
+          "x": 47,
+          "y": 48.8
+        },
         "strategyType": "utility_deny"
       },
       "note": "Used a force-buy Outlaw from Mid Cubby to shred light-shield attackers in Courtyard.",
@@ -964,9 +1426,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 10.6,
-        "endPos": { "x": 40.8, "y": 32.8 }
+        "endPos": {
+          "x": 40.8,
+          "y": 32.8
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 15,
@@ -978,8 +1446,14 @@
       "economy": "full-buy",
       "economyTier": "bonus",
       "targetArea": "B Site / B Main",
-      "position": { "x": 28, "y": 65.5 },
-      "sightlineEnd": { "x": 41.5, "y": 65.4 },
+      "position": {
+        "x": 28,
+        "y": 65.5
+      },
+      "sightlineEnd": {
+        "x": 41.5,
+        "y": 65.4
+      },
       "outcome": "kill",
       "timeSec": 12,
       "killsInRound": 1,
@@ -988,8 +1462,14 @@
         "callout": "Smoke B Main at 0:08 and double-swing Chamber's Tour de Force during his bonus hold.",
         "utilityType": "smoke",
         "utilityTimeSec": 8,
-        "utilityPos": { "x": 36.1, "y": 65.44 },
-        "repeekPos": { "x": 41.5, "y": 65.4 },
+        "utilityPos": {
+          "x": 36.1,
+          "y": 65.44
+        },
+        "repeekPos": {
+          "x": 41.5,
+          "y": 65.4
+        },
         "strategyType": "utility_deny"
       },
       "note": "Popped Chamber Ultimate on the bonus round to anchor B Main without risking a rifle buy.",
@@ -997,9 +1477,15 @@
         "type": "teleport",
         "label": "Rendezvous TP",
         "timeSec": 13.7,
-        "endPos": { "x": 23.5, "y": 67.5 }
+        "endPos": {
+          "x": 23.5,
+          "y": 67.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 2,
@@ -1011,8 +1497,14 @@
       "economy": "full-buy",
       "economyTier": "eco",
       "targetArea": "Mid Bottom / Mid Market",
-      "position": { "x": 39.73, "y": 49.47 },
-      "sightlineEnd": { "x": 29.85, "y": 49.7 },
+      "position": {
+        "x": 39.73,
+        "y": 49.47
+      },
+      "sightlineEnd": {
+        "x": 29.85,
+        "y": 49.7
+      },
       "outcome": "kill",
       "timeSec": 11,
       "killsInRound": 1,
@@ -1021,8 +1513,14 @@
         "callout": "Smoke Mid Market at 0:07 to deny Kiro's early eco Marshal line from Mid Bottom.",
         "utilityType": "smoke",
         "utilityTimeSec": 7,
-        "utilityPos": { "x": 35.28, "y": 49.57 },
-        "repeekPos": { "x": 29.85, "y": 49.7 },
+        "utilityPos": {
+          "x": 35.28,
+          "y": 49.57
+        },
+        "repeekPos": {
+          "x": 29.85,
+          "y": 49.7
+        },
         "strategyType": "utility_deny"
       },
       "note": "Took an aggressive eco Marshal duel across Mid Bottom into Market before dashing out.",
@@ -1030,9 +1528,15 @@
         "type": "dash",
         "label": "Tailwind Dash",
         "timeSec": 12.7,
-        "endPos": { "x": 46.5, "y": 49.5 }
+        "endPos": {
+          "x": 46.5,
+          "y": 49.5
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     },
     {
       "roundNumber": 14,
@@ -1040,12 +1544,18 @@
       "sniperWeapon": "outlaw",
       "map": "Ascent",
       "side": "attack",
-      "phase": "mid",
+      "phase": "opening",
       "economy": "full-buy",
       "economyTier": "force",
       "targetArea": "A Lobby / A Main",
-      "position": { "x": 59.5, "y": 25.8 },
-      "sightlineEnd": { "x": 47.8, "y": 25.8 },
+      "position": {
+        "x": 59.5,
+        "y": 25.8
+      },
+      "sightlineEnd": {
+        "x": 47.8,
+        "y": 25.8
+      },
       "outcome": "kill",
       "timeSec": 18,
       "killsInRound": 1,
@@ -1054,8 +1564,14 @@
         "callout": "Molly A Main at 0:12 to flush Soren's force-buy Outlaw off the A Lobby angle.",
         "utilityType": "molly",
         "utilityTimeSec": 12,
-        "utilityPos": { "x": 56.69, "y": 25.8 },
-        "repeekPos": { "x": 47.8, "y": 25.8 },
+        "utilityPos": {
+          "x": 56.69,
+          "y": 25.8
+        },
+        "repeekPos": {
+          "x": 47.8,
+          "y": 25.8
+        },
         "strategyType": "utility_deny"
       },
       "note": "Held the A Lobby-to-A Main choke with a second-half force Outlaw against light shields.",
@@ -1063,9 +1579,15 @@
         "type": "reposition",
         "label": "Dry Fall-Back",
         "timeSec": 20.3,
-        "endPos": { "x": 65.5, "y": 26 }
+        "endPos": {
+          "x": 65.5,
+          "y": 26
+        }
       },
-      "heroDrop": null
+      "heroDrop": null,
+      "spikePlanted": false,
+      "plantTimeSec": null,
+      "timingWindow": "0_20"
     }
   ],
   "counterPlan": {

@@ -17,6 +17,7 @@ from parser.parse_grid import (
     _kept_weapon,
     _phase_for_time,
     _sniper_metadata,
+    _timing_window_for_time,
     classify_economy_tier,
     infer_economy_tier,
     is_weak_anchor,
@@ -346,11 +347,22 @@ def test_counter_play_callout_matches_grid_side_perspective():
 
 
 def test_phase_time_buckets_match_tactical_summary_thresholds():
-    assert _phase_for_time(14) == "opening"
-    assert _phase_for_time(14.01) == "mid"
-    assert _phase_for_time(35) == "mid"
-    assert _phase_for_time(35.01) == "post-plant"
-    assert _phase_for_time(20, plant_time_sec=18) == "post-plant"
+    assert _timing_window_for_time(18) == "0_20"
+    assert _timing_window_for_time(20) == "0_20"
+    assert _timing_window_for_time(21) == "20_40"
+    assert _timing_window_for_time(40) == "20_40"
+    assert _timing_window_for_time(41) == "40_plus"
+    assert _timing_window_for_time(-1) is None
+
+    assert _phase_for_time(20) == "opening"
+    assert _phase_for_time(20.01) == "mid"
+    assert _phase_for_time(40) == "mid"
+    assert _phase_for_time(40.01) == "late_preplant"
+    assert _phase_for_time(38, plant_time_sec=None, spike_planted=False) == "mid"
+    assert _phase_for_time(52, plant_time_sec=None, spike_planted=False) == "late_preplant"
+    assert _phase_for_time(38, plant_time_sec=32, spike_planted=True) == "post_plant"
+    assert _phase_for_time(51, plant_time_sec=51.78, spike_planted=True) == "late_preplant"
+    assert _phase_for_time(20, plant_time_sec=18) == "post_plant"
 
 
 def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
@@ -393,7 +405,9 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         assert round_data["map"] in profile["meta"]["maps"]
         assert round_data["roundNumber"] >= 1
         assert round_data["side"] in {"attack", "defense"}
-        assert round_data["phase"] in {"opening", "mid", "post-plant"}
+        assert round_data["phase"] in {"opening", "mid", "late_preplant", "post_plant"}
+        assert round_data["timingWindow"] in {"0_20", "20_40", "40_plus"}
+        assert isinstance(round_data["spikePlanted"], bool)
         assert round_data["economy"] in {"full-buy", "hero-drop"}
         assert round_data["sniperWeapon"] in CANONICAL_SNIPER_WEAPONS
         assert round_data["economyTier"] in CANONICAL_ECONOMY_TIERS
@@ -403,7 +417,13 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         assert isinstance(round_data["opponentWonRound"], bool)
         assert round_data["timeSec"] >= 0
         if round_data["timeSec"] == 51:
-            assert round_data["phase"] == "post-plant"
+            assert round_data["timingWindow"] == "40_plus"
+            if not (
+                round_data["spikePlanted"]
+                and round_data["plantTimeSec"] is not None
+                and round_data["timeSec"] >= round_data["plantTimeSec"]
+            ):
+                assert round_data["phase"] == "late_preplant"
         for point in (round_data["position"], round_data["sightlineEnd"]):
             assert set(point) == {"x", "y"}
             assert all(math.isfinite(value) and 0 <= value <= 100 for value in point.values())
@@ -923,3 +943,166 @@ def test_angle_classifier_and_parse_grid_parity():
         "off_angle",
     )
     assert round_row["angleClassification"]["angleReason"]
+
+    late_unplanted = classify_angle_aggression(
+        {
+            "map": "Pearl",
+            "side": "defense",
+            "phase": "late_preplant",
+            "spikePlanted": False,
+            "plantTimeSec": None,
+            "targetArea": "B Main / B Screen",
+            "outcome": "no_contact",
+            "timeSec": 52,
+            "position": {"x": 11.2, "y": 60.5},
+            "sightlineEnd": {"x": 9.04, "y": 42.77},
+        },
+        {"mapsData": maps},
+    )
+    assert late_unplanted["angleType"] == "passive"
+    assert late_unplanted["signals"]["timingBucket"] == "late"
+    assert "Late pre-plant" in late_unplanted["reason"]
+    assert "Post-plant" not in late_unplanted["reason"]
+
+
+def test_event_gated_phase_and_spike_plant_extraction(tmp_path):
+    def make_player(pid, name, team_id, agent, pos, items):
+        return {
+            "id": pid,
+            "name": name,
+            "teamId": team_id,
+            "character": {"name": agent},
+            "position": pos,
+            "money": 300,
+            "loadoutValue": 5700 if "Operator" in items else 4000,
+            "inventory": {"items": [{"name": item} for item in items]},
+        }
+
+    def make_game_state(blue_items, clock_sec):
+        return {
+            "id": "g1",
+            "map": {"name": "Pearl"},
+            "clock": {"currentSeconds": clock_sec, "ticksBackwards": True},
+            "teams": [
+                {
+                    "id": "blue",
+                    "name": "Alpha",
+                    "side": "defender",
+                    "players": [
+                        make_player("p1", "Ace", "blue", "Jett", {"x": -4500, "y": 4000}, blue_items)
+                    ],
+                },
+                {
+                    "id": "red",
+                    "name": "Beta",
+                    "side": "attacker",
+                    "players": [
+                        make_player("e1", "Enemy1", "red", "Sova", {"x": -5200, "y": 3800}, ["Vandal"])
+                    ],
+                },
+            ],
+        }
+
+    envelopes = [
+        {
+            "occurredAt": "2026-03-01T10:00:00Z",
+            "events": [{
+                "id": "e0",
+                "type": "series-started-game",
+                "target": {"id": "g1", "state": {"map": {"name": "Pearl"}, "teams": [
+                    {"id": "blue", "name": "Alpha", "side": "defender"},
+                    {"id": "red", "name": "Beta", "side": "attacker"},
+                ]}},
+                "seriesState": {"games": [{"id": "g1", "map": {"name": "Pearl"}, "teams": []}]},
+            }],
+        }
+    ]
+
+    def add_timed_round(num, base_min, events_spec):
+        g_start = make_game_state(["Operator"], 30)
+        g_end = make_game_state(["Operator"], 100)
+        envelopes.append({
+            "occurredAt": f"2026-03-01T10:{base_min:02d}:00Z",
+            "events": [
+                {"id": f"r{num}_s", "type": "game-started-round", "actor": {"id": "g1", "state": g_start}, "target": {"id": f"round-{num}"}, "seriesState": {"games": [g_start]}},
+                {"id": f"r{num}_fs", "type": "round-started-freezetime", "seriesState": {"games": [g_start]}},
+                {"id": f"r{num}_fe", "type": "round-ended-freezetime", "seriesState": {"games": [g_end]}},
+            ],
+        })
+        for idx, (offset_sec, ev_type, extra) in enumerate(events_spec):
+            g_live = make_game_state(["Operator"], max(0, 100 - offset_sec))
+            hh = 10 + (base_min * 60 + offset_sec) // 3600
+            mm = ((base_min * 60 + offset_sec) % 3600) // 60
+            ss = offset_sec % 60
+            ev = {
+                "id": f"r{num}_l{idx}",
+                "type": ev_type,
+                "seriesState": {"games": [g_live]},
+                **extra,
+            }
+            envelopes.append({
+                "occurredAt": f"2026-03-01T{hh:02d}:{mm:02d}:{ss:02d}Z",
+                "events": [ev],
+            })
+        end_offset = 65
+        hh = 10 + (base_min * 60 + end_offset) // 3600
+        mm = ((base_min * 60 + end_offset) % 3600) // 60
+        ss = end_offset % 60
+        envelopes.append({
+            "occurredAt": f"2026-03-01T{hh:02d}:{mm:02d}:{ss:02d}Z",
+            "events": [
+                {"id": f"r{num}_w", "type": "team-won-round", "actor": {"id": "blue"}, "seriesState": {"games": [g_end]}},
+                {"id": f"r{num}_e", "type": "game-ended-round", "seriesState": {"games": [g_end]}},
+            ],
+        })
+
+    # R1: 38s kill, NO spike plant -> timingWindow=20_40, phase=mid
+    add_timed_round(1, 1, [
+        (38, "player-killed-player", {"actor": {"id": "p1", "type": "player"}, "target": {"id": "e1", "type": "player"}}),
+    ])
+    # R2: 52s kill, NO spike plant -> timingWindow=40_plus, phase=late_preplant
+    add_timed_round(2, 3, [
+        (52, "player-killed-player", {"actor": {"id": "p1", "type": "player"}, "target": {"id": "e1", "type": "player"}}),
+    ])
+    # R3: plant at 32s, kill at 38s -> spikePlanted=True, plantTimeSec=32.0, phase=post_plant, timingWindow=20_40
+    add_timed_round(3, 5, [
+        (32, "player-completed-plantBomb", {}),
+        (38, "player-killed-player", {"actor": {"id": "p1", "type": "player"}, "target": {"id": "e1", "type": "player"}}),
+    ])
+    # R4: team-completed-plantBomb at 45s, kill BEFORE plant at 42s -> spikePlanted=True, plantTimeSec=45.0, phase=late_preplant
+    add_timed_round(4, 7, [
+        (42, "player-killed-player", {"actor": {"id": "p1", "type": "player"}, "target": {"id": "e1", "type": "player"}}),
+        (45, "team-completed-plantBomb", {}),
+    ])
+
+    feed = tmp_path / "phase_regression.jsonl"
+    feed.write_text(
+        "\n".join(json.dumps(env) for env in envelopes) + "\n",
+        encoding="utf-8",
+    )
+    profile = parse_match(feed, "Alpha")
+    by_round = {r["roundNumber"]: r for r in profile["rounds"]}
+
+    assert by_round[1]["timeSec"] == 38.0
+    assert by_round[1]["spikePlanted"] is False
+    assert by_round[1]["plantTimeSec"] is None
+    assert by_round[1]["timingWindow"] == "20_40"
+    assert by_round[1]["phase"] == "mid"
+
+    assert by_round[2]["timeSec"] == 52.0
+    assert by_round[2]["spikePlanted"] is False
+    assert by_round[2]["plantTimeSec"] is None
+    assert by_round[2]["timingWindow"] == "40_plus"
+    assert by_round[2]["phase"] == "late_preplant"
+
+    assert by_round[3]["timeSec"] == 38.0
+    assert by_round[3]["spikePlanted"] is True
+    assert by_round[3]["plantTimeSec"] == 32.0
+    assert by_round[3]["timingWindow"] == "20_40"
+    assert by_round[3]["phase"] == "post_plant"
+
+    assert by_round[4]["timeSec"] == 42.0
+    assert by_round[4]["spikePlanted"] is True
+    assert by_round[4]["plantTimeSec"] == 45.0
+    assert by_round[4]["timingWindow"] == "40_plus"
+    assert by_round[4]["phase"] == "late_preplant"

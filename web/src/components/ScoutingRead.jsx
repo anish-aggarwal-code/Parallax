@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, Check, Copy } from 'lucide-react'
-import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter'
+import {
+  SNIPER_WEAPON_LABELS,
+  resolveRoundTimingAndPhase,
+} from '../data/dataAdapter'
 import RoundPills, { SampleSize } from './RoundEvidence'
 import {
   formatTakeawaysMarkdown,
@@ -15,6 +18,7 @@ import {
   getHoldAreas,
   getMatchCount,
   getRoundKey,
+  getTimingSummary,
   pluralize,
 } from '../utils/matchAnalytics'
 
@@ -41,6 +45,29 @@ const ECONOMY_NOUNS = {
   force: ['force round', 'force rounds'],
   bonus: ['bonus round', 'bonus rounds'],
   eco: ['eco round', 'eco rounds'],
+}
+
+const TIMING_WINDOW_STYLE = {
+  early_0_20: {
+    label: '0–20s',
+    role: 'Early',
+    color: '#5EEAD4',
+  },
+  mid_20_40: {
+    label: '20–40s',
+    role: 'Mid',
+    color: '#38BDF8',
+  },
+  late_40_plus: {
+    label: '40s+ Pre-Plant',
+    role: '',
+    color: '#94A3B8',
+  },
+  post_plant: {
+    label: 'Post-Plant',
+    role: 'Spike down',
+    color: '#FBBF24',
+  },
 }
 
 function formatClock(sec) {
@@ -83,10 +110,12 @@ export default function ScoutingRead({
   weaponBreakdown = [],
   economyBreakdown = [],
   angleBreakdown = null,
+  timingSummary = null,
   heroDropRounds = null,
   selectedWeapon = 'ALL',
   selectedEconomyTier = 'ALL',
   selectedAngleType = 'ALL',
+  selectedTimingWindow = 'ALL',
   opNoun,
   activeKey,
   selectedMap,
@@ -96,6 +125,7 @@ export default function ScoutingRead({
   onToggleWeaponFilter,
   onToggleEconomyTierFilter,
   onToggleAngleFilter,
+  onToggleTimingFilter,
   onInspect,
   onBackToMap,
   onOpenExport,
@@ -113,26 +143,54 @@ export default function ScoutingRead({
 
   const holdAreas = useMemo(() => getHoldAreas(filteredRounds), [filteredRounds])
   const escapeStats = useMemo(() => getEscapeBreakdown(filteredRounds), [filteredRounds])
-  const earlyAggressionCount = useMemo(
-    () => filteredRounds.filter((r) => Number.isFinite(r?.timeSec) && r.timeSec < 15).length,
-    [filteredRounds],
+  const resolvedTimingSummary = useMemo(
+    () =>
+      timingSummary ||
+      getTimingSummary({ ...(matchData || {}), rounds: filteredRounds }),
+    [timingSummary, matchData, filteredRounds],
   )
+  const timingRailRounds = useMemo(() => {
+    const bucketRounds = resolvedTimingSummary?.timingBreakdown?.flatMap((b) => b.rounds || [])
+    if (Array.isArray(bucketRounds) && bucketRounds.length > 0) return bucketRounds
+    return filteredRounds
+  }, [resolvedTimingSummary, filteredRounds])
 
   // Contact timing dots along 0:00 -> 1:40 (expands cleanly if a round exceeds 100s)
   const timingModel = useMemo(() => {
-    const validRounds = filteredRounds.filter((r) => Number.isFinite(r?.timeSec))
+    const validRounds = timingRailRounds.filter((r) => Number.isFinite(r?.timeSec))
     const maxObserved = validRounds.reduce((max, r) => Math.max(max, r.timeSec), 0)
     const domainMax = Math.max(100, Math.ceil(maxObserved / 20) * 20)
 
     const positioned = validRounds
       .slice()
       .sort((a, b) => a.timeSec - b.timeSec || a.roundNumber - b.roundNumber)
-      .map((round) => ({
-        round,
-        key: getRoundKey(round),
-        pct: Math.max(0, Math.min(100, (round.timeSec / domainMax) * 100)),
-        lane: 0,
-      }))
+      .map((round) => {
+        const { phase, timingWindow } = resolveRoundTimingAndPhase(round)
+        const bucketId =
+          phase === 'post_plant'
+            ? 'post_plant'
+            : timingWindow === '0_20'
+              ? 'early_0_20'
+              : timingWindow === '20_40'
+                ? 'mid_20_40'
+                : 'late_40_plus'
+        const phaseLabel =
+          phase === 'post_plant'
+            ? 'Post-Plant'
+            : phase === 'late_preplant'
+              ? '40s+ Pre-Plant'
+              : phase === 'mid'
+                ? '20–40s'
+                : '0–20s'
+        return {
+          round,
+          key: getRoundKey(round),
+          pct: Math.max(0, Math.min(100, (round.timeSec / domainMax) * 100)),
+          lane: 0,
+          bucketId,
+          phaseLabel,
+        }
+      })
 
     // Separate nearby timestamps slightly vertically so every dot stays clickable
     const lastPctByLane = []
@@ -153,14 +211,15 @@ export default function ScoutingRead({
       entry.lane = assigned % 3
     })
 
-    const earlyEndPct = Math.min(100, (15 / domainMax) * 100)
-    const midEndPct = Math.min(100, (35 / domainMax) * 100)
+    const earlyEndPct = Math.min(100, (20 / domainMax) * 100)
+    const midEndPct = Math.min(100, (40 / domainMax) * 100)
+    const avgSec = resolvedTimingSummary?.avgContactTimeSec ?? summary?.avgContactTimeSec ?? null
     const avgPct =
-      summary.avgContactTimeSec !== null
-        ? Math.max(0, Math.min(100, (summary.avgContactTimeSec / domainMax) * 100))
+      avgSec !== null
+        ? Math.max(0, Math.min(100, (avgSec / domainMax) * 100))
         : null
 
-    const ticks = [0, 15, 35, 60, 100]
+    const ticks = [0, 20, 40, 60, 100]
     if (domainMax > 100) ticks.push(domainMax)
 
     return {
@@ -168,10 +227,12 @@ export default function ScoutingRead({
       dots: positioned,
       earlyEndPct,
       midEndPct,
+      avgSec,
+      avgProfile: resolvedTimingSummary?.aggressionProfile ?? summary?.aggressionProfile ?? null,
       avgPct,
       ticks: ticks.filter((t) => t <= domainMax),
     }
-  }, [filteredRounds, summary.avgContactTimeSec])
+  }, [timingRailRounds, resolvedTimingSummary, summary])
 
   const arsenalTotalRounds = useMemo(
     () => weaponBreakdown.reduce((total, row) => total + (row.count || 0), 0),
@@ -667,28 +728,42 @@ export default function ScoutingRead({
 
           {/* Right Column Stack: Balanced Two-Card Layout (no dead vertical void above Weak Anchor) */}
           <div className="lg:col-span-5 flex flex-col gap-6 h-full">
-            {/* Card B1 — Contact Timing & Escape Behavior */}
+            {/* Card B1 — Contact Timing & 0–20s vs 20–40s Comparison */}
             <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col justify-between gap-4 flex-1">
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-col gap-0.5">
-                    <h3 className="font-display text-lg font-bold text-white tracking-tight">
-                      Contact timing
-                    </h3>
-                    <SampleSize total={summary.contactSampleSize}>
-                      {summary.contactSampleSize > 0
-                        ? `${summary.contactSampleSize} ${pluralize(summary.contactSampleSize, opNoun)} timed`
+                    <div className="flex items-baseline gap-2.5">
+                      <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                        Contact timing
+                      </h3>
+                      {selectedTimingWindow !== 'ALL' && (
+                        <button
+                          type="button"
+                          onClick={() => onToggleTimingFilter?.('ALL')}
+                          className="text-[11px] font-medium text-[#5EEAD4] hover:text-white transition-colors cursor-pointer"
+                        >
+                          All windows
+                        </button>
+                      )}
+                    </div>
+                    <SampleSize total={resolvedTimingSummary.knownTimingRounds}>
+                      {resolvedTimingSummary.knownTimingRounds > 0
+                        ? `${resolvedTimingSummary.knownTimingRounds} ${pluralize(
+                            resolvedTimingSummary.knownTimingRounds,
+                            opNoun,
+                          )} timed`
                         : 'No timed contacts'}
                     </SampleSize>
                   </div>
 
-                  {summary.avgContactTimeSec !== null ? (
+                  {timingModel.avgSec !== null ? (
                     <div className="flex flex-col items-end text-right tabular-nums">
                       <span className="font-display text-lg font-bold text-[#5EEAD4] leading-tight">
-                        {formatClock(summary.avgContactTimeSec)}
+                        {formatClock(timingModel.avgSec)}
                       </span>
                       <span className="text-[11px] font-medium text-[#8EA4BE]">
-                        {summary.aggressionProfile}
+                        {timingModel.avgProfile}
                       </span>
                     </div>
                   ) : (
@@ -701,14 +776,14 @@ export default function ScoutingRead({
                     No contact timestamps recorded for this filter.
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-2 pt-4 pb-1">
-                    {/* Zone Labels */}
-                    <div className="relative h-4 text-[10px] font-medium uppercase tracking-wider text-[#6E849C]">
+                  <div className="flex flex-col gap-1.5 pt-3 pb-0.5">
+                    {/* Faint Top Zone Captions for 0:20 and 0:40 cutoffs */}
+                    <div className="relative h-4 text-[10px] font-medium tracking-wider text-[#6E849C] tabular-nums">
                       <span
                         className="absolute left-0"
                         style={{ width: `${timingModel.earlyEndPct}%` }}
                       >
-                        Early
+                        0–20s
                       </span>
                       <span
                         className="absolute text-center"
@@ -717,26 +792,38 @@ export default function ScoutingRead({
                           width: `${timingModel.midEndPct - timingModel.earlyEndPct}%`,
                         }}
                       >
-                        Mid
+                        20–40s
                       </span>
                       <span
                         className="absolute text-right right-0"
                         style={{ width: `${100 - timingModel.midEndPct}%` }}
                       >
-                        Late
+                        40s+
                       </span>
                     </div>
 
-                    {/* Rail Track */}
+                    {/* Rail Track with subtle hairline dividers at 0:20 and 0:40 */}
                     <div className="relative h-12 flex items-center">
+                      {/* Hairline zone dividers */}
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1 bottom-1 w-px bg-white/15 z-[5]"
+                        style={{ left: `${timingModel.earlyEndPct}%` }}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1 bottom-1 w-px bg-white/15 z-[5]"
+                        style={{ left: `${timingModel.midEndPct}%` }}
+                      />
+
                       {/* Shaded zone segments */}
                       <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-white/[0.04] border border-white/[0.06]">
                         <div
-                          className="h-full bg-[#5EEAD4]/[0.08] border-r border-white/10"
+                          className="h-full bg-[#5EEAD4]/[0.10] border-r border-white/15"
                           style={{ width: `${timingModel.earlyEndPct}%` }}
                         />
                         <div
-                          className="h-full bg-[#38BDF8]/[0.07] border-r border-white/10"
+                          className="h-full bg-[#38BDF8]/[0.09] border-r border-white/15"
                           style={{ width: `${timingModel.midEndPct - timingModel.earlyEndPct}%` }}
                         />
                         <div
@@ -761,46 +848,51 @@ export default function ScoutingRead({
                                   : 'left-1/2 -translate-x-1/2'
                             }`}
                           >
-                            avg {formatClock(summary.avgContactTimeSec)}
+                            avg {formatClock(timingModel.avgSec)}
                           </span>
                           <span className="w-[2px] h-full bg-[#5EEAD4]/85 rounded-full shadow-[0_0_8px_rgba(94,234,212,0.45)]" />
                         </div>
                       )}
 
                       {/* Round Contact Dots */}
-                      {timingModel.dots.map(({ round, key, pct, lane }) => {
+                      {timingModel.dots.map(({ round, key, pct, lane, bucketId, phaseLabel }) => {
                         const isActive = key === activeKey
+                        const isDimmedDot =
+                          selectedTimingWindow !== 'ALL' && bucketId !== selectedTimingWindow
+                        const isPostPlantDot = bucketId === 'post_plant'
                         const offsetY = lane === 1 ? -10 : lane === 2 ? 10 : 0
                         return (
                           <button
                             key={key}
                             type="button"
                             onClick={() => onInspect(round)}
-                            title={`R${round.roundNumber} · ${formatClock(round.timeSec)}${
+                            title={`R${round.roundNumber} · ${formatClock(round.timeSec)} · ${phaseLabel}${
                               round.targetArea ? ` · ${round.targetArea}` : ''
                             }`}
                             aria-label={`Inspect Round ${round.roundNumber} contact at ${formatClock(
                               round.timeSec,
-                            )}`}
-                            className={`group absolute -translate-x-1/2 -translate-y-1/2 z-20 rounded-full transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
+                            )} (${phaseLabel})`}
+                            className={`group absolute -translate-x-1/2 -translate-y-1/2 z-20 rounded-full transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
                               isActive
                                 ? 'w-3.5 h-3.5 bg-[#5EEAD4] border-2 border-[#041120] ring-2 ring-[#5EEAD4]/50 scale-110'
-                                : 'w-2.5 h-2.5 bg-[#CBD5E1]/75 hover:bg-[#5EEAD4] border border-[#041120]/80 hover:scale-125'
-                            }`}
+                                : isPostPlantDot
+                                  ? 'w-2.5 h-2.5 bg-[#FBBF24]/90 hover:bg-[#FBBF24] border border-[#041120]/80 hover:scale-125'
+                                  : 'w-2.5 h-2.5 bg-[#CBD5E1]/80 hover:bg-[#5EEAD4] border border-[#041120]/80 hover:scale-125'
+                            } ${isDimmedDot ? 'opacity-25' : 'opacity-100'}`}
                             style={{
                               left: `${pct}%`,
                               top: `calc(50% + ${offsetY}px)`,
                             }}
                           >
                             <span className="pointer-events-none opacity-0 group-hover:opacity-100 absolute left-1/2 -translate-x-1/2 bottom-full mb-1.5 px-1.5 py-0.5 rounded bg-[#041120]/95 border border-white/15 text-[10px] font-medium text-white whitespace-nowrap tabular-nums shadow-lg transition-opacity z-30">
-                              R{round.roundNumber} · {formatClock(round.timeSec)}
+                              R{round.roundNumber} · {formatClock(round.timeSec)} · {phaseLabel}
                             </span>
                           </button>
                         )
                       })}
                     </div>
 
-                    {/* Axis Tick Labels */}
+                    {/* Axis Tick Labels (0:00 · 0:20 · 0:40 · 1:00 · 1:40) */}
                     <div className="relative h-4 text-[10px] text-[#6E849C] tabular-nums">
                       {timingModel.ticks.map((tick) => {
                         const pct = (tick / timingModel.domainMax) * 100
@@ -819,57 +911,160 @@ export default function ScoutingRead({
                     </div>
                   </div>
                 )}
-              </div>
 
-              {/* Compact Summary Metrics & Post-Shot Escape Breakdown */}
-              <div className="border-t border-white/[0.08] pt-3.5 flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs tabular-nums">
-                  <div className="inline-flex items-baseline gap-2">
-                    <span className="text-[#8EA4BE]">Avg first contact</span>
-                    <span className="font-semibold text-white">
-                      {summary.avgContactTimeSec !== null
-                        ? formatClock(summary.avgContactTimeSec)
-                        : '—'}
-                    </span>
-                  </div>
+                {/* 0–20s vs 20–40s & Verified Phase Window Comparison Strip (No Nested Cards) */}
+                {resolvedTimingSummary.knownTimingRounds > 0 && (
+                  <div className="border-t border-white/[0.08] divide-y divide-white/[0.06] pt-1">
+                    {resolvedTimingSummary.timingBreakdown.map((bucket) => {
+                      const meta = TIMING_WINDOW_STYLE[bucket.id] || {
+                        label: bucket.shortLabel,
+                        role: '',
+                        color: '#38BDF8',
+                      }
+                      const totalTimed = resolvedTimingSummary.knownTimingRounds
+                      const isEmpty = bucket.count === 0
+                      const isSelected = selectedTimingWindow === bucket.id
+                      const isDimmed = selectedTimingWindow !== 'ALL' && !isSelected
+                      const canSelect = !isEmpty || isSelected
+                      const barWidth =
+                        bucket.pct > 0 ? Math.max(4, Math.min(100, bucket.pct)) : 0
+                      const duelSummary =
+                        bucket.duelTotal > 0
+                          ? `${bucket.duelWinPct}% duel win`
+                          : bucket.count > 0
+                            ? 'no duel'
+                            : 'No timed contacts'
 
-                  <div className="inline-flex items-baseline gap-2">
-                    <span className="text-[#8EA4BE]">Early aggression (&lt;0:15)</span>
-                    {summary.contactSampleSize > 0 ? (
-                      <span
-                        className={`font-semibold ${
-                          summary.contactSampleSize < SMALL_SAMPLE_SIZE
-                            ? 'text-[#EAB308]/95'
-                            : 'text-white'
-                        }`}
-                      >
-                        {earlyAggressionCount} of {summary.contactSampleSize}
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-[#8EA4BE]">—</span>
-                    )}
-                  </div>
-                </div>
+                      return (
+                        <div
+                          key={bucket.id}
+                          className={`py-2 flex flex-col gap-1 transition-opacity ${
+                            isEmpty && !isSelected
+                              ? 'opacity-60'
+                              : isDimmed
+                                ? 'opacity-50 hover:opacity-100'
+                                : 'opacity-100'
+                          }`}
+                        >
+                          <div className="grid grid-cols-12 items-center gap-2 text-xs tabular-nums">
+                            <button
+                              type="button"
+                              disabled={!canSelect}
+                              aria-pressed={isSelected}
+                              onClick={() => canSelect && onToggleTimingFilter?.(bucket.id)}
+                              className={`col-span-5 inline-flex items-baseline gap-1.5 min-w-0 text-left rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] ${
+                                canSelect ? 'cursor-pointer group' : 'cursor-default'
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="w-2 h-2 rounded-full shrink-0 self-center"
+                                style={{ backgroundColor: isEmpty ? '#475569' : meta.color }}
+                              />
+                              <span
+                                className={`font-medium truncate transition-colors ${
+                                  isSelected
+                                    ? 'text-[#5EEAD4]'
+                                    : isEmpty
+                                      ? 'text-[#8EA4BE]'
+                                      : 'text-white group-hover:text-[#5EEAD4]'
+                                }`}
+                              >
+                                {meta.label}
+                              </span>
+                              {meta.role && (
+                                <span className="text-[11px] text-[#6E849C] shrink-0">
+                                  {meta.role}
+                                </span>
+                              )}
+                            </button>
 
-                {escapeStats.totalWithEscape > 0 && (
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
-                    <span className="text-[#8EA4BE] shrink-0">Post-shot escape</span>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums text-[#CBD5E1]">
-                      {escapeStats.items.map((item, idx) => (
-                        <span key={item.id} className="inline-flex items-baseline gap-1">
-                          {idx > 0 && (
-                            <span aria-hidden="true" className="text-slate-600 pr-0.5">
-                              ·
+                            <div className="col-span-3 flex items-center">
+                              <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{
+                                    width: `${barWidth}%`,
+                                    backgroundColor: meta.color,
+                                  }}
+                                />
+                              </div>
+                            </div>
+
+                            <div className="col-span-4 flex items-baseline justify-end gap-1.5">
+                              <span
+                                className={`font-bold ${
+                                  isEmpty ? 'text-[#8EA4BE]' : 'text-white'
+                                }`}
+                              >
+                                {bucket.pct}%
+                              </span>
+                              <SampleSize total={bucket.count > 0 ? totalTimed : SMALL_SAMPLE_SIZE}>
+                                {bucket.count} of {totalTimed}
+                              </SampleSize>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pl-3.5 text-[11px] tabular-nums">
+                            <span className="text-[#8EA4BE] truncate">
+                              {bucket.dominantArea ? (
+                                <>
+                                  <span className="text-[#CBD5E1] font-medium">
+                                    {bucket.dominantArea}
+                                  </span>
+                                  <span aria-hidden="true" className="text-slate-600 px-1.5">
+                                    ·
+                                  </span>
+                                  <span
+                                    className={
+                                      bucket.duelTotal > 0 && bucket.duelWinPct >= 50
+                                        ? 'text-[#5EEAD4]'
+                                        : 'text-[#8EA4BE]'
+                                    }
+                                  >
+                                    {duelSummary}
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-[#6E849C]">{duelSummary}</span>
+                              )}
                             </span>
-                          )}
-                          <span>{item.label}</span>
-                          <span className="font-semibold text-white">{item.count}</span>
-                        </span>
-                      ))}
-                    </div>
+
+                            {bucket.rounds.length > 0 && (
+                              <RoundPills
+                                rounds={bucket.rounds}
+                                activeKey={activeKey}
+                                onInspect={onInspect}
+                                context={`${meta.label} timing window`}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 )}
               </div>
+
+              {/* Post-Shot Escape Behavior */}
+              {escapeStats.totalWithEscape > 0 && (
+                <div className="border-t border-white/[0.08] pt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
+                  <span className="text-[#8EA4BE] shrink-0">Post-shot escape</span>
+                  <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums text-[#CBD5E1]">
+                    {escapeStats.items.map((item, idx) => (
+                      <span key={item.id} className="inline-flex items-baseline gap-1">
+                        {idx > 0 && (
+                          <span aria-hidden="true" className="text-slate-600 pr-0.5">
+                            ·
+                          </span>
+                        )}
+                        <span>{item.label}</span>
+                        <span className="font-semibold text-white">{item.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </article>
 
             {/* Card B2 — Weak Anchor & Hero-Drop Risk */}

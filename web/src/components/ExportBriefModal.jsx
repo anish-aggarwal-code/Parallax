@@ -18,12 +18,22 @@ import RoundPills from './RoundEvidence'
 const EMPTY_FILTERS = {}
 const EMPTY_ROUNDS = []
 
+const TIMING_WINDOW_LABELS = {
+  early_0_20: '0–20s',
+  mid_20_40: '20–40s',
+  late_40_plus: '40s+ Pre-Plant',
+  post_plant: 'Post-Plant',
+}
+
 function formatScopeLabel(value, fallback) {
   if (!value || String(value).trim().toLowerCase() === 'all') return fallback
   const s = String(value).trim()
-  if (s.toLowerCase() === 'full-buy') return 'Full Buy'
-  if (s.toLowerCase() === 'hero-drop') return 'Hero-Drop'
-  if (s.toLowerCase() === 'post-plant') return 'Post-Plant'
+  const lower = s.toLowerCase()
+  if (lower === 'full-buy') return 'Full Buy'
+  if (lower === 'hero-drop') return 'Hero-Drop'
+  if (lower === 'late_preplant' || lower === 'late-preplant') return 'Late Pre-Plant'
+  if (lower === 'post_plant' || lower === 'post-plant') return 'Post-Plant'
+  if (TIMING_WINDOW_LABELS[lower]) return TIMING_WINDOW_LABELS[lower]
   return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
@@ -87,6 +97,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
   const weaponFilterLabel = formatWeaponFilterLabel(filters.weaponFilter)
   const economyTierLabel = formatEconomyTierFilterLabel(filters.economyTier)
   const phaseLabel = formatScopeLabel(filters.phase, 'All Phases')
+  const timingWindowLabel = formatScopeLabel(filters.timingWindow, 'All Windows')
   const economyLabel = formatScopeLabel(filters.economy, 'All Buy Types')
   const opNoun = getExportRoundNoun(filteredRounds, filters.weaponFilter)
 
@@ -119,7 +130,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
 
   const renderKey = useMemo(() => {
     if (!isOpen || format !== 'png' || !exportParams) return null
-    return `${pngFilename}|${matchCount}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}`).join(',')}`
+    return `${pngFilename}|${matchCount}|${filteredRounds.length}|${currentMarkdownText.length}|${isSynthetic ? 's' : 'g'}|${filters.sniperId}|${filters.weaponFilter}|${filters.economyTier}|${filters.timingWindow}|${filters.phase}|${filters.economy}|${filteredRounds.map((r) => `${r.roundNumber}-${r.sniperWeapon || 'op'}`).join(',')}`
   }, [
     isOpen,
     format,
@@ -132,6 +143,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
     filters.sniperId,
     filters.weaponFilter,
     filters.economyTier,
+    filters.timingWindow,
     filters.phase,
     filters.economy,
   ])
@@ -376,6 +388,12 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
               <span className="text-[#BCCAC4]">{economyTierLabel}</span>
               <span className="text-[#5C7084]">·</span>
               <span className="text-[#BCCAC4]">{sniperLabel}</span>
+              {timingWindowLabel !== 'All Windows' && (
+                <>
+                  <span className="text-[#5C7084]">·</span>
+                  <span className="text-[#BCCAC4]">{timingWindowLabel}</span>
+                </>
+              )}
               {phaseLabel !== 'All Phases' && (
                 <>
                   <span className="text-[#5C7084]">·</span>
