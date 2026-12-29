@@ -11,6 +11,7 @@ import {
 } from '../utils/generateTakeaways'
 import {
   SMALL_SAMPLE_SIZE,
+  buildPositionProvenance,
   countUniqueRounds,
   formatSample,
   getAngleSummary,
@@ -143,6 +144,26 @@ export default function ScoutingRead({
 
   const holdAreas = useMemo(() => getHoldAreas(filteredRounds), [filteredRounds])
   const escapeStats = useMemo(() => getEscapeBreakdown(filteredRounds), [filteredRounds])
+  const positionProvenance = useMemo(
+    () => buildPositionProvenance(filteredRounds),
+    [filteredRounds],
+  )
+  const holdProvenanceSubtitle =
+    positionProvenance.mode === 'first_contact_only'
+      ? 'First-contact zones · event-only telemetry'
+      : positionProvenance.mode === 'setup_verified'
+        ? 'Verified setup & contact zones'
+        : `${positionProvenance.setupVerifiedCount} verified setups · ${positionProvenance.firstContactOnlyCount} first-contact zones`
+  const angleMethodologyCue =
+    positionProvenance.mode === 'first_contact_only'
+      ? 'Classified from zone depth, contact timing & cover offset (first-contact telemetry)'
+      : 'Classified from zone depth, contact timing & cover offset'
+  const footerProvenanceNote =
+    positionProvenance.mode === 'first_contact_only'
+      ? 'Event-only GRID feeds map first-contact positions, not initial setup or hold duration.'
+      : positionProvenance.mode === 'setup_verified'
+        ? 'Maps barrier-drop setup to first-contact coordinates (static hold duration not directly timed).'
+        : 'Mix of verified pre-contact setups and event-only first-contact positions (static hold duration not logged).'
   const resolvedTimingSummary = useMemo(
     () =>
       timingSummary ||
@@ -650,9 +671,14 @@ export default function ScoutingRead({
           {/* Card A — Hold Position Distribution */}
           <article className="lg:col-span-7 h-full bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h3 className="font-display text-lg font-bold text-white tracking-tight">
-                Hold positions
-              </h3>
+              <div className="flex flex-col gap-0.5">
+                <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                  Hold positions
+                </h3>
+                <span className="text-xs text-slate-400 tabular-nums">
+                  {holdProvenanceSubtitle}
+                </span>
+              </div>
               <SampleSize total={totalRounds}>
                 from {totalRounds} {pluralize(totalRounds, opNoun)}
               </SampleSize>
@@ -749,11 +775,11 @@ export default function ScoutingRead({
                     </div>
                     <SampleSize total={resolvedTimingSummary.knownTimingRounds}>
                       {resolvedTimingSummary.knownTimingRounds > 0
-                        ? `${resolvedTimingSummary.knownTimingRounds} ${pluralize(
+                        ? `Time to first contact · ${resolvedTimingSummary.knownTimingRounds} ${pluralize(
                             resolvedTimingSummary.knownTimingRounds,
                             opNoun,
-                          )} timed`
-                        : 'No timed contacts'}
+                          )}`
+                        : 'Time to first contact · No timed rounds'}
                     </SampleSize>
                   </div>
 
@@ -763,7 +789,7 @@ export default function ScoutingRead({
                         {formatClock(timingModel.avgSec)}
                       </span>
                       <span className="text-[11px] font-medium text-[#8EA4BE]">
-                        {timingModel.avgProfile}
+                        Avg first contact · {timingModel.avgProfile}
                       </span>
                     </div>
                   ) : (
@@ -1199,7 +1225,7 @@ export default function ScoutingRead({
                   </button>
                 )}
                 <span className="text-xs text-slate-400">
-                  Classified by zone depth, contact timing &amp; cover offset
+                  {angleMethodologyCue}
                 </span>
               </div>
 
@@ -1676,7 +1702,10 @@ export default function ScoutingRead({
 
         {/* Single Understated Footnote */}
         <footer className="flex flex-wrap items-center justify-between gap-2 pt-2 text-[11px] text-[#6E849C]">
-          <span>Muted amber counts indicate fewer than {SMALL_SAMPLE_SIZE} sampled rounds.</span>
+          <span>
+            Muted amber counts indicate fewer than {SMALL_SAMPLE_SIZE} sampled rounds. ·{' '}
+            {footerProvenanceNote}
+          </span>
           <span>Parallax isn&apos;t endorsed by Riot Games.</span>
         </footer>
       </div>

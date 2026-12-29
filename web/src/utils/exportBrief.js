@@ -3,6 +3,7 @@ import valorantAgents from '../data/valorantAgents.json' with { type: 'json' }
 import valorantWeapons from '../data/valorantWeapons.json' with { type: 'json' }
 import { generateTakeaways } from './generateTakeaways.js'
 import {
+  buildPositionProvenance,
   countUniqueRounds,
   formatKpiSamples,
   formatSample,
@@ -557,6 +558,7 @@ export function buildFullSeriesMarkdown(matchData) {
     }
   }
 
+  const allProvenance = buildPositionProvenance(allRounds)
   const lines = ['# PARALLAX — FULL SERIES COACH BRIEF']
   if (isSynthetic) {
     lines.push('> **[SAMPLE MATCH]** Generated from synthetic match telemetry.')
@@ -568,6 +570,8 @@ export function buildFullSeriesMarkdown(matchData) {
     `- **Scope:** ${matchCount > 1 ? `${matchCount}-Match Series` : 'Full Series'} · All Snipers`,
     `- **Maps Covered:** ${populatedMaps.size > 0 ? [...populatedMaps].join(', ') : 'None'}`,
     `- **Total Sniper Rounds:** ${totalSeriesRounds}`,
+    '',
+    `> **Methodology:** ${allProvenance.summaryText} Verified \`Post-Plant\` tags require an observed spike-plant event prior to combat contact.`,
     '',
   )
 
@@ -634,6 +638,7 @@ export function buildMarkdownBrief(params) {
   )
   const { angleBreakdown } = getAngleSummary({ ...matchData, rounds })
   const timingSummary = getTimingSummary({ ...matchData, rounds })
+  const provenance = buildPositionProvenance(rounds)
 
   const takeaways = generateTakeaways({
     matchData,
@@ -658,6 +663,8 @@ export function buildMarkdownBrief(params) {
     `- **Economy Tier:** ${economyTierLabel}`,
     `- **Active Filters:** ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel}`,
     `- **Matching Rounds:** ${rounds.length} ${pluralize(rounds.length, opNoun)}`,
+    '',
+    `> **Methodology:** ${provenance.summaryText} Verified \`Post-Plant\` tags require an observed spike-plant event prior to combat contact.`,
     '',
     '## Executive KPIs',
     '',
@@ -1035,6 +1042,7 @@ export async function renderPngBriefBlob(params) {
   )
   const { angleBreakdown } = getAngleSummary({ ...matchData, rounds })
   const timingSummary = getTimingSummary({ ...matchData, rounds })
+  const provenance = buildPositionProvenance(rounds)
 
   if (typeof document !== 'undefined' && document.fonts?.ready) {
     await document.fonts.ready
@@ -1672,11 +1680,13 @@ export async function renderPngBriefBlob(params) {
   drawHairline(ctx, padding, footerY - 20, W - padding, footerY - 20)
   ctx.fillStyle = '#6C849C'
   ctx.font = `400 11.5px ${UI_FONT_FAMILY}`
-  ctx.fillText(
-    'Generated locally by Parallax · Zero backend upload · Unofficial fan project; not endorsed by Riot Games.',
-    padding,
-    footerY,
-  )
+  const pngFooterNote =
+    provenance.mode === 'first_contact_only'
+      ? 'Coordinates reflect first-contact GRID events (not static setup duration) · Amber = <4 sampled rounds · Parallax isn\'t endorsed by Riot Games.'
+      : provenance.mode === 'setup_verified'
+        ? 'Barrier-drop setup & first-contact GRID coordinates (hold duration unmeasured) · Amber = <4 sampled rounds · Parallax isn\'t endorsed by Riot Games.'
+        : `Combines verified setup & first-contact events (${provenance.setupVerifiedCount}/${provenance.totalRounds} setup-verified; hold duration unmeasured) · Amber = <4 sampled rounds`
+  ctx.fillText(getClippedSingleLine(ctx, pngFooterNote, contentWidth), padding, footerY)
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

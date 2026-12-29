@@ -824,6 +824,53 @@ def _detect_hero_drops(
     return hero_drops
 
 
+def _extract_event_positions(
+    event: dict[str, Any], game_id: str
+) -> dict[str, dict[str, float]]:
+    positions: dict[str, dict[str, float]] = {}
+
+    def _capture(player_id: Any, pos: Any) -> None:
+        if (
+            player_id is not None
+            and isinstance(pos, dict)
+            and isinstance(pos.get("x"), (int, float))
+            and not isinstance(pos.get("x"), bool)
+            and isinstance(pos.get("y"), (int, float))
+            and not isinstance(pos.get("y"), bool)
+        ):
+            positions[str(player_id)] = {
+                "x": float(pos["x"]),
+                "y": float(pos["y"]),
+            }
+
+    for state in (event.get("seriesState"), event.get("seriesStateDelta")):
+        game_slice = _game_from_state(state, game_id)
+        if not isinstance(game_slice, dict):
+            continue
+        for team in game_slice.get("teams", []) or []:
+            if not isinstance(team, dict):
+                continue
+            for player in team.get("players", []) or []:
+                if isinstance(player, dict):
+                    _capture(player.get("id"), player.get("position"))
+
+    for key in ("actor", "target"):
+        participant = event.get(key)
+        if not isinstance(participant, dict) or participant.get("type") not in (None, "player"):
+            continue
+        pid = participant.get("id")
+        for container_key in ("state", "stateDelta"):
+            container = participant.get(container_key)
+            if not isinstance(container, dict):
+                continue
+            _capture(pid, container.get("position"))
+            game_sub = container.get("game")
+            if isinstance(game_sub, dict):
+                _capture(pid, game_sub.get("position"))
+
+    return positions
+
+
 def _position_for(round_data: dict[str, Any], player_id: str | None):
     if player_id is None:
         return None
@@ -888,6 +935,9 @@ def _new_round(
         "spike_planted": False,
         "plant_time_sec": None,
         "postfreeze_positions": {},
+        "spawn_positions": {},
+        "freezetime_end_positions": {},
+        "ability_anchor_positions": {},
     }
     _update_round_from_game(round_data, game_state)
     round_data["map"] = round_data.get("map") or game.get("map")
@@ -934,6 +984,7 @@ def _apply_event(
 
     if event_type == "round-started-freezetime":
         round_data["economy_start"] = _economy_snapshot(round_data)
+        round_data["spawn_positions"].update(_extract_event_positions(event, game_id))
 
     if event_type == "round-ended-freezetime":
         round_data["economy_end"] = _economy_snapshot(round_data)
@@ -966,6 +1017,11 @@ def _apply_event(
         round_data["live"] = True
         round_data["freezetime_end_at"] = at
         round_data["clock_start"] = round_data.get("clock")
+        freezetime_positions = _extract_event_positions(event, game_id)
+        for player_id, pos in freezetime_positions.items():
+            spawn_pos = round_data["spawn_positions"].get(player_id)
+            if spawn_pos is None or pos != spawn_pos:
+                round_data["freezetime_end_positions"][player_id] = dict(pos)
         for player_id, player in round_data["players"].items():
             for canonical_sniper in _sniper_weapons_in_player(player):
                 _record_sniper_weapon(round_data, player_id, canonical_sniper)
@@ -992,6 +1048,25 @@ def _apply_event(
     if event_type == "player-used-ability" and actor_id:
         actor_player = round_data["players"].get(actor_id, {})
         ab_time = _time_seconds(round_data, round_data.get("clock"), at)
+        if (
+            actor_id not in round_data["contacts"]
+            and actor_id not in round_data["ability_anchor_positions"]
+        ):
+            ab_pos = _extract_event_positions(event, game_id).get(actor_id)
+            if ab_pos is None and supplement:
+                supp_pos = (supplement.get("interpolated") or {}).get("position")
+                if (
+                    isinstance(supp_pos, dict)
+                    and isinstance(supp_pos.get("x"), (int, float))
+                    and isinstance(supp_pos.get("y"), (int, float))
+                ):
+                    ab_pos = {"x": float(supp_pos["x"]), "y": float(supp_pos["y"])}
+            if ab_pos is not None:
+                round_data["ability_anchor_positions"][actor_id] = {
+                    "pos": dict(ab_pos),
+                    "event_type": event_type,
+                    "time_sec": ab_time,
+                }
         for ab_name, ab_slot in _abilities_from_event(event, actor_id, supplement):
             if ab_name:
                 round_data["ability_events"][actor_id].append(
@@ -1481,6 +1556,37 @@ def _build_round_row(
         sightline_end,
         maps_data,
     )
+    raw_contact_pos = (contact or {}).get("position")
+    contact_pos = (
+        project_position(raw_contact_pos, round_data["map"], maps_data)
+        if raw_contact_pos
+        else dict(position)
+    )
+    freezetime_raw = round_data.get("freezetime_end_positions", {}).get(sniper_id)
+    ability_entry = round_data.get("ability_anchor_positions", {}).get(sniper_id)
+
+    if contact is not None and freezetime_raw:
+        setup_pos = project_position(freezetime_raw, round_data["map"], maps_data)
+        position_basis = "setup_and_contact"
+        position_event_type = contact.get("event_type") or "player-damaged-player"
+    elif contact is not None and ability_entry and ability_entry.get("pos"):
+        setup_pos = project_position(ability_entry["pos"], round_data["map"], maps_data)
+        position_basis = "ability_and_contact"
+        position_event_type = contact.get("event_type") or "player-damaged-player"
+    else:
+        setup_pos = None
+        position_basis = "first_contact"
+        if contact is not None:
+            position_event_type = contact.get("event_type") or "player-damaged-player"
+        elif ability_entry:
+            position_event_type = ability_entry.get("event_type") or "player-used-ability"
+        elif freezetime_raw:
+            position_event_type = "freezetime-ended"
+        else:
+            position_event_type = "round_snapshot"
+
+    hold_duration_measured = bool(round_data.get("hold_duration_measured", False))
+
     round_row = {
         "roundNumber": round_data["round_number"],
         "sniperId": sniper_id,
@@ -1495,6 +1601,11 @@ def _build_round_row(
         "sniperWeapon": sniper_weapon,
         "targetArea": target_area,
         "position": position,
+        "contactPos": contact_pos,
+        "setupPos": setup_pos,
+        "positionBasis": position_basis,
+        "positionEventType": position_event_type,
+        "holdDurationMeasured": hold_duration_measured,
         "sightlineEnd": sightline_end,
         "outcome": outcome,
         "timeSec": round(time_sec, 2),
@@ -1512,6 +1623,73 @@ def _build_round_row(
         round_row, {"mapsData": maps_data}
     )
     return round_row
+
+
+def compute_position_provenance(rounds: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize setup vs first-contact telemetry provenance across sniper rounds."""
+    round_list = list(rounds)
+    total = len(round_list)
+    setup_verified_count = 0
+    ability_and_contact_count = 0
+    first_contact_only_count = 0
+    measured_count = 0
+
+    for row in round_list:
+        basis = str(row.get("positionBasis") or "").strip().lower()
+        setup_pos = row.get("setupPos")
+        has_valid_setup = (
+            isinstance(setup_pos, dict)
+            and isinstance(setup_pos.get("x"), (int, float))
+            and isinstance(setup_pos.get("y"), (int, float))
+        )
+        if row.get("holdDurationMeasured") is True:
+            measured_count += 1
+        if has_valid_setup and basis in ("setup_and_contact", "ability_and_contact"):
+            setup_verified_count += 1
+            if basis == "ability_and_contact":
+                ability_and_contact_count += 1
+        else:
+            first_contact_only_count += 1
+
+    hold_duration_measured = total > 0 and measured_count == total
+    if total == 0:
+        mode = "first_contact_only"
+        summary_text = "No sniper rounds matched the active filter."
+    elif setup_verified_count == 0:
+        mode = "first_contact_only"
+        summary_text = (
+            "Positions reflect first-contact events (initial setup & hold duration "
+            "not logged in event-only GRID feeds)."
+        )
+    elif setup_verified_count == total:
+        mode = "setup_verified"
+        if hold_duration_measured:
+            summary_text = (
+                f"Verified pre-contact setup and combat coordinates recorded across all "
+                f"{total} rounds."
+            )
+        else:
+            summary_text = (
+                f"Barrier-drop setup and first-contact coordinates recorded across all "
+                f"{total} rounds (continuous static hold duration not directly timed)."
+            )
+    else:
+        mode = "mixed"
+        summary_text = (
+            f"{setup_verified_count} of {total} rounds include pre-contact setup "
+            f"coordinates; {first_contact_only_count} rely solely on first-contact "
+            f"combat events (static hold duration not directly measured)."
+        )
+
+    return {
+        "mode": mode,
+        "setupVerifiedCount": setup_verified_count,
+        "abilityAndContactCount": ability_and_contact_count,
+        "firstContactOnlyCount": first_contact_only_count,
+        "totalRounds": total,
+        "holdDurationMeasured": hold_duration_measured,
+        "summaryText": summary_text,
+    }
 
 
 def _counter_plan(

@@ -204,15 +204,26 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
                 </dl>
               </div>
 
-              <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2.5 flex flex-col gap-1">
+              <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
                   Validation rules
                 </h4>
                 <ul className="text-xs text-[#9FB2C5] flex flex-col gap-0.5 list-disc pl-4">
-                  <li>Valid UTF-8 JSON file, ≤ 25 MB</li>
-                  <li>At least 1 Operator round record in rounds</li>
+                  <li>Valid UTF-8 JSON file, ≤ 25 MB · At least 1 sniper round in rounds</li>
                   <li>All x and y coordinates within 0–100 bounds</li>
                 </ul>
+              </div>
+
+              <div className="rounded-lg bg-[#071626] border border-[#3D4945]/70 px-3.5 py-2 flex flex-col gap-1">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-white">
+                  Position telemetry note
+                </h4>
+                <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
+                  Event-only GRID feeds log coordinates on combat events (<span className="text-[#CBD5E1] font-medium">first_contact</span>,{' '}
+                  <span className="text-[#CBD5E1] font-medium">setupPos: null</span>). When
+                  pre-contact setup or ability anchors exist, <span className="text-[#CBD5E1] font-medium">setupPos</span> stays
+                  distinct from <span className="text-[#CBD5E1] font-medium">contactPos</span> while hold duration remains unmeasured without tick telemetry.
+                </p>
               </div>
             </div>
 
@@ -239,7 +250,7 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               </div>
               <pre
                 ref={schemaCodeRef}
-                className="max-h-[290px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
+                className="max-h-[260px] overflow-y-auto subtle-scrollbar p-3.5 font-sans text-xs text-[#C4D7EA] leading-relaxed tabular-nums"
               >
                 {EXAMPLE_SCHEMA_TEXT}
               </pre>

@@ -64,7 +64,7 @@
       "name": "Soren",
       "agent": "Chamber",
       "opRounds": 12,
-      "buyRatePct": 25.0,
+      "buyRatePct": 25,
       "openingWinPct": 91.7,
       "avgKillsPerOpRound": 1.17,
       "opDeathRoundLossPct": 0
@@ -130,7 +130,18 @@
       },
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 11.2,
+        "y": 60.5
+      },
+      "setupPos": {
+        "x": 12.11,
+        "y": 56.64
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 6,
@@ -181,7 +192,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 11.2,
+        "y": 60.5
+      },
+      "setupPos": {
+        "x": 12.11,
+        "y": 57.42
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 8,
@@ -229,7 +251,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "40_plus"
+      "timingWindow": "40_plus",
+      "contactPos": {
+        "x": 39.2,
+        "y": 69.5
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 10,
@@ -290,7 +320,18 @@
       },
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 89.5,
+        "y": 40.2
+      },
+      "setupPos": {
+        "x": 90.23,
+        "y": 38.67
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 15,
@@ -341,7 +382,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "setupPos": {
+        "x": 11.44,
+        "y": 39.57
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 18,
@@ -399,7 +451,18 @@
       },
       "spikePlanted": true,
       "plantTimeSec": 52,
-      "timingWindow": "40_plus"
+      "timingWindow": "40_plus",
+      "contactPos": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "setupPos": {
+        "x": 7.04,
+        "y": 47.27
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 5,
@@ -460,7 +523,18 @@
       },
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 52.8,
+        "y": 42.4
+      },
+      "setupPos": {
+        "x": 51.95,
+        "y": 41.8
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 9,
@@ -508,7 +582,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "20_40"
+      "timingWindow": "20_40",
+      "contactPos": {
+        "x": 47.8,
+        "y": 7.2
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 11,
@@ -559,7 +641,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 28.55,
+        "y": 73.73
+      },
+      "setupPos": {
+        "x": 30.55,
+        "y": 71.23
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 16,
@@ -607,7 +700,15 @@
       "heroDrop": null,
       "spikePlanted": true,
       "plantTimeSec": 48,
-      "timingWindow": "40_plus"
+      "timingWindow": "40_plus",
+      "contactPos": {
+        "x": 48.42,
+        "y": 20.07
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 7,
@@ -668,7 +769,18 @@
       },
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 11.2,
+        "y": 60.5
+      },
+      "setupPos": {
+        "x": 12.4,
+        "y": 56.7
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 3,
@@ -716,7 +828,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "20_40"
+      "timingWindow": "20_40",
+      "contactPos": {
+        "x": 39.2,
+        "y": 69.5
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 12,
@@ -767,7 +887,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "setupPos": {
+        "x": 11.14,
+        "y": 39.77
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 19,
@@ -815,7 +946,15 @@
       "heroDrop": null,
       "spikePlanted": true,
       "plantTimeSec": 50,
-      "timingWindow": "40_plus"
+      "timingWindow": "40_plus",
+      "contactPos": {
+        "x": 81.6,
+        "y": 40.6
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 20,
@@ -866,7 +1005,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "setupPos": {
+        "x": 11.24,
+        "y": 39.97
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 22,
@@ -927,7 +1077,15 @@
       },
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "40_plus"
+      "timingWindow": "40_plus",
+      "contactPos": {
+        "x": 9.04,
+        "y": 42.77
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 17,
@@ -978,7 +1136,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 49.78,
+        "y": 49.27
+      },
+      "setupPos": {
+        "x": 51.28,
+        "y": 52.27
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 3,
@@ -1026,7 +1195,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "20_40"
+      "timingWindow": "20_40",
+      "contactPos": {
+        "x": 48.42,
+        "y": 20.07
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 18,
@@ -1077,7 +1254,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 23.55,
+        "y": 88.22
+      },
+      "setupPos": {
+        "x": 23.83,
+        "y": 87.11
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 19,
@@ -1128,7 +1316,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 47.8,
+        "y": 7.2
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 2,
@@ -1179,7 +1375,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 41.2,
+        "y": 63.3
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 3,
@@ -1230,7 +1434,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "20_40"
+      "timingWindow": "20_40",
+      "contactPos": {
+        "x": 43.8,
+        "y": 50.8
+      },
+      "setupPos": {
+        "x": 46.3,
+        "y": 50.8
+      },
+      "positionBasis": "ability_and_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 16,
@@ -1281,7 +1496,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 81.6,
+        "y": 36.2
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 2,
@@ -1332,7 +1555,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 54.8,
+        "y": 62.6
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 5,
@@ -1383,7 +1614,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 89.5,
+        "y": 40.2
+      },
+      "setupPos": {
+        "x": 90.23,
+        "y": 38.67
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 2,
@@ -1434,7 +1676,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 46.2,
+        "y": 34
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 15,
@@ -1485,7 +1735,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 28,
+        "y": 65.5
+      },
+      "setupPos": {
+        "x": 25.5,
+        "y": 66.5
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 2,
@@ -1536,7 +1797,15 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 39.73,
+        "y": 49.47
+      },
+      "setupPos": null,
+      "positionBasis": "first_contact",
+      "positionEventType": "player-killed-player",
+      "holdDurationMeasured": false
     },
     {
       "roundNumber": 14,
@@ -1587,7 +1856,18 @@
       "heroDrop": null,
       "spikePlanted": false,
       "plantTimeSec": null,
-      "timingWindow": "0_20"
+      "timingWindow": "0_20",
+      "contactPos": {
+        "x": 59.5,
+        "y": 25.8
+      },
+      "setupPos": {
+        "x": 62.7,
+        "y": 25.8
+      },
+      "positionBasis": "setup_and_contact",
+      "positionEventType": "player-damaged-player",
+      "holdDurationMeasured": false
     }
   ],
   "counterPlan": {

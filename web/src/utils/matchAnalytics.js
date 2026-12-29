@@ -1,5 +1,8 @@
 import { ANGLE_LABELS, ANGLE_TYPES, classifyAngleAggression } from './angleClassifier.js'
-import { resolveRoundTimingAndPhase } from '../data/dataAdapter.js'
+import {
+  resolveRoundPositionProvenance,
+  resolveRoundTimingAndPhase,
+} from '../data/dataAdapter.js'
 
 const ALL_FILTERS = { map: 'ALL', side: 'ALL', weaponFilter: 'ALL', economyTier: 'ALL' }
 const DUEL_OUTCOMES = ['kill', 'death', 'trade']
@@ -211,6 +214,7 @@ export function getMatchSummary(matchData, filters = ALL_FILTERS) {
     attackSharePct: rounded(toPercentage(sideCounts.attack, rounds.length)),
     topThreatMap: getTopThreat(rounds, 'map'),
     topThreatSide: getTopThreat(rounds, 'side'),
+    positionProvenance: buildPositionProvenance(rounds),
   }
 }
 
@@ -586,6 +590,7 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
     anchors.set(anchorArea, [...(anchors.get(anchorArea) || []), round])
   }
   const timingSummary = buildTimingSummary(rounds)
+  const positionProvenance = buildPositionProvenance(rounds)
 
   return {
     totalRounds: rounds.length,
@@ -602,7 +607,81 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
     knownTimingRounds: timingSummary.knownTimingRounds,
     timingBreakdown: timingSummary.timingBreakdown,
     windowComparison: timingSummary.windowComparison,
+    positionProvenance,
   }
+}
+
+export function buildPositionProvenance(rounds) {
+  const ordered = sortRounds(Array.isArray(rounds) ? rounds : [])
+  const totalRounds = ordered.length
+  let setupVerifiedCount = 0
+  let barrierSetupCount = 0
+  let abilityAndContactCount = 0
+  let firstContactOnlyCount = 0
+  let measuredCount = 0
+  const setupVerifiedRounds = []
+  const firstContactOnlyRounds = []
+
+  for (const round of ordered) {
+    const prov = resolveRoundPositionProvenance(round)
+    if (prov.holdDurationMeasured === true) {
+      measuredCount += 1
+    }
+    if (
+      prov.setupPos !== null &&
+      (prov.positionBasis === 'setup_and_contact' ||
+        prov.positionBasis === 'ability_and_contact')
+    ) {
+      setupVerifiedCount += 1
+      setupVerifiedRounds.push(round)
+      if (prov.positionBasis === 'ability_and_contact') {
+        abilityAndContactCount += 1
+      } else {
+        barrierSetupCount += 1
+      }
+    } else {
+      firstContactOnlyCount += 1
+      firstContactOnlyRounds.push(round)
+    }
+  }
+
+  const holdDurationMeasured = totalRounds > 0 && measuredCount === totalRounds
+  let mode
+  let summaryText
+
+  if (totalRounds === 0) {
+    mode = 'first_contact_only'
+    summaryText = 'No sniper rounds match the current filter.'
+  } else if (setupVerifiedCount === 0) {
+    mode = 'first_contact_only'
+    summaryText =
+      'Positions reflect first-contact events (initial setup & hold duration not logged in event-only GRID feeds).'
+  } else if (setupVerifiedCount === totalRounds) {
+    mode = 'setup_verified'
+    summaryText = holdDurationMeasured
+      ? `Verified pre-contact setup and combat coordinates recorded across all ${totalRounds} rounds.`
+      : `Barrier-drop setup and first-contact coordinates recorded across all ${totalRounds} rounds (continuous static hold duration not directly timed).`
+  } else {
+    mode = 'mixed'
+    summaryText = `${setupVerifiedCount} of ${totalRounds} rounds include pre-contact setup coordinates; ${firstContactOnlyCount} rely solely on first-contact combat events (static hold duration not directly measured).`
+  }
+
+  return {
+    mode,
+    setupVerifiedCount,
+    barrierSetupCount,
+    abilityAndContactCount,
+    firstContactOnlyCount,
+    totalRounds,
+    holdDurationMeasured,
+    summaryText,
+    setupVerifiedRounds,
+    firstContactOnlyRounds,
+  }
+}
+
+export function getPositionProvenanceSummary(matchData, filters = ALL_FILTERS) {
+  return buildPositionProvenance(getFilteredRounds(matchData, filters))
 }
 
 const TIMING_BUCKETS = [

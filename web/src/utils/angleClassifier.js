@@ -246,6 +246,28 @@ export function classifyAngleAggression(round, context = {}) {
     angleType = 'aggressive'
   }
 
+  const rawBasis = norm(round?.positionBasis || context?.positionBasis)
+  const hasSetupPos =
+    round?.setupPos &&
+    typeof round.setupPos.x === 'number' &&
+    typeof round.setupPos.y === 'number' &&
+    Number.isFinite(round.setupPos.x) &&
+    Number.isFinite(round.setupPos.y)
+  const positionBasis =
+    rawBasis === 'setup_and_contact' ||
+    rawBasis === 'ability_and_contact' ||
+    rawBasis === 'first_contact'
+      ? rawBasis
+      : hasSetupPos
+        ? 'setup_and_contact'
+        : ''
+  const isFirstContactOnly = positionBasis === 'first_contact'
+  const verifiedPostPlant =
+    isPostPlantOrRetake &&
+    zoneDepth === 'deep' &&
+    round?.spikePlanted === true &&
+    timingBucket === 'late'
+
   let confidence = 'medium'
   if (angleType === 'off_angle') {
     confidence =
@@ -263,8 +285,31 @@ export function classifyAngleAggression(round, context = {}) {
         : 'medium'
   }
 
+  if (isFirstContactOnly) {
+    confidence = verifiedPostPlant ? 'high' : 'medium'
+  } else if (positionBasis === 'setup_and_contact') {
+    confidence = 'high'
+  }
+
   let reason
-  if (angleType === 'off_angle') {
+  if (isFirstContactOnly) {
+    if (angleType === 'off_angle') {
+      reason = mobilityEscape
+        ? `Exposed non-default cross-angle in ${holdZone}${timeTag ? ` (${timeTag})` : ''} with ${mobilityEscape} escape · inferred from first-contact position`
+        : `Exposed cross-angle in open floor at ${holdZone}${timeTag ? ` (${timeTag})` : ''} · inferred from first-contact position`
+    } else if (angleType === 'aggressive') {
+      reason =
+        timingBucket === 'early'
+          ? `Early forward contact${timeTag ? ` (${timeTag})` : ''} in ${holdZone} · inferred from first-contact position`
+          : `Proactive forward contact${timeTag ? ` (${timeTag})` : ''} in ${holdZone} · inferred from first-contact position`
+    } else if (isPostPlantOrRetake) {
+      reason = `Post-plant contact${timeTag ? ` (${timeTag})` : ''} at ${holdZone} · inferred from first-contact position`
+    } else if (timingBucket === 'late' || phase === 'late_preplant') {
+      reason = `Late pre-plant contact${timeTag ? ` (${timeTag})` : ''} at ${holdZone} · inferred from first-contact position`
+    } else {
+      reason = `Anchored contact${timeTag ? ` (${timeTag})` : ''} at ${holdZone} · inferred from first-contact position`
+    }
+  } else if (angleType === 'off_angle') {
     if (mobilityEscape) {
       reason = `Exposed non-default cross-angle in ${holdZone}${timeTag ? ` (${timeTag})` : ''} with ${mobilityEscape} escape`
     } else {

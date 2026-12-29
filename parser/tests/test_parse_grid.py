@@ -19,6 +19,7 @@ from parser.parse_grid import (
     _sniper_metadata,
     _timing_window_for_time,
     classify_economy_tier,
+    compute_position_provenance,
     infer_economy_tier,
     is_weak_anchor,
     normalize_sniper_weapon,
@@ -415,6 +416,18 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         assert isinstance(round_data["killsInRound"], int)
         assert 0 <= round_data["killsInRound"] <= 5
         assert isinstance(round_data["opponentWonRound"], bool)
+        assert round_data["positionBasis"] in {
+            "setup_and_contact",
+            "ability_and_contact",
+            "first_contact",
+        }
+        assert set(round_data["contactPos"]) == {"x", "y"}
+        assert round_data["holdDurationMeasured"] is False
+        assert isinstance(round_data["positionEventType"], str) and round_data["positionEventType"]
+        if round_data["positionBasis"] == "first_contact":
+            assert round_data["setupPos"] is None
+        else:
+            assert set(round_data["setupPos"]) == {"x", "y"}
         assert round_data["timeSec"] >= 0
         if round_data["timeSec"] == 51:
             assert round_data["timingWindow"] == "40_plus"
@@ -1106,3 +1119,200 @@ def test_event_gated_phase_and_spike_plant_extraction(tmp_path):
     assert by_round[4]["plantTimeSec"] == 45.0
     assert by_round[4]["timingWindow"] == "40_plus"
     assert by_round[4]["phase"] == "late_preplant"
+
+
+def test_position_provenance_distinguishes_setup_ability_and_first_contact(tmp_path):
+    from parser.angle_classifier import classify_angle_aggression
+
+    def mk_player(pid, name, team_id, agent, pos, items):
+        p = {
+            "id": pid,
+            "name": name,
+            "teamId": team_id,
+            "character": {"name": agent},
+            "money": 300,
+            "loadoutValue": 5700 if "Operator" in items else 4000,
+            "inventory": {"items": [{"name": item} for item in items]},
+        }
+        if pos is not None:
+            p["position"] = pos
+        return p
+
+    def mk_state(pos_p1, pos_e1):
+        return {
+            "id": "g1",
+            "map": {"name": "Pearl"},
+            "clock": {"currentSeconds": 90, "ticksBackwards": True},
+            "teams": [
+                {
+                    "id": "blue",
+                    "name": "Alpha",
+                    "side": "defender",
+                    "players": [mk_player("p1", "Ace", "blue", "Jett", pos_p1, ["Operator"])],
+                },
+                {
+                    "id": "red",
+                    "name": "Beta",
+                    "side": "attacker",
+                    "players": [mk_player("e1", "Enemy1", "red", "Sova", pos_e1, ["Vandal"])],
+                },
+            ],
+        }
+
+    envelopes = [
+        {
+            "occurredAt": "2026-04-01T10:00:00Z",
+            "events": [{
+                "id": "e0",
+                "type": "series-started-game",
+                "target": {"id": "g1", "state": {"map": {"name": "Pearl"}, "teams": [
+                    {"id": "blue", "name": "Alpha", "side": "defender"},
+                    {"id": "red", "name": "Beta", "side": "attacker"},
+                ]}},
+                "seriesState": {"games": [{"id": "g1", "map": {"name": "Pearl"}, "teams": []}]},
+            }],
+        },
+        # R1: Event-only — no positions at freezetime; combat only on kill -> first_contact, setupPos=None
+        {
+            "occurredAt": "2026-04-01T10:01:00Z",
+            "events": [
+                {"id": "r1_s", "type": "game-started-round", "actor": {"id": "g1", "state": mk_state(None, None)}, "target": {"id": "round-1"}, "seriesState": {"games": [mk_state(None, None)]}},
+                {"id": "r1_fs", "type": "round-started-freezetime", "seriesState": {"games": [mk_state(None, None)]}},
+                {"id": "r1_fe", "type": "round-ended-freezetime", "seriesState": {"games": [mk_state(None, None)]}},
+            ],
+        },
+        {
+            "occurredAt": "2026-04-01T10:01:08Z",
+            "events": [{
+                "id": "r1_k",
+                "type": "player-killed-player",
+                "actor": {"id": "p1", "type": "player", "state": {"game": {"position": {"x": -4500, "y": 4000}}}},
+                "target": {"id": "e1", "type": "player", "state": {"game": {"position": {"x": -5200, "y": 3800}}}},
+                "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]},
+            }],
+        },
+        {
+            "occurredAt": "2026-04-01T10:01:15Z",
+            "events": [
+                {"id": "r1_w", "type": "team-won-round", "actor": {"id": "blue"}, "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]}},
+                {"id": "r1_e", "type": "game-ended-round", "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]}},
+            ],
+        },
+        # R2: Barrier-drop setup + combat contact -> setup_and_contact, distinct setupPos vs contactPos
+        {
+            "occurredAt": "2026-04-01T10:02:00Z",
+            "events": [
+                {"id": "r2_s", "type": "game-started-round", "actor": {"id": "g1", "state": mk_state({"x": 10500, "y": 1400}, {"x": -5500, "y": -3000})}, "target": {"id": "round-2"}, "seriesState": {"games": [mk_state({"x": 10500, "y": 1400}, {"x": -5500, "y": -3000})]}},
+                {"id": "r2_fs", "type": "round-started-freezetime", "seriesState": {"games": [mk_state({"x": 10500, "y": 1400}, {"x": -5500, "y": -3000})]}},
+                {"id": "r2_fe", "type": "round-ended-freezetime", "seriesState": {"games": [mk_state({"x": -4000, "y": 4600}, {"x": -5000, "y": -2000})]}},
+            ],
+        },
+        {
+            "occurredAt": "2026-04-01T10:02:09Z",
+            "events": [{
+                "id": "r2_d",
+                "type": "player-damaged-player",
+                "actor": {"id": "p1", "type": "player", "state": {"game": {"position": {"x": -4500, "y": 4000}}}},
+                "target": {"id": "e1", "type": "player", "state": {"game": {"position": {"x": -5200, "y": 3800}}}},
+                "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]},
+            }],
+        },
+        {
+            "occurredAt": "2026-04-01T10:02:15Z",
+            "events": [
+                {"id": "r2_w", "type": "team-won-round", "actor": {"id": "blue"}, "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]}},
+                {"id": "r2_e", "type": "game-ended-round", "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]}},
+            ],
+        },
+        # R3: No barrier pos at freezetime, pre-contact ability anchor + damage contact -> ability_and_contact
+        {
+            "occurredAt": "2026-04-01T10:03:00Z",
+            "events": [
+                {"id": "r3_s", "type": "game-started-round", "actor": {"id": "g1", "state": mk_state(None, None)}, "target": {"id": "round-3"}, "seriesState": {"games": [mk_state(None, None)]}},
+                {"id": "r3_fs", "type": "round-started-freezetime", "seriesState": {"games": [mk_state(None, None)]}},
+                {"id": "r3_fe", "type": "round-ended-freezetime", "seriesState": {"games": [mk_state(None, None)]}},
+            ],
+        },
+        {
+            "occurredAt": "2026-04-01T10:03:04Z",
+            "events": [{
+                "id": "r3_ab",
+                "type": "player-used-ability",
+                "actor": {"id": "p1", "type": "player", "state": {"ability": {"name": "cloudburst"}, "game": {"position": {"x": -3900, "y": 4400}}}},
+                "target": {"id": "cloudburst"},
+                "seriesState": {"games": [mk_state({"x": -3900, "y": 4400}, None)]},
+            }],
+        },
+        {
+            "occurredAt": "2026-04-01T10:03:10Z",
+            "events": [{
+                "id": "r3_d",
+                "type": "player-damaged-player",
+                "actor": {"id": "p1", "type": "player", "state": {"game": {"position": {"x": -4500, "y": 4000}}}},
+                "target": {"id": "e1", "type": "player", "state": {"game": {"position": {"x": -5200, "y": 3800}}}},
+                "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]},
+            }],
+        },
+        {
+            "occurredAt": "2026-04-01T10:03:15Z",
+            "events": [
+                {"id": "r3_w", "type": "team-won-round", "actor": {"id": "blue"}, "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]}},
+                {"id": "r3_e", "type": "game-ended-round", "seriesState": {"games": [mk_state({"x": -4500, "y": 4000}, {"x": -5200, "y": 3800})]}},
+            ],
+        },
+    ]
+
+    feed = tmp_path / "provenance.jsonl"
+    feed.write_text("\n".join(json.dumps(env) for env in envelopes) + "\n", encoding="utf-8")
+    profile = parse_match(feed, "Alpha")
+    by_r = {r["roundNumber"]: r for r in profile["rounds"]}
+
+    # R1: Event-only first contact
+    assert by_r[1]["setupPos"] is None
+    assert by_r[1]["contactPos"] == by_r[1]["position"]
+    assert by_r[1]["positionBasis"] == "first_contact"
+    assert by_r[1]["positionEventType"] == "player-killed-player"
+    assert by_r[1]["holdDurationMeasured"] is False
+    assert by_r[1]["angleClassification"]["angleConfidence"] == "medium"
+    assert "inferred from first-contact position" in by_r[1]["angleClassification"]["angleReason"]
+
+    # R2: Setup + contact
+    assert by_r[2]["setupPos"] is not None
+    assert by_r[2]["setupPos"] != by_r[2]["contactPos"]
+    assert by_r[2]["positionBasis"] == "setup_and_contact"
+    assert by_r[2]["positionEventType"] == "player-damaged-player"
+    assert by_r[2]["holdDurationMeasured"] is False
+    assert by_r[2]["angleClassification"]["angleConfidence"] == "high"
+    assert "inferred from first-contact position" not in by_r[2]["angleClassification"]["angleReason"]
+
+    # R3: Pre-contact ability + contact
+    assert by_r[3]["setupPos"] is not None
+    assert by_r[3]["setupPos"] != by_r[3]["contactPos"]
+    assert by_r[3]["positionBasis"] == "ability_and_contact"
+    assert by_r[3]["positionEventType"] == "player-damaged-player"
+    assert by_r[3]["holdDurationMeasured"] is False
+
+    # Slice provenance summary modes
+    assert compute_position_provenance([by_r[1]])["mode"] == "first_contact_only"
+    assert compute_position_provenance([by_r[2]])["mode"] == "setup_verified"
+    mixed = compute_position_provenance(profile["rounds"])
+    assert mixed["mode"] == "mixed"
+    assert mixed["setupVerifiedCount"] == 2
+    assert mixed["firstContactOnlyCount"] == 1
+    assert mixed["holdDurationMeasured"] is False
+
+    # Direct classifier parity check
+    fc_cls = classify_angle_aggression({
+        "map": "Pearl",
+        "side": "defense",
+        "phase": "opening",
+        "targetArea": "B Main",
+        "outcome": "kill",
+        "timeSec": 8,
+        "position": {"x": 11.2, "y": 60.5},
+        "sightlineEnd": {"x": 9.04, "y": 42.77},
+        "positionBasis": "first_contact",
+        "setupPos": None,
+    })
+    assert fc_cls["confidence"] == "medium"
+    assert "inferred from first-contact position" in fc_cls["reason"]

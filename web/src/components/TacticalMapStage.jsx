@@ -8,7 +8,10 @@ import {
   ZoomOut,
 } from 'lucide-react'
 import valorantAgents from '../data/valorantAgents.json'
-import { SNIPER_WEAPON_LABELS } from '../data/dataAdapter'
+import {
+  SNIPER_WEAPON_LABELS,
+  resolveRoundPositionProvenance,
+} from '../data/dataAdapter'
 import {
   MAP_FLOOR_GEOMETRY,
   clampToPlayableFloor,
@@ -569,7 +572,16 @@ export default function TacticalMapStage({
   // Clamp coordinates inside walkable interior lanes, terminate rays at solid wall hits, and position utility cleanly along unobstructed sightline
   const clampedRounds = useMemo(() => {
     return filteredRounds.map((round) => {
-      const pos = clampToPlayableFloor(mapName, normalizeMapCoord(round?.position, mapMeta))
+      const provenance = resolveRoundPositionProvenance(round)
+      const contactSource = provenance.contactPos || normalizeMapCoord(round?.position, mapMeta)
+      const pos = clampToPlayableFloor(mapName, contactSource)
+      const setupPos = provenance.setupPos
+        ? clampToPlayableFloor(
+            mapName,
+            normalizeMapCoord(provenance.setupPos, mapMeta),
+            pos,
+          )
+        : null
       const safeEnd = clampToPlayableFloor(
         mapName,
         normalizeMapCoord(round?.sightlineEnd, mapMeta),
@@ -627,6 +639,10 @@ export default function TacticalMapStage({
         raw: round,
         key: getRoundKey(round),
         pos,
+        setupPos,
+        positionBasis: provenance.positionBasis,
+        positionEventType: provenance.positionEventType,
+        holdDurationMeasured: provenance.holdDurationMeasured,
         end,
         utilPos,
         repeekPos,
@@ -754,6 +770,8 @@ export default function TacticalMapStage({
   const isRepeekActive = Boolean(activeRepeekPos) && timelineTime >= repeekActiveStart
 
   const activeEscapeEnd = selectedEntry?.escapeEnd || null
+  const activeSetupPos = selectedEntry?.setupPos || null
+  const activePositionBasis = selectedEntry?.positionBasis || 'first_contact'
   const activeEscapeProfile = selectedRound?.escapeProfile || null
   const escapeType = String(activeEscapeProfile?.type || '').trim().toLowerCase()
   const escapeTimeSec = Number.isFinite(activeEscapeProfile?.timeSec)
@@ -1507,7 +1525,43 @@ export default function TacticalMapStage({
                   />
                 )}
 
-                {/* 5b. Post-Shot Escape / Reposition Dashed Vector & Exit Ring */}
+                {/* 5b. Pre-contact Setup -> First-Contact Whisper-Thin Dotted Approach Indicator (strictly inside floor clip) */}
+                {!isAllHolds &&
+                  activePos &&
+                  activeSetupPos &&
+                  (activePositionBasis === 'setup_and_contact' ||
+                    activePositionBasis === 'ability_and_contact') &&
+                  Math.hypot(
+                    (activePos.x - activeSetupPos.x) * 10,
+                    (activePos.y - activeSetupPos.y) * 10,
+                  ) > 12 && (
+                    <g className="pointer-events-none">
+                      <line
+                        x1={activeSetupPos.x * 10}
+                        y1={activeSetupPos.y * 10}
+                        x2={activePos.x * 10}
+                        y2={activePos.y * 10}
+                        stroke="#94A3B8"
+                        strokeOpacity="0.48"
+                        strokeWidth="1.1"
+                        strokeDasharray="2 3"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                      <circle
+                        cx={activeSetupPos.x * 10}
+                        cy={activeSetupPos.y * 10}
+                        r="3.1"
+                        fill="rgba(8, 24, 41, 0.88)"
+                        stroke="#94A3B8"
+                        strokeOpacity="0.72"
+                        strokeWidth="1.1"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </g>
+                  )}
+
+                {/* 5c. Post-Shot Escape / Reposition Dashed Vector & Exit Ring */}
                 {!isAllHolds && showEscapePath && activePos && activeEscapeEnd && (
                   <g
                     style={{
@@ -1900,6 +1954,16 @@ export default function TacticalMapStage({
             {/* 6b: Active Selected Sniper Pin anchored strictly at (activePos.x, activePos.y, Z=1px) */}
             {!isAllHolds && activePos && (() => {
               const pinColor = selectedRound?.outcome === 'kill' ? '#6BF0CC' : '#FF6B6B'
+              const activeWeaponLabel =
+                SNIPER_WEAPON_LABELS[getRoundSniperWeapon(selectedRound)] || 'Operator'
+              const activeTimeStr = formatTime(selectedRound.timeSec)
+              const activeAreaStr = selectedRound.targetArea || 'Hold'
+              const activeBasisSummary =
+                activePositionBasis === 'setup_and_contact'
+                  ? `R${selectedRound.roundNumber} · Setup → Contact (${activeTimeStr}) · ${activeAreaStr} · ${activeWeaponLabel}`
+                  : activePositionBasis === 'ability_and_contact'
+                    ? `R${selectedRound.roundNumber} · Ability → Contact (${activeTimeStr}) · ${activeAreaStr} · ${activeWeaponLabel}`
+                    : `R${selectedRound.roundNumber} · First contact (${activeTimeStr}) · ${activeAreaStr} · ${activeWeaponLabel}`
               return (
                 <div
                   className="absolute z-30 w-0 h-0"
@@ -1937,11 +2001,16 @@ export default function TacticalMapStage({
                             <span className="font-normal text-[#8AB8F1]">
                               {selectedSniper?.agent || 'Operator'}
                             </span>
+                            <span className="font-normal text-[#6E849C]">· {selectedRound.outcome}</span>
                           </div>
-                          <div className="text-[11px] font-medium text-[#9FB2C5] tabular-nums">
-                            R{selectedRound.roundNumber} · {selectedRound.outcome} ·{' '}
-                            {formatTime(selectedRound.timeSec)}
+                          <div className="text-[11px] font-medium text-[#CBD5E1] tabular-nums">
+                            {activeBasisSummary}
                           </div>
+                          {activePositionBasis === 'first_contact' && (
+                            <div className="text-[10px] font-normal text-[#8EA4BE] tabular-nums">
+                              Event-only coordinate (setup not logged)
+                            </div>
+                          )}
                         </div>
                       )}
 
@@ -2009,6 +2078,15 @@ export default function TacticalMapStage({
               const angleLabel =
                 hoveredEntry.raw.angleClassification?.angleLabel ||
                 classifyAngleAggression(hoveredEntry.raw).label
+              const hoverTime = formatTime(hoveredEntry.raw.timeSec)
+              const hoverArea = hoveredEntry.raw.targetArea || 'Hold'
+              const hoverBasis = hoveredEntry.positionBasis || 'first_contact'
+              const basisHeadline =
+                hoverBasis === 'setup_and_contact'
+                  ? `R${hoveredEntry.raw.roundNumber} · Setup → Contact (${hoverTime}) · ${hoverArea} · ${weaponLabel}`
+                  : hoverBasis === 'ability_and_contact'
+                    ? `R${hoveredEntry.raw.roundNumber} · Ability → Contact (${hoverTime}) · ${hoverArea} · ${weaponLabel}`
+                    : `R${hoveredEntry.raw.roundNumber} · First contact (${hoverTime}) · ${hoverArea} · ${weaponLabel}`
               return (
                 <div
                   aria-hidden="true"
@@ -2029,12 +2107,18 @@ export default function TacticalMapStage({
                     }}
                   >
                     <div
-                      className="absolute left-0 bottom-3 px-2 py-1 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl"
+                      className="absolute left-0 bottom-3 px-2.5 py-1.5 rounded bg-[#081A2D]/95 border border-[#8AB8F1]/30 text-[11px] font-medium text-white whitespace-nowrap tabular-nums shadow-xl text-left"
                       style={{ transform: holdTooltipTransform }}
                     >
-                      R{hoveredEntry.raw.roundNumber} · {angleLabel} ·{' '}
-                      {hoveredEntry.raw.targetArea || 'Hold'} · {weaponLabel} · {sniperName}
-                      {hoveredCountAtPos > 1 ? ` (+${hoveredCountAtPos - 1})` : ''}
+                      <div>
+                        {basisHeadline}
+                        {hoveredCountAtPos > 1 ? ` (+${hoveredCountAtPos - 1})` : ''}
+                      </div>
+                      <div className="text-[10px] font-normal text-[#8EA4BE]">
+                        {hoverBasis === 'first_contact'
+                          ? `Event-only coordinate (setup not logged) · ${angleLabel} · ${sniperName}`
+                          : `${angleLabel} · ${sniperName}`}
+                      </div>
                     </div>
                   </div>
                 </div>

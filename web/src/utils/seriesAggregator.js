@@ -3,6 +3,7 @@ import {
   inferEconomyTier,
   normalizeMatchProfile,
   normalizeSniperWeapon,
+  resolveRoundPositionProvenance,
   resolveRoundTimingAndPhase,
 } from '../data/dataAdapter.js'
 import { buildRoundAngleClassification } from './angleClassifier.js'
@@ -362,6 +363,13 @@ export function aggregateSeriesMatches(items = []) {
       const economyTier = inferEconomyTier({ ...round, sniperWeapon })
       const { spikePlanted, plantTimeSec, timingWindow, phase } =
         resolveRoundTimingAndPhase(round)
+      const {
+        contactPos,
+        setupPos,
+        positionBasis,
+        positionEventType,
+        holdDurationMeasured,
+      } = resolveRoundPositionProvenance(round)
       if (round?.map && !seenMaps.has(norm(round.map))) {
         seenMaps.add(norm(round.map))
         mergedMaps.push(round.map)
@@ -373,6 +381,11 @@ export function aggregateSeriesMatches(items = []) {
         spikePlanted,
         plantTimeSec,
         timingWindow,
+        contactPos,
+        setupPos,
+        positionBasis,
+        positionEventType,
+        holdDurationMeasured,
         sniperWeapon,
         economyTier,
         angleClassification: buildRoundAngleClassification({
@@ -382,6 +395,11 @@ export function aggregateSeriesMatches(items = []) {
           spikePlanted,
           plantTimeSec,
           timingWindow,
+          contactPos,
+          setupPos,
+          positionBasis,
+          positionEventType,
+          holdDurationMeasured,
           sniperWeapon,
           economyTier,
         }),

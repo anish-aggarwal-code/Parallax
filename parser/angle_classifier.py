@@ -353,6 +353,29 @@ def classify_angle_aggression(
     else:
         angle_type = "passive"
 
+    raw_basis = _norm(round_data.get("positionBasis") or ctx.get("positionBasis"))
+    setup_pos = round_data.get("setupPos")
+    has_setup_pos = (
+        isinstance(setup_pos, dict)
+        and isinstance(setup_pos.get("x"), (int, float))
+        and not isinstance(setup_pos.get("x"), bool)
+        and isinstance(setup_pos.get("y"), (int, float))
+        and not isinstance(setup_pos.get("y"), bool)
+    )
+    if raw_basis in ("setup_and_contact", "ability_and_contact", "first_contact"):
+        position_basis = raw_basis
+    elif has_setup_pos:
+        position_basis = "setup_and_contact"
+    else:
+        position_basis = ""
+    is_first_contact_only = position_basis == "first_contact"
+    verified_post_plant = (
+        is_post_plant_or_retake
+        and zone_depth == "deep"
+        and round_data.get("spikePlanted") is True
+        and timing_bucket == "late"
+    )
+
     if angle_type == "off_angle":
         confidence = (
             "high"
@@ -370,8 +393,30 @@ def classify_angle_aggression(
             else "medium"
         )
 
+    if is_first_contact_only:
+        confidence = "high" if verified_post_plant else "medium"
+    elif position_basis == "setup_and_contact":
+        confidence = "high"
+
     suffix = f" ({time_tag})" if time_tag else ""
-    if angle_type == "off_angle":
+    if is_first_contact_only:
+        if angle_type == "off_angle":
+            if mobility_escape:
+                reason = f"Exposed non-default cross-angle in {hold_zone}{suffix} with {mobility_escape} escape · inferred from first-contact position"
+            else:
+                reason = f"Exposed cross-angle in open floor at {hold_zone}{suffix} · inferred from first-contact position"
+        elif angle_type == "aggressive":
+            if timing_bucket == "early":
+                reason = f"Early forward contact{suffix} in {hold_zone} · inferred from first-contact position"
+            else:
+                reason = f"Proactive forward contact{suffix} in {hold_zone} · inferred from first-contact position"
+        elif is_post_plant_or_retake:
+            reason = f"Post-plant contact{suffix} at {hold_zone} · inferred from first-contact position"
+        elif timing_bucket == "late" or phase == "late_preplant":
+            reason = f"Late pre-plant contact{suffix} at {hold_zone} · inferred from first-contact position"
+        else:
+            reason = f"Anchored contact{suffix} at {hold_zone} · inferred from first-contact position"
+    elif angle_type == "off_angle":
         if mobility_escape:
             reason = f"Exposed non-default cross-angle in {hold_zone}{suffix} with {mobility_escape} escape"
         else:

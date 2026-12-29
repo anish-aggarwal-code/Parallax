@@ -22,6 +22,11 @@ export const SNIPER_WEAPON_LABELS = {
 export const CANONICAL_ECONOMY_TIERS = ['eco', 'force', 'bonus', 'full_buy']
 export const CANONICAL_TIMING_WINDOWS = ['0_20', '20_40', '40_plus']
 export const CANONICAL_PHASES = ['opening', 'mid', 'late_preplant', 'post_plant']
+export const CANONICAL_POSITION_BASES = [
+  'setup_and_contact',
+  'ability_and_contact',
+  'first_contact',
+]
 export const TIMING_WINDOW_LABELS = {
   '0_20': '0–20s',
   '20_40': '20–40s',
@@ -202,6 +207,47 @@ export function resolveRoundTimingAndPhase(round) {
     plantTimeSec,
     timingWindow,
     phase,
+  }
+}
+
+/**
+ * Resolve honest setup vs first-contact position provenance for a sniper round.
+ * Never fabricates setupPos from contactPos when pre-contact telemetry is absent.
+ */
+export function resolveRoundPositionProvenance(round) {
+  const contactPos = isCoordInBounds(round?.contactPos)
+    ? { x: round.contactPos.x, y: round.contactPos.y }
+    : isCoordInBounds(round?.position)
+      ? { x: round.position.x, y: round.position.y }
+      : null
+  const hasSetupPos = isCoordInBounds(round?.setupPos)
+  const setupPos = hasSetupPos ? { x: round.setupPos.x, y: round.setupPos.y } : null
+
+  const rawBasis = String(round?.positionBasis || '').trim().toLowerCase()
+  let positionBasis = 'first_contact'
+  if (hasSetupPos) {
+    positionBasis = rawBasis === 'ability_and_contact' ? 'ability_and_contact' : 'setup_and_contact'
+  }
+
+  const rawEventType =
+    typeof round?.positionEventType === 'string' && round.positionEventType.trim()
+      ? round.positionEventType.trim()
+      : null
+  const outcome = String(round?.outcome || '').trim().toLowerCase()
+  const positionEventType =
+    rawEventType ||
+    (outcome === 'no_contact' || outcome === 'no contact'
+      ? 'round_snapshot'
+      : 'first_contact_event')
+
+  const holdDurationMeasured = round?.holdDurationMeasured === true
+
+  return {
+    contactPos,
+    setupPos,
+    positionBasis,
+    positionEventType,
+    holdDurationMeasured,
   }
 }
 
@@ -448,12 +494,24 @@ export function normalizeMatchProfile(data) {
         const escapeProfile = inferEscapeProfile(round, sniperAgentMap)
         const { spikePlanted, plantTimeSec, timingWindow, phase } =
           resolveRoundTimingAndPhase(round)
+        const {
+          contactPos,
+          setupPos,
+          positionBasis,
+          positionEventType,
+          holdDurationMeasured,
+        } = resolveRoundPositionProvenance(round)
         const angleClassification = buildRoundAngleClassification({
           ...round,
           phase,
           spikePlanted,
           plantTimeSec,
           timingWindow,
+          contactPos,
+          setupPos,
+          positionBasis,
+          positionEventType,
+          holdDurationMeasured,
           sniperWeapon,
           economyTier,
           escapeProfile,
@@ -464,6 +522,11 @@ export function normalizeMatchProfile(data) {
           spikePlanted,
           plantTimeSec,
           timingWindow,
+          contactPos,
+          setupPos,
+          positionBasis,
+          positionEventType,
+          holdDurationMeasured,
           sniperWeapon,
           economyTier,
           escapeProfile,
