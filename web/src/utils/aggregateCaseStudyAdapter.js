@@ -3,6 +3,52 @@
  * (no raw event stream or coordinates) into Parallax Board & Export view models.
  */
 
+export function formatAggregateBreadth(matchCount, seriesCount = null, explicitBreadth = null) {
+  if (typeof explicitBreadth === 'string' && explicitBreadth.trim()) {
+    return explicitBreadth.trim()
+  }
+  const m = Number.isInteger(matchCount) && matchCount > 0 ? matchCount : 1
+  const s = Number.isInteger(seriesCount) && seriesCount > 0 ? seriesCount : null
+  if (m === 1) return 'Single-match aggregate (n = 1 match)'
+  if (s && s > 1 && s !== m) return `Multi-match aggregate (${m} matches · ${s} series)`
+  return `Multi-match aggregate (n = ${m} matches)`
+}
+
+export function getAggregatePayloadSummary(payloadOrData) {
+  const data = payloadOrData?.data || payloadOrData
+  if (!isAggregateCaseStudyData(data)) return null
+  const primary = data?.mapAggregates?.['All Maps'] || data
+  const def = primary?.sides?.Defense?.sampleSummary?.totalSniperRounds || 0
+  const atk = primary?.sides?.Attack?.sampleSummary?.totalSniperRounds || 0
+  const matchCount = Number.isInteger(data?.matchCount) && data.matchCount > 0
+    ? data.matchCount
+    : Number.isInteger(data?.meta?.matchCount) && data.meta.matchCount > 0
+      ? data.meta.matchCount
+      : 1
+  const seriesCount = Number.isInteger(data?.seriesCount) && data.seriesCount > 0
+    ? data.seriesCount
+    : Number.isInteger(data?.meta?.seriesCount) && data.meta.seriesCount > 0
+      ? data.meta.seriesCount
+      : matchCount
+  const mapCount = Array.isArray(data?.mapsIncluded) && data.mapsIncluded.length > 0
+    ? data.mapsIncluded.length
+    : Array.isArray(data?.meta?.maps) && data.meta.maps.length > 0
+      ? data.meta.maps.length
+      : 1
+  const opponentsCount = Array.isArray(data?.opponents) ? data.opponents.length : 0
+  return {
+    teamName: data?.teamName || data?.meta?.teamName || 'Team',
+    matchCount,
+    seriesCount,
+    totalSniperRounds: atk + def,
+    attackSniperRounds: atk,
+    defenseSniperRounds: def,
+    mapCount,
+    opponentsCount,
+    aggregateBreadth: formatAggregateBreadth(matchCount, seriesCount, data?.aggregateBreadth),
+  }
+}
+
 export function isAggregateCaseStudyData(data) {
   return Boolean(
     data &&
@@ -62,18 +108,46 @@ function parseTakeawaySampleSize(takeaway, sideStats) {
   return sideStats?.sampleSummary?.totalSniperRounds || 0
 }
 
-export function buildAggregateBoardView(caseStudyData, side = 'defense') {
-  const sideStats = getAggregateSideStats(caseStudyData, side)
-  const mapName = caseStudyData?.mapName || caseStudyData?.meta?.maps?.[0] || 'Pearl'
-  const teamName = caseStudyData?.teamName || caseStudyData?.meta?.opponentTeam || 'MIBR'
-  const opponentName = caseStudyData?.opponentName || caseStudyData?.meta?.vsTeam || null
+export function buildAggregateBoardView(caseStudyData, side = 'defense', requestedMap = null) {
+  const mapAggregates = caseStudyData?.mapAggregates
+  const mapEntries = mapAggregates && typeof mapAggregates === 'object' ? Object.entries(mapAggregates) : []
+  const selectedEntry = requestedMap
+    ? mapEntries.find(([name]) => name.toLowerCase() === String(requestedMap).toLowerCase())
+    : null
+  const activeCaseStudy = selectedEntry
+    ? { ...caseStudyData, ...selectedEntry[1], mapName: selectedEntry[0] }
+    : caseStudyData
+  const sideStats = getAggregateSideStats(activeCaseStudy, side)
+  const mapName = activeCaseStudy?.mapName || activeCaseStudy?.meta?.maps?.[0] || 'Pearl'
+  const teamName = activeCaseStudy?.teamName || activeCaseStudy?.meta?.opponentTeam || 'MIBR'
+  const opponentName = activeCaseStudy?.opponentName || activeCaseStudy?.meta?.vsTeam || null
   const tournament =
-    caseStudyData?.tournament ||
-    caseStudyData?.meta?.matchLabel ||
+    activeCaseStudy?.tournament ||
+    activeCaseStudy?.meta?.matchLabel ||
     'VCT Americas (GRID Match)'
-  const counterTeamAgents = Array.isArray(caseStudyData?.counterTeamAgents)
-    ? caseStudyData.counterTeamAgents
+  const counterTeamAgents = Array.isArray(activeCaseStudy?.counterTeamAgents)
+    ? activeCaseStudy.counterTeamAgents
     : []
+  const matchCount = Number.isInteger(activeCaseStudy?.matchCount) && activeCaseStudy.matchCount > 0
+    ? activeCaseStudy.matchCount
+    : Number.isInteger(activeCaseStudy?.meta?.matchCount) && activeCaseStudy.meta.matchCount > 0
+      ? activeCaseStudy.meta.matchCount
+      : 1
+  const seriesCount = Number.isInteger(activeCaseStudy?.seriesCount) && activeCaseStudy.seriesCount > 0
+    ? activeCaseStudy.seriesCount
+    : Number.isInteger(caseStudyData?.seriesCount) && caseStudyData.seriesCount > 0
+      ? caseStudyData.seriesCount
+      : Number.isInteger(activeCaseStudy?.meta?.seriesCount) && activeCaseStudy.meta.seriesCount > 0
+        ? activeCaseStudy.meta.seriesCount
+        : null
+  const sliceBreadth = selectedEntry
+    ? selectedEntry[1]?.aggregateBreadth
+    : caseStudyData?.aggregateBreadth
+  const aggregateBreadth = formatAggregateBreadth(
+    matchCount,
+    seriesCount,
+    sliceBreadth,
+  )
 
   if (!sideStats) {
     return null
@@ -195,7 +269,7 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense') {
     knownTimingRounds: timingSummary.knownTimingRounds,
     timingBreakdown: timingBuckets,
     windowComparison: timingSummary.windowComparison,
-    positionProvenance: sideStats.positionProvenanceSummary || caseStudyData.positionProvenanceSummary,
+    positionProvenance: sideStats.positionProvenanceSummary || activeCaseStudy.positionProvenanceSummary,
     counterTeamAgents,
   }
 
@@ -238,6 +312,10 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense') {
   return {
     teamName,
     opponentName,
+    matchCount,
+    seriesCount,
+    aggregateBreadth,
+    scoutMode: caseStudyData?.scoutMode === 'self' ? 'self' : 'opponent',
     tournament,
     mapName,
     side: sideStats.side || side,
@@ -257,6 +335,6 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense') {
     topCounterPlayCalls: sideStats.topCounterPlayCalls || [],
     takeaways,
     positionProvenance:
-      sideStats.positionProvenanceSummary || caseStudyData.positionProvenanceSummary,
+      sideStats.positionProvenanceSummary || activeCaseStudy.positionProvenanceSummary,
   }
 }

@@ -375,6 +375,10 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
     assert set(sample["meta"]).issubset(set(profile["meta"]))
     assert set(profile["meta"]) == {
         "opponentTeam",
+        "teamName",
+        "opposingTeam",
+        "matchCount",
+        "teamPerspectives",
         "matchLabel",
         "isSynthetic",
         "maps",
@@ -382,6 +386,10 @@ def test_full_cloud9_grid_parse_matches_locked_schema(tmp_path):
         "roundsByEconomyTier",
         "counterTeamAgents",
     }
+    assert profile["meta"]["teamName"] == "Cloud9"
+    assert profile["meta"]["opposingTeam"]
+    assert profile["meta"]["matchCount"] == 1
+    assert profile["meta"]["teamPerspectives"]
     assert set(profile["meta"]["counterTeamAgents"]) == set(profile["meta"]["maps"])
     assert set(profile["meta"]["counterTeamAgents"]["Pearl"]) == {
         "Astra",

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import LandingPage from './components/LandingPage'
 import AnalysisPipelinePage from './pages/AnalysisPipelinePage'
 import TacticalBoardPage from './pages/TacticalBoardPage'
+import { getCloud9SelfScoutPayload, getSyntheticSelfScoutDemoPayload } from './data/dataAdapter'
 
 export default function App() {
   const [activePage, setActivePage] = useState('page-1')
@@ -60,6 +61,11 @@ export default function App() {
     }
     window.scrollTo(0, 0)
   }, [])
+
+  const openSelfScoutDemo = useCallback(() => {
+    const availablePayload = getCloud9SelfScoutPayload()
+    enterBoard(availablePayload || getSyntheticSelfScoutDemoPayload())
+  }, [enterBoard])
 
   const handleFileSelected = useCallback((fileOrFiles) => {
     const list = Array.isArray(fileOrFiles)
@@ -140,6 +146,7 @@ export default function App() {
         onReturnToImport={handleReturnToLanding}
         onTrySample={handleMatchLoaded}
         onSeriesPayload={enterBoard}
+        onSelfScoutCloud9={openSelfScoutDemo}
       />
     )
   }
@@ -148,6 +155,7 @@ export default function App() {
     <LandingPage
       onMatchLoaded={handleMatchLoaded}
       onFileSelected={handleFileSelected}
+      onSelfScoutCloud9={openSelfScoutDemo}
     />
   )
 }

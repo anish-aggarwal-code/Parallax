@@ -57,12 +57,12 @@ This is where reviewing agent output against **real VCT Americas telemetry** (19
 | ![PyCharm Review Code diff for Hero-Drop detection](evidence/workflow/15-20261225-124825.jpg) | ![PyCharm editor and pytest all passing](evidence/workflow/16-20261225-124922.jpg) |
 
 ### Bug 3 & Bug 4: Live End-to-End UI Catches (`Kay/O` Portrait & `Stinger` Silhouette)
-Importing the real parsed `mibr_2775970.json` directly into Page 2/3 immediately surfaced two visual integration mismatches:
+Importing a local-only parsed copy of `mibr_2775970.json` into Page 2/3 immediately surfaced two visual integration mismatches. That file has since been removed from the repository; it was local debugging input, not a bundled judge fixture:
 1. **Agent casing mismatch (`Kay/O` → `KAY/O`):** `parse_grid.py` title-cased GRID's agent string to `"Kay/O"`, missing `"KAY/O"` in `web/src/data/valorantAgents.json` and falling back to an `"AR"` initials circle. Fixed via a targeted **Junie Lite** canonicalization update in PyCharm plus a new `pytest` assertion.
 2. **Missing Tier-2 weapon silhouettes:** `Kept Stinger` fell back to a Sheriff pistol icon because `web/public/assets/weapons/` only contained 9 initial weapons. Downloaded `stinger.png`, `bucky.png`, `judge.png`, and `ares.png` from `valorant-api.com`, then used **Junie Lite** in **WebStorm** to register them in `valorantWeapons.json` and update `isLargerSecondary` scaling in `TacticalBoardPage.jsx`.
 
 ### Final Verified Result — Real VCT Americas Telemetry in Parallax
-Real **MIBR vs Cloud9 (`2775970`) — Pearl, Defense, Round 15**: `artzin` (KAY/O) anchoring B Site with a **Stinger** after dropping an Operator to `aspas`, rendered with accurate agent portrait, SMG silhouette, minimap coordinates, and counter-play callout:
+Historical local-data verification: **MIBR vs Cloud9 (`2775970`) — Pearl, Defense, Round 15** showed `artzin` (KAY/O) anchoring B Site with a **Stinger** after dropping an Operator to `aspas`, rendered with an accurate agent portrait, SMG silhouette, minimap coordinates, and counter-play callout. The match data is local-only and is not bundled in this repository:
 
 ![Final Parallax Tactical Board showing real MIBR Pearl R15 Hero-Drop](evidence/workflow/18-20261225-131359.jpg)
 

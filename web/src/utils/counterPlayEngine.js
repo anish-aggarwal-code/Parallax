@@ -11,6 +11,7 @@ import {
   assessStatisticalConfidence,
   countSupportingMatches,
   frameHeroDrop,
+  frameSelfHeroDrop,
   toConfidenceFields,
 } from './statisticalConfidence.js'
 
@@ -95,6 +96,27 @@ function resolveSniperDisplayName(round, sniperMap = {}) {
   return 'the sniper'
 }
 
+export function formatCounterAction({
+  status,
+  agent,
+  ability,
+  roleNeeded,
+  anchorName,
+} = {}) {
+  const anchor = String(anchorName || '').trim().replace(/\s+choke$/i, '')
+  const choke = anchor ? `the ${anchor} choke` : 'this angle'
+  if ((status === 'executable' || status === 'adapted') && agent && ability) {
+    return `${agent} ${ability} at ${anchor ? `${anchor} choke` : 'the angle'}`
+  }
+  if (status === 'role_requirement') {
+    const role = String(roleNeeded || 'utility disruption')
+      .replace(/^(?:requires|needs|missing)\s+/i, '')
+      .trim()
+    return `bring a ${role} for ${choke} (not in match comp)`
+  }
+  return 'clear with flash/recon and swing in pairs'
+}
+
 function buildChokeCallout({
   resolution,
   anchorName,
@@ -102,8 +124,27 @@ function buildChokeCallout({
   sniperName,
   targetArea,
   weaponDisplay,
+  scoutMode,
 }) {
   const clock = formatClock(utilityTimeSec)
+  if (scoutMode === 'self') {
+    if (resolution.status === 'role_requirement') {
+      return `Opponents lacking a dome smoker would need to ${formatCounterAction({
+        status: resolution.status,
+        roleNeeded: resolution.roleNeeded,
+        anchorName,
+      })}.`
+    }
+    const action = formatCounterAction({
+      status: resolution.status,
+      agent: resolution.agent,
+      ability: resolution.ability,
+      anchorName,
+    })
+    return resolution.status === 'executable' || resolution.status === 'adapted'
+      ? `Opponents can answer with ${action}.`
+      : `How opponents punish this: ${action} at ${clock}.`
+  }
   const verbByType = {
     smoke: 'Flush',
     flash: 'Pop',
@@ -129,8 +170,15 @@ function buildDirectionalCallout({
   resolution,
   primaryZone,
   utilityTimeSec,
+  scoutMode,
 }) {
   const clock = formatClock(utilityTimeSec)
+  if (scoutMode === 'self') {
+    if (resolution.status === 'executable' || resolution.status === 'adapted') {
+      return `Opponents can answer with ${resolution.agent} ${resolution.ability} on ${primaryZone} and swing in pairs at ${clock}.`
+    }
+    return `How opponents punish this: ${formatCounterAction({ status: resolution.status })} on ${primaryZone}.`
+  }
   if (resolution.status === 'executable' || resolution.status === 'adapted') {
     const extra = resolution.status === 'adapted' ? ` (${resolution.note})` : ''
     return `No flush choke on ${primaryZone} — clear with ${resolution.agent} ${resolution.ability} at ${clock} and swing in pairs.${extra}`
@@ -143,6 +191,7 @@ function buildDirectionalCallout({
  * strict 3-tier tactical hierarchy (Hero-Drop Exploit > Verified Choke > Directional Cue).
  */
 export function resolveRoundCounterPlay(round, context = {}) {
+  const scoutMode = context?.scoutMode === 'self' ? 'self' : 'opponent'
   const existing = round?.counterPlay && typeof round.counterPlay === 'object'
     ? round.counterPlay
     : {}
@@ -171,8 +220,9 @@ export function resolveRoundCounterPlay(round, context = {}) {
     const dropperName = drop.dropperName || 'their dropper'
     const keptWeapon = drop.keptWeapon || 'a sidearm'
     const dropperArea = drop.dropperArea || 'the weak site'
-    const callout =
-      typeof existing.callout === 'string' && existing.callout.trim()
+    const callout = scoutMode === 'self'
+      ? `Exposure risk — opponents can pressure ${dropperArea}, where the anchor kept ${keptWeapon}.`
+      : typeof existing.callout === 'string' && existing.callout.trim()
         ? existing.callout.trim()
         : `Avoid ${sniperName}'s ${targetArea} ${weaponDisplay}; pressure ${dropperArea} against ${dropperName}'s ${keptWeapon}.`
     const confidenceAssessment = assessHeroDropConfidence(round, context?.matchData)
@@ -187,12 +237,20 @@ export function resolveRoundCounterPlay(round, context = {}) {
       placementBasis: 'macro_exploit',
       confidence: 'high',
       statisticalConfidence: confidenceAssessment.confidence,
-      confidenceCopy: frameHeroDrop(
-        confidenceAssessment.confidence,
-        count,
-        total,
-        matchCount,
-      ),
+      confidenceCopy: scoutMode === 'self'
+        ? frameSelfHeroDrop(
+            confidenceAssessment.confidence,
+            count,
+            total,
+            matchCount,
+            dropperArea,
+          )
+        : frameHeroDrop(
+            confidenceAssessment.confidence,
+            count,
+            total,
+            matchCount,
+          ),
       anchorId: null,
       anchorName: null,
       recommendedAgent: null,
@@ -244,6 +302,7 @@ export function resolveRoundCounterPlay(round, context = {}) {
         sniperName,
         targetArea: primaryZone,
         weaponDisplay,
+        scoutMode,
       }),
       strategyType: 'utility_deny',
       priority: 'verified_choke',
@@ -276,6 +335,7 @@ export function resolveRoundCounterPlay(round, context = {}) {
       resolution,
       primaryZone,
       utilityTimeSec,
+      scoutMode,
     }),
     strategyType: 'utility_deny',
     priority: 'directional_cue',

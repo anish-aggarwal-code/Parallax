@@ -41,24 +41,29 @@ test('Team Vesper Pearl Attack Hero-Drops read as emerging within one match', ()
   )
 })
 
-test('MIBR brief keeps the 1 of 1 Hero-Drop on the watchlist', () => {
+test('MIBR multi-match brief separates established patterns from observed-once Hero-Drops on the watchlist', () => {
   const { data } = getMibrAggregatePayload()
-  const weakAnchor = data.sides.Defense.coachingTakeaways.find((item) => item.id === 'weak-anchor')
-  assert.equal(weakAnchor.confidenceTier, 'observed_once')
-  assert.equal(weakAnchor.isWatchlist, true)
-  assert.deepEqual(weakAnchor.ci95, { lowerPct: 21, upperPct: 100 })
+  const defWeakAnchor = data.sides.Defense.coachingTakeaways.find((item) => item.id === 'weak-anchor')
+  assert.equal(defWeakAnchor.confidenceTier, 'established')
+  assert.equal(defWeakAnchor.isWatchlist, false)
+
+  const atkWeakAnchor = data.sides.Attack.coachingTakeaways.find((item) => item.id === 'weak-anchor')
+  assert.equal(atkWeakAnchor.confidenceTier, 'observed_once')
+  assert.equal(atkWeakAnchor.isWatchlist, true)
+  assert.deepEqual(atkWeakAnchor.ci95, { lowerPct: 21, upperPct: 100 })
+
+  const atkMd = buildMarkdownBrief({ matchData: data, filters: { map: 'All Maps', side: 'attack' } })
+  const [atkPrimary, atkWatchlist] = atkMd.split('### Watchlist — Observed Once (Investigate Further)')
+  assert.match(atkPrimary, /### Coaching Takeaways/)
+  assert.doesNotMatch(atkPrimary, /WEAK ANCHOR/)
+  assert.match(atkWatchlist, /WEAK ANCHOR \(1 of 1 Hero-Drop\)/)
+  assert.match(atkWatchlist, /Observed once — investigate further in VOD/)
 
   for (const markdown of [
-    buildMarkdownBrief({ matchData: data, filters: { side: 'defense' } }),
+    buildMarkdownBrief({ matchData: data, filters: { map: 'All Maps', side: 'defense' } }),
+    atkMd,
     buildFullSeriesMarkdown(data),
   ]) {
-    const [primary, watchlist] = markdown.split(
-      '### Watchlist — Observed Once (Investigate Further)',
-    )
-    assert.match(primary, /### Coaching Takeaways/)
-    assert.doesNotMatch(primary, /WEAK ANCHOR/)
-    assert.match(watchlist, /WEAK ANCHOR \(1 of 1 Hero-Drop\)/)
-    assert.match(watchlist, /Observed once — investigate B Site on Hero-Drop rounds \(1 of 1\)/)
     assert.match(markdown, /\| Metric \| Value \| Sample \|/)
     assert.doesNotMatch(markdown, OVERCLAIM)
     assert.doesNotMatch(markdown, /roundss/)

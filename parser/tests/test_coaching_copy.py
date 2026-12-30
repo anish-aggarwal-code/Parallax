@@ -7,11 +7,33 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from parser.export_aggregate_case_study import (
+    _frame_self_hero_drop,
     _format_primary_hold_text,
     _same_site_hold_zones,
     _site_for_callout,
+    export_aggregate_case_study,
     format_counter_action,
 )
+from parser.statistical_confidence import assess_statistical_confidence
+
+
+NON_ESTABLISHED_BANNED = [
+    re.compile(r"breaks their round", re.I),
+    re.compile(r"denies the operator", re.I),
+    re.compile(r"denies their", re.I),
+    re.compile(r"shuts down", re.I),
+    re.compile(r"forces them off", re.I),
+    re.compile(r"highest-confidence", re.I),
+    re.compile(r"\b(guarantees|proves|always|reliably|definitely|causes)\b", re.I),
+]
+CAUSAL_ABSOLUTES = re.compile(r"\b(guarantees|proves|always|reliably|definitely|causes)\b", re.I)
+
+
+def _assert_calibrated_copy(text: str, tier: str, label: str = "copy") -> None:
+    assert not CAUSAL_ABSOLUTES.search(text), f"{label} ({tier}): {text}"
+    if tier != "established":
+        for pat in NON_ESTABLISHED_BANNED:
+            assert not pat.search(text), f"{label} ({tier}) matched {pat.pattern!r}: {text}"
 
 
 BAD_PREFIX = re.compile(r"\b(Prepare|Use|Default|Flush|Drop|Throw)\s+(Requires|Needs|Missing)\b", re.I)
@@ -96,8 +118,179 @@ def test_role_requirement_split_site_regression_keeps_a_anchor_and_b_zone_separa
 
 
 def test_regenerated_mibr_aggregate_copy_has_clean_grammar_and_site_binding():
-    path = ROOT / "web" / "src" / "data" / "mibrAggregateCaseStudy.json"
-    data = json.loads(path.read_text(encoding="utf-8"))
-    assert data.get("opponentName") == "Cloud9"
-    for text in _string_values(data):
-        _assert_copy_is_clean(text)
+    for rel in ("mibrAggregateCaseStudy.json", "cloud9SelfScoutAggregate.json"):
+        path = ROOT / "web" / "src" / "data" / rel
+        data = json.loads(path.read_text(encoding="utf-8"))
+        assert data.get("mapName") == "All Maps"
+        assert data.get("matchCount", 0) > 1
+        assert data.get("seriesCount", 0) > 1
+        for text in _string_values(data):
+            _assert_copy_is_clean(text)
+
+    mibr = json.loads((ROOT / "web" / "src" / "data" / "mibrAggregateCaseStudy.json").read_text(encoding="utf-8"))
+    assert "Cloud9" in (mibr.get("opponents") or [])
+
+
+def test_self_scout_copy_is_internal_and_single_hero_drop_stays_observed_once():
+    confidence = assess_statistical_confidence(1, 1, match_count=1)
+    text = _frame_self_hero_drop(confidence, 1, 1, 1, "A Site", ["Sheriff"])
+    assert text.startswith("Observed once — investigate further in VOD")
+    assert "Anchor exposure" in text
+    assert "your team" not in text.lower()
+    assert "Highest-confidence" not in text
+    _assert_copy_is_clean(text)
+
+    self_primary = _format_primary_hold_text(
+        ["A Site", "B Screen"], None, " mid-round (avg 0:28)", "2 of 2 rounds", "self"
+    )
+    assert "Predictability risk" in self_primary
+    assert "opponents cannot pre-aim" in self_primary
+    assert "exploit their" not in self_primary.lower()
+    _assert_copy_is_clean(self_primary)
+
+
+def test_two_of_two_death_loss_and_full_buy_trigger_avoid_causal_overclaims(tmp_path):
+    profile = {
+        "meta": {
+            "teamName": "MIBR",
+            "opponentTeam": "MIBR",
+            "opposingTeam": "Cloud9",
+            "maps": ["Pearl"],
+            "mapRoundTotals": {"Pearl": {"attack": 12, "defense": 10}},
+        },
+        "snipers": [{"playerId": "s1", "name": "aspas", "agent": "Jett"}],
+        "rounds": [
+            {
+                "roundNumber": 15,
+                "map": "Pearl",
+                "side": "defense",
+                "sniperId": "s1",
+                "sniperWeapon": "Operator",
+                "economyTier": "full_buy",
+                "targetArea": "B Screen",
+                "position": {"x": 12.0, "y": 48.0},
+                "sightlineEnd": {"x": 18.0, "y": 53.0},
+                "timeSec": 12,
+                "outcome": "death",
+                "opponentWonRound": True,
+                "heroDrop": {
+                    "dropperName": "artzin",
+                    "dropperAgent": "KAY/O",
+                    "droppedWeapon": "Operator",
+                    "keptWeapon": "Stinger",
+                    "dropperArea": "B Site",
+                },
+            },
+            {
+                "roundNumber": 19,
+                "map": "Pearl",
+                "side": "defense",
+                "sniperId": "s1",
+                "sniperWeapon": "Operator",
+                "economyTier": "full_buy",
+                "targetArea": "A Site",
+                "position": {"x": 85.0, "y": 35.0},
+                "sightlineEnd": {"x": 81.4, "y": 40.5},
+                "timeSec": 35,
+                "outcome": "trade",
+                "opponentWonRound": True,
+            },
+        ],
+    }
+    match_path = tmp_path / "two_of_two.json"
+    match_path.write_text(json.dumps(profile), encoding="utf-8")
+
+    for scout_mode in ("opponent", "self"):
+        exported = export_aggregate_case_study(match_path, team_query="MIBR", map_name="Pearl", scout_mode=scout_mode)
+        defense = exported["sides"]["Defense"]
+        by_id = {t["id"]: t for t in defense["coachingTakeaways"]}
+
+        win_cond = by_id["win-condition"]
+        assert win_cond["confidenceTier"] == "emerging"
+        _assert_calibrated_copy(win_cond["text"], win_cond["confidenceTier"], f"win-cond {scout_mode}")
+        if scout_mode == "opponent":
+            assert win_cond["text"].startswith("Early correlation — they lost 2 of 2 rounds (100%)")
+            assert "too few rounds to confirm causation" in win_cond["text"]
+        else:
+            assert win_cond["text"].startswith("Early flag — your team dropped 2 of 2 rounds (100%)")
+
+        econ = by_id["economy-trigger"]
+        assert econ["confidenceTier"] == "emerging"
+        _assert_calibrated_copy(econ["text"], econ["confidenceTier"], f"econ {scout_mode}")
+        assert "denies the Operator" not in econ["text"]
+
+        for t in defense["coachingTakeaways"]:
+            _assert_calibrated_copy(t["text"], t["confidenceTier"], f"{t['id']} {scout_mode}")
+        for cp in defense["topCounterPlayCalls"]:
+            _assert_calibrated_copy(cp["callout"], cp["confidenceTier"], f"callout {scout_mode}")
+
+
+def test_established_multimatch_win_condition_and_economy_trigger_language(tmp_path):
+    files = []
+    specs = [
+        ("m1.json", [(4, True, "death"), (6, True, "death")]),
+        ("m2.json", [(8, True, "trade"), (10, False, "death")]),
+        ("m3.json", [(5, True, "death"), (9, True, "trade")]),
+    ]
+    for fname, entries in specs:
+        p = tmp_path / fname
+        p.write_text(
+            json.dumps(
+                {
+                    "meta": {
+                        "matchId": fname,
+                        "teamName": "TeamTest",
+                        "opponentTeam": "TeamTest",
+                        "opposingTeam": "Rival",
+                        "maps": ["Pearl"],
+                        "mapRoundTotals": {"Pearl": {"attack": 12, "defense": 6}},
+                    },
+                    "snipers": [{"playerId": "s1", "name": "Kiro", "agent": "Jett"}],
+                    "rounds": [
+                        {
+                            "roundNumber": rn,
+                            "map": "Pearl",
+                            "side": "attack",
+                            "sniperId": "s1",
+                            "sniperWeapon": "Operator",
+                            "economyTier": "full_buy",
+                            "targetArea": "B Screen",
+                            "timeSec": 12,
+                            "outcome": out,
+                            "opponentWonRound": lost,
+                        }
+                        for rn, lost, out in entries
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        files.append(p)
+
+    exported = export_aggregate_case_study(files, team_query="TeamTest", map_name="Pearl", scout_mode="opponent")
+    by_id = {t["id"]: t for t in exported["sides"]["Attack"]["coachingTakeaways"]}
+
+    win_cond = by_id["win-condition"]
+    assert win_cond["confidenceTier"] == "established"
+    assert win_cond["text"].startswith("Strong recurring vulnerability — they lost 5 of 6 rounds (83%) across 3 matches")
+    _assert_calibrated_copy(win_cond["text"], win_cond["confidenceTier"], "established win-condition")
+
+    econ = by_id["economy-trigger"]
+    assert econ["confidenceTier"] == "established"
+    assert econ["text"].startswith("Consistent Full Buy trigger — ")
+    assert "across 3 matches" in econ["text"]
+    _assert_calibrated_copy(econ["text"], econ["confidenceTier"], "established economy-trigger")
+
+
+def test_bundled_aggregate_jsons_pass_anti_overclaim_sweep():
+    for rel in ("mibrAggregateCaseStudy.json", "cloud9SelfScoutAggregate.json"):
+        path = ROOT / "web" / "src" / "data" / rel
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for side_name in ("Attack", "Defense"):
+            side = data.get("sides", {}).get(side_name, {})
+            for item in side.get("coachingTakeaways", []):
+                _assert_calibrated_copy(item["text"], item["confidenceTier"], f"{rel} {side_name} {item['id']}")
+            for cp in side.get("topCounterPlayCalls", []):
+                _assert_calibrated_copy(cp["callout"], cp["confidenceTier"], f"{rel} {side_name} callout")

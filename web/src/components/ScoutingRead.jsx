@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, Check, Copy } from 'lucide-react'
+import ConfidenceTag from './ConfidenceTag'
 import {
   SNIPER_WEAPON_LABELS,
   resolveRoundTimingAndPhase,
 } from '../data/dataAdapter'
 import RoundPills, { SampleSize } from './RoundEvidence'
+import { formatAggregateBreadth } from '../utils/aggregateCaseStudyAdapter'
 import {
   formatTakeawaysMarkdown,
   generateTakeaways,
@@ -107,6 +109,10 @@ export default function ScoutingRead({
   holdAreas: holdAreasProp = null,
   externalTakeaways = null,
   aggregateMode = false,
+  aggregateMatchCount = null,
+  aggregateSeriesCount = null,
+  aggregateBreadth: aggregateBreadthProp = null,
+  scoutMode = 'opponent',
   summary,
   kpis = null,
   openingDuels,
@@ -143,7 +149,13 @@ export default function ScoutingRead({
     }
   }, [])
   const totalRounds = aggregateMode ? (summary?.totalRounds ?? 0) : filteredRounds.length
-  const matchCount = getMatchCount(matchData)
+  const matchCount = aggregateMode && Number.isInteger(aggregateMatchCount) && aggregateMatchCount > 0
+    ? aggregateMatchCount
+    : getMatchCount(matchData)
+  const resolvedAggregateBreadth = aggregateMode
+    ? formatAggregateBreadth(matchCount, aggregateSeriesCount, aggregateBreadthProp)
+    : null
+  const isSelfScout = scoutMode === 'self'
 
   const holdAreas = useMemo(
     () => (Array.isArray(holdAreasProp) ? holdAreasProp : getHoldAreas(filteredRounds)),
@@ -346,6 +358,7 @@ export default function ScoutingRead({
             economyBreakdown,
             heroDropRounds,
             opNoun,
+            scoutMode,
           }),
     [
       aggregateMode,
@@ -364,6 +377,7 @@ export default function ScoutingRead({
       economyBreakdown,
       heroDropRounds,
       opNoun,
+      scoutMode,
     ],
   )
 
@@ -376,6 +390,7 @@ export default function ScoutingRead({
       sideLabel,
       totalRounds,
       opNoun,
+      scoutMode,
     })
     if (!markdown) return
     try {
@@ -1159,7 +1174,7 @@ export default function ScoutingRead({
             <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-3 shrink-0">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h3 className="font-display text-lg font-bold text-white tracking-tight">
-                  Weak anchor
+                  {isSelfScout ? 'Exposed Anchor Risk' : 'Weak anchor'}
                 </h3>
                 {summary.heroDropTotal > 0 ? (
                   summary.weakAnchorAreas.length === 1 ? (
@@ -1210,7 +1225,9 @@ export default function ScoutingRead({
 
               {summary.weakAnchorAreas.length === 0 ? (
                 <p className="text-sm text-[#8EA4BE]">
-                  No Hero-Drop weak anchor exposed on this slice.
+                  {isSelfScout
+                    ? 'No Hero-Drop anchor exposure recorded on this slice.'
+                    : 'No Hero-Drop weak anchor exposed on this slice.'}
                 </p>
               ) : (
                 <div className="flex flex-col divide-y divide-white/[0.06]">
@@ -1751,45 +1768,56 @@ export default function ScoutingRead({
 
           {/* Coaching Takeaways — Full-Width Clean Card Above Footer */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.08]">
-              <h3 className="font-display text-lg font-bold text-white tracking-tight">
-                Coaching takeaways
-              </h3>
+            <div className="flex flex-col gap-2 pb-4 border-b border-white/[0.08]">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-display text-lg font-bold text-white tracking-tight">
+                  {isSelfScout ? 'Self-scout action plan' : 'Coaching takeaways'}
+                </h3>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                <span className="text-[#8EA4BE] tabular-nums">
-                  {matchCount > 1 ? `${matchCount}-Match Series · ` : ''}
-                  {selectedMap} {sideLabel} · {totalRounds} {pluralize(totalRounds, opNoun)}
-                </span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                  <span className="text-[#8EA4BE] tabular-nums">
+                    {aggregateMode
+                      ? `${resolvedAggregateBreadth} · `
+                      : matchCount > 1
+                        ? `${matchCount}-Match Series · `
+                        : ''}
+                    {selectedMap} {sideLabel} · {totalRounds} {pluralize(totalRounds, opNoun)}
+                  </span>
 
-                <button
-                  type="button"
-                  onClick={handleCopyTakeaways}
-                  disabled={takeaways.length === 0}
-                  className={`inline-flex items-center gap-1.5 bg-transparent border-0 text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded ${
-                    copiedBrief
-                      ? 'text-[#5EEAD4]'
-                      : 'text-[#CBD5E1] hover:text-[#5EEAD4]'
-                  }`}
-                >
-                  {copiedBrief ? (
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                  )}
-                  <span>{copiedBrief ? 'Copied' : 'Copy brief'}</span>
-                </button>
-
-                {typeof onOpenExport === 'function' && (
                   <button
                     type="button"
-                    onClick={onOpenExport}
-                    className="bg-transparent border-0 text-xs font-medium text-[#8EA4BE] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded"
+                    onClick={handleCopyTakeaways}
+                    disabled={takeaways.length === 0}
+                    className={`inline-flex items-center gap-1.5 bg-transparent border-0 text-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded ${
+                      copiedBrief
+                        ? 'text-[#5EEAD4]'
+                        : 'text-[#CBD5E1] hover:text-[#5EEAD4]'
+                    }`}
                   >
-                    Export
+                    {copiedBrief ? (
+                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>{copiedBrief ? 'Copied' : 'Copy brief'}</span>
                   </button>
-                )}
+
+                  {typeof onOpenExport === 'function' && (
+                    <button
+                      type="button"
+                      onClick={onOpenExport}
+                      className="bg-transparent border-0 text-xs font-medium text-[#8EA4BE] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded"
+                    >
+                      Export
+                    </button>
+                  )}
+                </div>
               </div>
+              {Boolean(matchData?.meta?.isSyntheticSelfDemo) && (
+                <p className="text-xs text-[#8EA4BE] leading-snug">
+                  Synthetic 2-match demonstration of the Cloud9 self-scouting workflow — not real VCT match telemetry. Import any local GRID JSON to self-scout real matches.
+                </p>
+              )}
             </div>
 
             {takeaways.length === 0 ? (
@@ -1797,19 +1825,24 @@ export default function ScoutingRead({
                 No sniper rounds match this filter to summarize.
               </p>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
-                {takeaways.map((item) => (
+              (() => {
+                const primaryTakeaways = takeaways.filter((item) => !item.isWatchlist)
+                const watchlistTakeaways = takeaways.filter((item) => item.isWatchlist)
+                const renderTakeawayItem = (item) => (
                   <div key={item.id} className="flex flex-col gap-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="inline-flex items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: item.accentColor }}
-                        />
-                        <span className="text-[11px] tracking-wider font-semibold text-slate-400 uppercase">
-                          {item.category}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: item.accentColor }}
+                          />
+                          <span className="text-[11px] tracking-wider font-semibold text-slate-400 uppercase">
+                            {item.category}
+                          </span>
                         </span>
+                        {item.confidence && <ConfidenceTag confidence={item.confidence} />}
                       </span>
 
                       <SampleSize total={item.sampleSize}>{item.evidenceLabel}</SampleSize>
@@ -1836,8 +1869,33 @@ export default function ScoutingRead({
                       />
                     )}
                   </div>
-                ))}
-              </div>
+                )
+
+                return (
+                  <div className="flex flex-col gap-5">
+                    {primaryTakeaways.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
+                        {primaryTakeaways.map(renderTakeawayItem)}
+                      </div>
+                    ) : (
+                      <p className="text-xs sm:text-sm text-[#8EA4BE]">
+                        No established or emerging patterns in this filter yet — see watchlist checks below.
+                      </p>
+                    )}
+
+                    {watchlistTakeaways.length > 0 && (
+                      <div className="border-t border-white/[0.08] pt-4 flex flex-col gap-3.5">
+                        <h4 className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#F59E0B]/85">
+                          Observed once — investigate further
+                        </h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-5">
+                          {watchlistTakeaways.map(renderTakeawayItem)}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()
             )}
           </article>
         </div>

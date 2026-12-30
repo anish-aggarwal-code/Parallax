@@ -23,6 +23,7 @@ import {
 import {
   MAX_FILE_BYTES,
   downloadSampleMatchJson,
+  getCloud9SelfScoutPayload,
   getMibrAggregatePayload,
   getSampleMatchPayload,
   importMatchFile,
@@ -30,6 +31,7 @@ import {
   parseAndValidateMatchText,
   saveLastImportedMatch,
 } from '../data/dataAdapter'
+import { getAggregatePayloadSummary } from '../utils/aggregateCaseStudyAdapter'
 import {
   createDepthParallaxCity,
   createSharedLightField,
@@ -141,7 +143,7 @@ const EXAMPLE_SCHEMA_TEXT = JSON.stringify(
   2
 )
 
-export default function LandingPage({ onMatchLoaded, onFileSelected }) {
+export default function LandingPage({ onMatchLoaded, onFileSelected, onSelfScoutCloud9 }) {
   const canvasRef = useRef(null)
   const fileInputRef = useRef(null)
   const dropdownRef = useRef(null)
@@ -883,25 +885,49 @@ export default function LandingPage({ onMatchLoaded, onFileSelected }) {
                   </button>
                 </div>
 
-                {/* Discovery link for real VCT aggregate case study */}
-                {!feedback && (
-                  <button
-                    type="button"
-                    onClick={handleViewVctCaseStudy}
-                    className="group inline-flex items-center gap-2.5 bg-transparent border-0 px-0 py-0.5 text-left text-[13.5px] sm:text-sm font-medium text-[#D3DFEC] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6EF2C1] rounded"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="w-2 h-2 rounded-full bg-[#6EF2C1] shrink-0 shadow-[0_0_8px_rgba(110,242,193,0.45)]"
-                    />
-                    <span className="underline underline-offset-4 decoration-[#6EF2C1]/45 group-hover:decoration-[#6EF2C1] transition-colors">
-                      View real VCT case study: MIBR · Pearl →
-                    </span>
-                    <span className="text-[11px] font-medium text-[#8FA5BA] tracking-wide uppercase">
-                      Aggregate
-                    </span>
-                  </button>
-                )}
+                {/* Discovery links for the available real VCT scouting perspectives */}
+                {!feedback && (() => {
+                  const mibrSummary = getAggregatePayloadSummary(getMibrAggregatePayload())
+                  const cloud9Summary = getAggregatePayloadSummary(getCloud9SelfScoutPayload())
+                  return (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px] sm:text-sm font-medium text-[#D3DFEC]">
+                      <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#6EF2C1] shrink-0" />
+                      <span className="text-[#9AB0C9]">VCT case study:</span>
+                      <button
+                        type="button"
+                        onClick={handleViewVctCaseStudy}
+                        title={
+                          mibrSummary
+                            ? `Open MIBR VCT Aggregate (${mibrSummary.seriesCount} series · ${mibrSummary.mapCount} maps · ${mibrSummary.totalSniperRounds} sniper rounds)`
+                            : 'Open MIBR VCT Aggregate'
+                        }
+                        className="bg-transparent border-0 p-0 underline underline-offset-4 decoration-[#6EF2C1]/45 hover:decoration-[#6EF2C1] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6EF2C1] rounded tabular-nums"
+                      >
+                        {mibrSummary
+                          ? `MIBR · ${mibrSummary.matchCount}-Match VCT Series (${mibrSummary.totalSniperRounds} sniper rounds) →`
+                          : 'MIBR · VCT Series →'}
+                      </button>
+                      <span aria-hidden="true" className="text-[#61778D]">·</span>
+                      <button
+                        type="button"
+                        onClick={onSelfScoutCloud9}
+                        className="bg-transparent border-0 p-0 underline underline-offset-4 decoration-white/25 hover:decoration-[#6EF2C1] hover:text-white transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6EF2C1] rounded tabular-nums"
+                        title={
+                          cloud9Summary
+                            ? `Open Cloud9 real VCT Self-Scout (${cloud9Summary.seriesCount} series · ${cloud9Summary.mapCount} maps · ${cloud9Summary.totalSniperRounds} sniper rounds)`
+                            : 'Open interactive 2-match Synthetic Self-Scout Demo (illustrative telemetry, not real Cloud9 stats)'
+                        }
+                      >
+                        {cloud9Summary
+                          ? `Cloud9 · ${cloud9Summary.matchCount}-Match Self-Scout →`
+                          : 'Self-scout demo (Synthetic) →'}
+                      </button>
+                      <span className="sm:ml-auto text-[11px] font-medium text-[#8FA5BA] tracking-wide uppercase">
+                        {cloud9Summary ? 'Real VCT' : 'Aggregate · Demo'}
+                      </span>
+                    </div>
+                  )
+                })()}
 
                 {/* Loading indicator */}
                 <div role="status" className={parsingName ? 'max-w-full' : 'sr-only'}>

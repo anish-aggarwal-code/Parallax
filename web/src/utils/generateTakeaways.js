@@ -20,10 +20,12 @@ import {
   pluralize,
   sortRounds,
 } from './matchAnalytics.js'
+import { formatCounterAction } from './counterPlayEngine.js'
 import {
   assessStatisticalConfidence,
   countSupportingMatches,
   frameHeroDrop,
+  frameSelfHeroDrop,
   toConfidenceFields,
 } from './statisticalConfidence.js'
 
@@ -173,6 +175,71 @@ function buildSegments(parts) {
   return { segments, text }
 }
 
+function buildConfidenceForMetric(count, total, supportingRounds, fallbackMatchCount, kind = 'rate') {
+  const matchCount = countSupportingMatches(supportingRounds, fallbackMatchCount)
+  const confidence = assessStatisticalConfidence({
+    count,
+    total,
+    matchCount,
+    kind,
+  })
+  return {
+    confidence,
+    matchCount,
+    fields: {
+      ...toConfidenceFields(confidence),
+      confidenceSample: { count, total, matchCount },
+    },
+  }
+}
+
+function buildMobilitySuffix({
+  hasClearMobility,
+  escapeStats,
+  mobilityWho,
+  mobilityVerb,
+  mobilitySample,
+  fallbackMatchCount,
+}) {
+  if (!hasClearMobility) return []
+  const { confidence } = buildConfidenceForMetric(
+    escapeStats.mobilityCount,
+    escapeStats.totalWithEscape,
+    escapeStats.mobilityRounds || [],
+    fallbackMatchCount,
+    'rate',
+  )
+  if (confidence.tier === 'observed_once') {
+    return [
+      ' Observed 1 post-shot exit (',
+      { text: `${mobilityWho} · ${mobilityVerb}`, strong: true },
+      ' in ',
+      { text: `${mobilitySample} exits`, strong: true },
+      '); check VOD before pre-aiming a re-peek.',
+    ]
+  }
+  if (confidence.tier === 'emerging') {
+    return [
+      ' Early post-shot mobility pattern — ',
+      { text: mobilityWho, strong: true },
+      ' escaped via ',
+      { text: mobilityVerb, strong: true },
+      ' in ',
+      { text: `${mobilitySample} exits`, strong: true },
+      ' in this limited sample; pair flash with a fast trade swing.',
+    ]
+  }
+  return [
+    ' Consistent post-shot mobility across matches — ',
+    { text: mobilityWho, strong: true },
+    ' escaped via ',
+    { text: mobilityVerb, strong: true },
+    ' in ',
+    { text: `${mobilitySample} exits`, strong: true },
+    '; pair flash with an immediate trade swing rather than dry baiting.',
+  ]
+}
+
 /**
  * Generates 3 to 5 prioritized, deterministic coaching takeaways from the
  * currently filtered sniper rounds and analytics.
@@ -189,8 +256,10 @@ export function generateTakeaways({
   economyBreakdown,
   heroDropRounds,
   opNoun,
+  scoutMode = 'opponent',
 } = {}) {
   const sourceMatch = matchData && typeof matchData === 'object' ? matchData : { meta: {}, snipers: [], rounds: [] }
+  const isSelfScout = String(scoutMode).trim().toLowerCase() === 'self'
   const rounds = dedupeSortedRounds(
     Array.isArray(filteredRounds) ? filteredRounds : sourceMatch.rounds || [],
   )
@@ -234,6 +303,7 @@ export function generateTakeaways({
 
   const takeaways = []
   const totalRounds = rounds.length
+  const fallbackMatchCount = scopedData?.meta?.matchCount || 1
 
   // 1. WEAK ANCHOR — calibrated to the observed sample before ranking.
   if (resolvedHeroDrops.length > 0) {
@@ -248,18 +318,27 @@ export function generateTakeaways({
     const topAnchorRounds = sortedAreas[0][1]
 
     const dropSample = formatSample(topAnchorRounds.length, resolvedHeroDrops.length, 'Hero-Drop')
-    const matchCount = countSupportingMatches(topAnchorRounds, scopedData?.meta?.matchCount || 1)
-    const confidence = assessStatisticalConfidence({
-      count: topAnchorRounds.length,
-      total: resolvedHeroDrops.length,
-      matchCount,
-    })
-    const confidenceCopy = frameHeroDrop(
-      confidence,
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
       topAnchorRounds.length,
       resolvedHeroDrops.length,
-      matchCount,
+      topAnchorRounds,
+      fallbackMatchCount,
+      'pattern',
     )
+    const confidenceCopy = isSelfScout
+      ? frameSelfHeroDrop(
+          confidence,
+          topAnchorRounds.length,
+          resolvedHeroDrops.length,
+          matchCount,
+          sortedAreas[0][0],
+        )
+      : frameHeroDrop(
+          confidence,
+          topAnchorRounds.length,
+          resolvedHeroDrops.length,
+          matchCount,
+        )
     const s = buildSegments([confidenceCopy])
 
     takeaways.push({
@@ -272,16 +351,11 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: topAnchorRounds,
-      ...toConfidenceFields(confidence),
-      confidenceSample: {
-        count: topAnchorRounds.length,
-        total: resolvedHeroDrops.length,
-        matchCount,
-      },
+      ...fields,
     })
   }
 
-  // 2. PRIMARY HOLD — top lane(s), curated choke + comp-executable utility, contact pace
+  // 2. PRIMARY HOLD — top lane(s), curated choke + comp-executable utility, calibrated by lane sample
   const holdAreas = getHoldAreas(rounds)
   if (holdAreas.length > 0) {
     const topCount = holdAreas[0].count
@@ -312,51 +386,134 @@ export function generateTakeaways({
     const pacePhrase = paceLabel && clock ? ` ${paceLabel} (avg ${clock})` : clock ? ` (avg ${clock})` : ''
 
     const heldCount = primaryHolds.length === 1 ? holdAreas[0].count : primaryRounds.length
+    const heldPct = Math.round((heldCount / Math.max(1, totalRounds)) * 100)
     const sampleStr = formatSample(heldCount, totalRounds, resolvedOpNoun)
+    const topLaneRounds = dedupeSortedRounds(holdAreas[0].rounds || [])
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      topCount,
+      totalRounds,
+      topLaneRounds,
+      fallbackMatchCount,
+      'rate',
+    )
 
     let parts
-    if (utilCall?.kind === 'choke_tool') {
-      parts = [
-        'Default ',
-        { text: `${utilCall.agent} ${utilCall.ability}`, strong: true },
-        ' to ',
-        { text: utilCall.chokeLabel, strong: true },
-        `${pacePhrase} — `,
-        { text: primaryAreaText, strong: true },
-        ' contested in ',
-        { text: sampleStr, strong: true },
-        '.',
-      ]
-    } else if (utilCall?.kind === 'choke_role') {
-      parts = [
-        'Prepare ',
-        { text: utilCall.roleNeeded, strong: true },
-        ' at ',
-        { text: utilCall.chokeLabel, strong: true },
-        ' against ',
-        { text: primaryAreaText, strong: true },
-        `${pacePhrase} — contested in `,
-        { text: sampleStr, strong: true },
-        '.',
-      ]
-    } else if (utilCall?.kind === 'directional_tool') {
-      parts = [
-        'Clear ',
-        { text: primaryAreaText, strong: true },
-        `${pacePhrase} with directional `,
-        { text: `${utilCall.agent} ${utilCall.ability}`, strong: true },
-        ' + paired swing (no flush choke) — contested in ',
-        { text: sampleStr, strong: true },
-        '.',
-      ]
+    if (isSelfScout) {
+      const timingWindow = avgSec === null
+        ? 'across the round'
+        : avgSec <= 20
+          ? 'in 0–20s'
+          : avgSec <= 40
+            ? 'in 20–40s'
+            : 'in 40s+'
+      const action = utilCall?.kind === 'choke_tool'
+        ? ` Opponents can answer with ${formatCounterAction({
+            status: 'executable',
+            agent: utilCall.agent,
+            ability: utilCall.ability,
+            anchorName: utilCall.chokeLabel,
+          })}.`
+        : utilCall?.kind === 'choke_role'
+          ? ` Opponents lacking a dome smoker would need to ${formatCounterAction({
+              status: 'role_requirement',
+              roleNeeded: utilCall.roleNeeded,
+              anchorName: utilCall.chokeLabel,
+            })}.`
+          : ''
+      if (confidence.tier === 'observed_once' || confidence.tier === 'insufficient') {
+        parts = [
+          'Observed once per lane (',
+          { text: `${topCount} of ${totalRounds}`, strong: true },
+          ' at ',
+          { text: holdAreas[0].area, strong: true },
+          ') — treat as a single-round VOD check rather than assuming a predictable default.',
+          action,
+        ]
+      } else if (confidence.tier === 'emerging') {
+        parts = [
+          'Early hold pattern in this limited sample — ',
+          { text: `${heldPct}% (${heldCount} of ${totalRounds})`, strong: true },
+          ` of your sniper contacts hit ${timingWindow} around `,
+          { text: primaryAreaText, strong: true },
+          '; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke.',
+          action,
+        ]
+      } else {
+        parts = [
+          `Predictability risk across ${matchCount} matches — `,
+          { text: `${heldPct}% (${heldCount} of ${totalRounds})`, strong: true },
+          ` of your sniper contacts occur ${timingWindow} around `,
+          { text: primaryAreaText, strong: true },
+          '; rotate defaults so opponents cannot pre-aim or pre-smoke one choke.',
+          action,
+        ]
+      }
     } else {
-      parts = [
-        'Contest ',
-        { text: primaryAreaText, strong: true },
-        `${pacePhrase} with directional disruption + paired swing (no flush choke) — contested in `,
-        { text: sampleStr, strong: true },
-        '.',
-      ]
+      let baseParts
+      if (utilCall?.kind === 'choke_tool') {
+        baseParts = [
+          'Default ',
+          { text: `${utilCall.agent} ${utilCall.ability}`, strong: true },
+          ' to ',
+          { text: utilCall.chokeLabel, strong: true },
+          `${pacePhrase} — `,
+          { text: primaryAreaText, strong: true },
+          ' contested in ',
+          { text: sampleStr, strong: true },
+          '.',
+        ]
+      } else if (utilCall?.kind === 'choke_role') {
+        baseParts = [
+          'Prepare ',
+          { text: utilCall.roleNeeded, strong: true },
+          ' at ',
+          { text: utilCall.chokeLabel, strong: true },
+          ' against ',
+          { text: primaryAreaText, strong: true },
+          `${pacePhrase} — contested in `,
+          { text: sampleStr, strong: true },
+          '.',
+        ]
+      } else if (utilCall?.kind === 'directional_tool') {
+        baseParts = [
+          'Clear ',
+          { text: primaryAreaText, strong: true },
+          `${pacePhrase} with directional `,
+          { text: `${utilCall.agent} ${utilCall.ability}`, strong: true },
+          ' + paired swing (no flush choke) — contested in ',
+          { text: sampleStr, strong: true },
+          '.',
+        ]
+      } else {
+        baseParts = [
+          'Contest ',
+          { text: primaryAreaText, strong: true },
+          `${pacePhrase} with directional disruption + paired swing (no flush choke) — contested in `,
+          { text: sampleStr, strong: true },
+          '.',
+        ]
+      }
+
+      if (confidence.tier === 'observed_once' || confidence.tier === 'insufficient') {
+        parts = [
+          `Observed once per lane (${topCount} of ${totalRounds} at `,
+          { text: holdAreas[0].area, strong: true },
+          '): ',
+          ...baseParts,
+          ' Verify in VOD before committing anti-strat defaults.',
+        ]
+      } else if (confidence.tier === 'emerging') {
+        parts = [
+          'Limited-sample hold note: ',
+          ...baseParts,
+          ` Confirm across additional ${totalRounds < 4 ? 'rounds' : 'matches'} before over-committing utility.`,
+        ]
+      } else {
+        parts = [
+          `Established hold pattern across ${matchCount} matches: `,
+          ...baseParts,
+        ]
+      }
     }
 
     const s = buildSegments(parts)
@@ -371,6 +528,7 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: primaryRounds,
+      ...fields,
     })
   }
 
@@ -381,9 +539,139 @@ export function generateTakeaways({
     const totalTimed = timingStats.knownTimingRounds
     const earlyZone = early.dominantArea
     const midZone = mid.dominantArea
+    const allBuckets = [early, mid, latePrePlant, postPlant]
+    const dominantBucket = allBuckets.reduce(
+      (best, item) => (item.count > best.count ? item : best),
+      early,
+    )
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      dominantBucket.count,
+      totalTimed,
+      dedupeSortedRounds(dominantBucket.rounds || []),
+      fallbackMatchCount,
+      'rate',
+    )
 
     let timingBuilt
-    if (early.count > mid.count && early.count > 0) {
+    if (confidence.tier === 'observed_once' || confidence.tier === 'insufficient') {
+      const nonZero = allBuckets.filter((b) => b.count > 0)
+      if (nonZero.length <= 1) {
+        const only = nonZero[0] || dominantBucket
+        const labelText = only.shortLabel || only.label || 'this window'
+        const zoneParen = only.dominantArea ? ` (${only.dominantArea})` : ''
+        timingBuilt = isSelfScout
+          ? buildSegments([
+              'Observed once — single timed contact occurred in ',
+              { text: `${labelText}${zoneParen}`, strong: true },
+              ` (${only.count} of ${totalTimed}); inspect in VOD before changing your team's round pacing.`,
+            ])
+          : buildSegments([
+              'Observed once — single timed contact occurred in ',
+              { text: `${labelText}${zoneParen}`, strong: true },
+              ` (${only.count} of ${totalTimed}); check VODs before building utility around round clock.`,
+            ])
+      } else {
+        const splitSummary = nonZero
+          .map((b) => `${b.count} of ${totalTimed} in ${b.shortLabel || b.label}${b.dominantArea ? ` (${b.dominantArea})` : ''}`)
+          .join(' · ')
+        timingBuilt = isSelfScout
+          ? buildSegments([
+              'Single contacts split across windows (',
+              { text: splitSummary, strong: true },
+              ') — limited to 1 round per timing window; check VODs before treating this as a fixed pacing tell.',
+            ])
+          : buildSegments([
+              'Single contacts split across windows (',
+              { text: splitSummary, strong: true },
+              ') — limited to 1 round per timing window; check VODs before assuming a repeatable contact clock.',
+            ])
+      }
+    } else if (isSelfScout) {
+      const windowLabel = dominantBucket.shortLabel || dominantBucket.label || 'the round'
+      const zoneText = dominantBucket.dominantArea || 'multiple holds'
+      timingBuilt =
+        confidence.tier === 'established'
+          ? buildSegments([
+              `Predictability risk across ${matchCount} matches — `,
+              { text: `${dominantBucket.pct}% (${dominantBucket.count} of ${totalTimed})`, strong: true },
+              ` of your sniper contacts occur in ${windowLabel} around `,
+              { text: zoneText, strong: true },
+              '; vary timing and default setups so opponents cannot pre-aim or pre-smoke one choke.',
+            ])
+          : buildSegments([
+              'Emerging timing cluster in this limited sample — ',
+              { text: `${dominantBucket.pct}% (${dominantBucket.count} of ${totalTimed})`, strong: true },
+              ` of your sniper contacts hit in ${windowLabel} around `,
+              { text: zoneText, strong: true },
+              '; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.',
+            ])
+    } else if (confidence.tier === 'emerging') {
+      if (early.count > mid.count && early.count > 0) {
+        const midComparison =
+          mid.count > 0
+            ? [
+                ` vs ${mid.pct}% (${formatSample(mid.count, totalTimed, resolvedOpNoun)}) in `,
+                { text: '20–40s', strong: true },
+                midZone && earlyZone && midZone !== earlyZone
+                  ? ` (pivoting toward ${midZone})`
+                  : midZone
+                    ? ` (${midZone})`
+                    : '',
+              ]
+            : [' with ', { text: '0 in 20–40s', strong: true }]
+        timingBuilt = buildSegments([
+          'Early ',
+          { text: '0–20s', strong: true },
+          ' skew in this limited sample — ',
+          { text: `${early.pct}% (${formatSample(early.count, totalTimed, resolvedOpNoun)})`, strong: true },
+          ' occurred in 0–20s',
+          earlyZone ? ' around ' : '',
+          earlyZone ? { text: earlyZone, strong: true } : null,
+          ...midComparison,
+          '; test barrier-drop utility and track across more matches.',
+        ])
+      } else if (mid.count > early.count && mid.count > 0) {
+        timingBuilt = buildSegments([
+          'Delayed ',
+          { text: '20–40s', strong: true },
+          ' contacts in this limited sample — ',
+          { text: `${mid.pct}% (${formatSample(mid.count, totalTimed, resolvedOpNoun)})`, strong: true },
+          ' occurred in 20–40s',
+          midZone ? ' around ' : '',
+          midZone ? { text: midZone, strong: true } : null,
+          ` vs ${early.pct}% (${formatSample(early.count, totalTimed, resolvedOpNoun)}) in 0–20s; monitor across more rounds whether saving recon past 0:20 holds.`,
+        ])
+      } else if (early.count > 0 && early.count === mid.count) {
+        timingBuilt = buildSegments([
+          'Split ',
+          { text: '0–20s and 20–40s', strong: true },
+          ' contacts in this limited sample — ',
+          { text: `${early.pct}% (${early.count} of ${totalTimed})`, strong: true },
+          ' in 0–20s',
+          earlyZone ? ` (${earlyZone})` : '',
+          ' and ',
+          { text: `${mid.pct}% (${mid.count} of ${totalTimed})`, strong: true },
+          ' in 20–40s',
+          midZone ? ` (${midZone})` : '',
+          '; verify across more matches whether both timing windows repeat.',
+        ])
+      } else {
+        const lateParts = []
+        if (latePrePlant.count > 0) {
+          lateParts.push(`${latePrePlant.pct}% (${latePrePlant.count} of ${totalTimed}) in 40s+ Pre-Plant`)
+        }
+        if (postPlant.count > 0) {
+          lateParts.push(`${postPlant.pct}% (${postPlant.count} of ${totalTimed}) Post-Plant`)
+        }
+        timingBuilt = buildSegments([
+          'Late-round contacts in this limited sample — ',
+          { text: lateParts.join(' · ') || `${totalTimed} late contacts`, strong: true },
+          ' with ',
+          { text: '0 contacts in 0–20s or 20–40s', strong: true },
+          '; monitor whether late-round pacing repeats across more rounds.',
+        ])
+      }
+    } else if (early.count > mid.count && early.count > 0) {
       const midComparison =
         mid.count > 0
           ? [
@@ -407,9 +695,7 @@ export function generateTakeaways({
                     : '',
             ]
       timingBuilt = buildSegments([
-        'Front-loaded ',
-        { text: '0–20s', strong: true },
-        ' pressure — ',
+        `Established 0–20s tendency across ${matchCount} matches — `,
         { text: `${early.pct}% (${formatSample(early.count, totalTimed, resolvedOpNoun)})`, strong: true },
         ' happen in 0–20s',
         earlyZone ? ' around ' : '',
@@ -419,9 +705,7 @@ export function generateTakeaways({
       ])
     } else if (mid.count > early.count && mid.count > 0) {
       timingBuilt = buildSegments([
-        'Delayed ',
-        { text: '20–40s', strong: true },
-        ' tendency — ',
+        `Established 20–40s tendency across ${matchCount} matches — `,
         { text: `${mid.pct}% (${formatSample(mid.count, totalTimed, resolvedOpNoun)})`, strong: true },
         ' occur in 20–40s',
         midZone ? ' around ' : '',
@@ -432,9 +716,7 @@ export function generateTakeaways({
       ])
     } else if (early.count > 0 && early.count === mid.count) {
       timingBuilt = buildSegments([
-        'Balanced ',
-        { text: '0–20s vs 20–40s', strong: true },
-        ' tempo — ',
+        `Established 0–20s & 20–40s split across ${matchCount} matches — `,
         { text: `${early.pct}% (${early.count} of ${totalTimed})`, strong: true },
         ' hit in 0–20s',
         earlyZone ? ` (${earlyZone})` : '',
@@ -453,7 +735,7 @@ export function generateTakeaways({
         lateParts.push(`${postPlant.pct}% (${postPlant.count} of ${totalTimed}) Post-Plant`)
       }
       timingBuilt = buildSegments([
-        'Late-round contact profile — ',
+        `Established late-round contact profile across ${matchCount} matches — `,
         { text: lateParts.join(' · ') || `${totalTimed} late contacts`, strong: true },
         ' with ',
         { text: '0 contacts in 0–20s or 20–40s', strong: true },
@@ -476,6 +758,7 @@ export function generateTakeaways({
       segments: timingBuilt.segments,
       text: timingBuilt.text,
       rounds: timingProofRounds,
+      ...fields,
     })
   }
 
@@ -513,30 +796,102 @@ export function generateTakeaways({
     const winPct = Math.round((wins / total) * 100)
     const duelSample = formatSample(wins, total, 'opening duel')
     const highConversion = winPct >= 60
+    const winningDuelRounds = dedupeSortedRounds(
+      (resolvedOpeningDuels.rounds || []).filter((r) => normalized(r?.outcome) === 'kill'),
+    )
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      wins,
+      total,
+      winningDuelRounds.length > 0 ? winningDuelRounds : resolvedOpeningDuels.rounds || [],
+      fallbackMatchCount,
+      'rate',
+    )
 
-    const openingParts = highConversion
-      ? [
-          'Avoid dry 1v1 peeks — their snipers won ',
-          { text: `${duelSample} (${winPct}%)`, strong: true },
-          '; force utility or double-swing trades.',
-        ]
-      : [
-          'Pressure early sniper angles — their snipers only converted ',
-          { text: `${duelSample} (${winPct}%)`, strong: true },
-          '.',
-        ]
-
-    if (hasClearMobility) {
-      openingParts.push(
-        ' Respect post-shot mobility — ',
-        { text: mobilityWho, strong: true },
-        ' escaped via ',
-        { text: mobilityVerb, strong: true },
-        ' in ',
-        { text: `${mobilitySample} exits`, strong: true },
-        '; pair flash with an immediate trade swing rather than dry baiting.',
-      )
+    let openingParts
+    if (confidence.tier === 'insufficient') {
+      openingParts = isSelfScout
+        ? [
+            'No opening-duel wins recorded in this small sample (',
+            { text: duelSample, strong: true },
+            ') — review those rounds in VOD before adjusting your team’s opening spacing.',
+          ]
+        : [
+            'No opening-duel wins observed in this small sample (',
+            { text: duelSample, strong: true },
+            `) — avoid assuming opening-duel weakness from ${total} ${pluralize(total, 'duel')}.`,
+          ]
+    } else if (confidence.tier === 'observed_once') {
+      openingParts = isSelfScout
+        ? [
+            'Observed once — your snipers won ',
+            { text: `${duelSample} (${winPct}%)`, strong: true },
+            '; inspect that round in VOD before changing opening duel spacing.',
+          ]
+        : [
+            'Observed once — their sniper won ',
+            { text: `${duelSample} (${winPct}%)`, strong: true },
+            '; inspect in VOD before adjusting dry-peek discipline.',
+          ]
+    } else if (confidence.tier === 'emerging') {
+      openingParts = isSelfScout
+        ? highConversion
+          ? [
+              'Early opening strength — your snipers won ',
+              { text: `${duelSample} (${winPct}%)`, strong: true },
+              ' in this limited sample; keep trade support nearby as opponents adjust.',
+            ]
+          : [
+              'Mixed early duel conversion (',
+              { text: `${duelSample}, ${winPct}%`, strong: true },
+              ') in this limited sample — monitor across more rounds and test support flashes on barrier peeks.',
+            ]
+        : highConversion
+          ? [
+              'Early conversion edge in this limited sample — their snipers won ',
+              { text: `${duelSample} (${winPct}%)`, strong: true },
+              '; test utility or double-swing trades and confirm across more matches.',
+            ]
+          : [
+              'Mixed early conversion (',
+              { text: `${duelSample}, ${winPct}%`, strong: true },
+              ') in this limited sample — monitor across more rounds before taking dry opening peeks.',
+            ]
+    } else {
+      openingParts = isSelfScout
+        ? highConversion
+          ? [
+              `Consistent opening strength across ${matchCount} matches — your snipers won `,
+              { text: `${duelSample} (${winPct}%)`, strong: true },
+              '; avoid isolating them without trade support once opponents invest anti-Op utility.',
+            ]
+          : [
+              `Recurring opening duel vulnerability across ${matchCount} matches — your snipers converted `,
+              { text: `${duelSample} (${winPct}%)`, strong: true },
+              '; add support flashes or vary off dry barrier peeks.',
+            ]
+        : highConversion
+          ? [
+              `Strong opening conversion across ${matchCount} matches — their snipers won `,
+              { text: `${duelSample} (${winPct}%)`, strong: true },
+              '; minimize dry 1v1 peeks and force utility or double-swing trades.',
+            ]
+          : [
+              `Low opening conversion across ${matchCount} matches — their snipers won `,
+              { text: `${duelSample} (${winPct}%)`, strong: true },
+              '; early pressure with utility or pair swings is viable.',
+            ]
     }
+
+    openingParts.push(
+      ...buildMobilitySuffix({
+        hasClearMobility,
+        escapeStats,
+        mobilityWho,
+        mobilityVerb,
+        mobilitySample,
+        fallbackMatchCount,
+      }),
+    )
 
     const s = buildSegments(openingParts)
 
@@ -553,6 +908,7 @@ export function generateTakeaways({
         ...(resolvedOpeningDuels.rounds || []),
         ...(hasClearMobility ? escapeStats.mobilityRounds : []),
       ]),
+      ...fields,
     })
   } else if (hasClearMobility) {
     const mobEvidence = formatSample(
@@ -560,15 +916,43 @@ export function generateTakeaways({
       escapeStats.totalWithEscape,
       'escaped duel',
     )
-    const s = buildSegments([
-      'Respect post-shot mobility — ',
-      { text: mobilityWho, strong: true },
-      ' escaped via ',
-      { text: mobilityVerb, strong: true },
-      ' in ',
-      { text: `${mobilitySample} exits`, strong: true },
-      '; pair flash with an immediate trade swing rather than dry baiting.',
-    ])
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      escapeStats.mobilityCount,
+      escapeStats.totalWithEscape,
+      escapeStats.mobilityRounds || [],
+      fallbackMatchCount,
+      'rate',
+    )
+    const s =
+      confidence.tier === 'observed_once'
+        ? buildSegments([
+            'Observed once — ',
+            { text: mobilityWho, strong: true },
+            ' escaped via ',
+            { text: mobilityVerb, strong: true },
+            ' in ',
+            { text: `${mobilitySample} exit`, strong: true },
+            '; check VOD before treating post-shot mobility as a habit.',
+          ])
+        : confidence.tier === 'emerging'
+          ? buildSegments([
+              'Early post-shot mobility pattern in this limited sample — ',
+              { text: mobilityWho, strong: true },
+              ' escaped via ',
+              { text: mobilityVerb, strong: true },
+              ' in ',
+              { text: `${mobilitySample} exits`, strong: true },
+              '; monitor over more rounds and pair flash with a fast trade swing.',
+            ])
+          : buildSegments([
+              `Consistent post-shot mobility across ${matchCount} matches — `,
+              { text: mobilityWho, strong: true },
+              ' escaped via ',
+              { text: mobilityVerb, strong: true },
+              ' in ',
+              { text: `${mobilitySample} exits`, strong: true },
+              '; pair flash with an immediate trade swing rather than dry baiting.',
+            ])
 
     takeaways.push({
       id: 'post-shot-escape',
@@ -580,6 +964,7 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: dedupeSortedRounds(escapeStats.mobilityRounds),
+      ...fields,
     })
   }
 
@@ -605,22 +990,75 @@ export function generateTakeaways({
 
     const threatWeapons = lowNonOpWeapons.length > 0 ? lowNonOpWeapons : allLowWeapons
     const denominator = lowTotalPlayed > 0 ? lowTotalPlayed : totalRounds
+    const econCount = lowTotalPlayed > 0 ? countUniqueRounds(lowEconRounds) : lowEconRounds.length
     const econSample = formatSample(
-      lowEconRounds.length,
+      econCount,
       denominator,
       lowTotalPlayed > 0 ? 'non-Full-Buy round' : resolvedOpNoun,
     )
     const tierClause = `${formatList(lowTierNames)} rounds`
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      econCount,
+      denominator,
+      lowEconRounds,
+      fallbackMatchCount,
+      'rate',
+    )
 
-    const s = buildSegments([
-      'Expect ',
-      { text: formatList(threatWeapons), strong: true },
-      ' pressure on ',
-      { text: tierClause, strong: true },
-      ` (`,
-      { text: econSample, strong: true },
-      '), not just Full Buys.',
-    ])
+    let s
+    if (confidence.tier === 'observed_once' || confidence.tier === 'insufficient') {
+      s = isSelfScout
+        ? buildSegments([
+            'Observed once (',
+            { text: econSample, strong: true },
+            ') — ',
+            { text: formatList(threatWeapons), strong: true },
+            ` appeared on ${tierClause}; review in VOD before assuming a predictable force tendency.`,
+          ])
+        : buildSegments([
+            'Observed once (',
+            { text: econSample, strong: true },
+            ') — ',
+            { text: formatList(threatWeapons), strong: true },
+            ` appeared on ${tierClause}; investigate in VOD before planning around a force buy.`,
+          ])
+    } else if (confidence.tier === 'emerging') {
+      s = isSelfScout
+        ? buildSegments([
+            'Emerging low-buy flag in this limited sample (',
+            { text: econSample, strong: true },
+            ') — your team fielded ',
+            { text: formatList(threatWeapons), strong: true },
+            ` on ${tierClause}; monitor across more matches so opponents cannot anticipate force buys.`,
+          ])
+        : buildSegments([
+            'Observed ',
+            { text: formatList(threatWeapons), strong: true },
+            ' pressure on ',
+            { text: tierClause, strong: true },
+            ' (',
+            { text: econSample, strong: true },
+            ') in this limited sample — monitor across more rounds before expecting it outside Full Buys.',
+          ])
+    } else {
+      s = isSelfScout
+        ? buildSegments([
+            `Consistent low-buy pattern across ${matchCount} matches — `,
+            { text: formatList(threatWeapons), strong: true },
+            ` appeared in ${tierClause} (`,
+            { text: econSample, strong: true },
+            '); vary force-buy weapon choices so opponents cannot anticipate the setup.',
+          ])
+        : buildSegments([
+            `Consistent non-Full-Buy threat across ${matchCount} matches — expect `,
+            { text: formatList(threatWeapons), strong: true },
+            ' pressure on ',
+            { text: tierClause, strong: true },
+            ' (',
+            { text: econSample, strong: true },
+            '), not solely on Full Buys.',
+          ])
+    }
 
     takeaways.push({
       id: 'economy-trigger',
@@ -632,35 +1070,78 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: lowEconRounds,
+      ...fields,
     })
   } else if (activeEconRows.length > 0) {
     const topTier = activeEconRows.slice().sort((a, b) => b.count - a.count)[0]
     const tierName = ECONOMY_TIER_LABELS[topTier.economyTier] || topTier.label || topTier.economyTier
+    const tierPlural = tierName === 'Bonus' ? 'Bonus rounds' : `${tierName}s`
     const tierWeapons = resolvedWeaponBreakdown
       .filter((w) => (w?.count || 0) > 0)
       .map((w) => w.label || SNIPER_WEAPON_LABELS[w.weapon] || w.weapon)
-    const weaponLabelPhrase = tierWeapons.length > 0 ? `the ${formatList(tierWeapons)}` : 'the sniper'
+    const weaponLabelPhrase = tierWeapons.length > 0 ? formatList(tierWeapons) : 'sniper'
     const hasSideTierTotal = (topTier.totalSideRounds || 0) > 0
+    const tierRounds = dedupeSortedRounds(topTier.rounds || [])
+    const econCount = hasSideTierTotal ? countUniqueRounds(tierRounds) : topTier.count
     const denominator = hasSideTierTotal ? topTier.totalSideRounds : totalRounds
-    const econSample = hasSideTierTotal
-      ? `${formatSample(topTier.count, topTier.totalSideRounds, `${tierName} round`)} (${topTier.buyRatePct}%)`
-      : formatSample(topTier.count, totalRounds, resolvedOpNoun)
+    const shortEconSample = hasSideTierTotal
+      ? formatSample(econCount, topTier.totalSideRounds, `${tierName} round`)
+      : formatSample(econCount, totalRounds, resolvedOpNoun)
+    const econSample = hasSideTierTotal ? `${shortEconSample} (${topTier.buyRatePct}%)` : shortEconSample
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      econCount,
+      denominator,
+      tierRounds,
+      fallbackMatchCount,
+      'rate',
+    )
 
-    const s = hasSideTierTotal
-      ? buildSegments([
-          'Highest sniper trigger is on ',
-          { text: tierName, strong: true },
-          ' rounds (',
-          { text: econSample, strong: true },
-          `) — break their economy to deny ${weaponLabelPhrase}.`,
-        ])
-      : buildSegments([
-          'Sniper buys stay locked to ',
-          { text: `${tierName}s`, strong: true },
-          ' (',
-          { text: econSample, strong: true },
-          `, ${resolvedKpis.buyRatePct}% half buy rate) — breaking economy denies ${weaponLabelPhrase}.`,
-        ])
+    let s
+    if (confidence.tier === 'observed_once' || confidence.tier === 'insufficient') {
+      s = isSelfScout
+        ? buildSegments([
+            `Observed once — your single sniper buy in this sample fell on a `,
+            { text: tierName, strong: true },
+            ' (',
+            { text: shortEconSample, strong: true },
+            '); keep tracking buy triggers as sample size grows.',
+          ])
+        : buildSegments([
+            `Observed once — the single sniper round in this sample came on a `,
+            { text: tierName, strong: true },
+            ' (',
+            { text: shortEconSample, strong: true },
+            '); too few rounds to link sniper buys to economy state.',
+          ])
+    } else if (confidence.tier === 'emerging') {
+      s = isSelfScout
+        ? buildSegments([
+            'Your observed sniper buys concentrated on ',
+            { text: tierPlural, strong: true },
+            ' (',
+            { text: shortEconSample, strong: true },
+            ') in this limited sample — track across more matches whether opponents can read your buy timing.',
+          ])
+        : buildSegments([
+            'Observed sniper buys in this sample leaned on ',
+            { text: tierPlural, strong: true },
+            ' (',
+            { text: shortEconSample, strong: true },
+            `) — limited evidence so far; monitor across more rounds whether eco pressure actually limits their ${weaponLabelPhrase} access.`,
+          ])
+    } else {
+      s = isSelfScout
+        ? buildSegments([
+            `Consistent ${tierName} tendency across ${matchCount} matches — `,
+            { text: econSample, strong: true },
+            ` of sniper buys came on ${tierPlural}; stagger investment timing so opponents cannot script your ${weaponLabelPhrase} rounds.`,
+          ])
+        : buildSegments([
+            `Consistent ${tierName} trigger — `,
+            { text: econSample, strong: true },
+            ` across ${matchCount} matches came on ${tierPlural}; contesting their economy is a repeatable way to reduce ${weaponLabelPhrase} rounds.`,
+          ])
+    }
 
     takeaways.push({
       id: 'economy-trigger',
@@ -668,12 +1149,11 @@ export function generateTakeaways({
       accentColor: '#38BDF8',
       sampleSize: denominator,
       isLowSample: denominator < SMALL_SAMPLE_SIZE,
-      evidenceLabel: hasSideTierTotal
-        ? formatSample(topTier.count, topTier.totalSideRounds, `${tierName} round`)
-        : econSample,
+      evidenceLabel: shortEconSample,
       segments: s.segments,
       text: s.text,
-      rounds: dedupeSortedRounds(topTier.rounds || []),
+      rounds: tierRounds,
+      ...fields,
     })
   }
 
@@ -685,11 +1165,59 @@ export function generateTakeaways({
 
   if (opDeaths >= 1 && opDeathLossPct >= 65) {
     const deathSample = formatSample(opDeathLosses, opDeaths, 'round')
-    const s = buildSegments([
-      'Eliminating the sniper breaks their round — they lost ',
-      { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
-      ' when their sniper died.',
-    ])
+    const lossRounds = opDeathRounds.filter((r) => Boolean(r?.opponentWonRound))
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      opDeathLosses,
+      opDeaths,
+      lossRounds.length > 0 ? lossRounds : opDeathRounds,
+      fallbackMatchCount,
+      'rate',
+    )
+
+    let s
+    if (confidence.tier === 'insufficient') {
+      s = buildSegments([
+        'Not observed in this sample (',
+        { text: deathSample, strong: true },
+        ') — too few sniper deaths to evaluate round outcome correlation.',
+      ])
+    } else if (confidence.tier === 'observed_once') {
+      s = isSelfScout
+        ? buildSegments([
+            'Observed once — your team dropped ',
+            { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+            ' after losing your sniper; review in VOD before treating it as a systemic issue.',
+          ])
+        : buildSegments([
+            'Observed once — they lost ',
+            { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+            ' after losing their sniper; inspect in VOD before treating sniper picks as a round win condition.',
+          ])
+    } else if (confidence.tier === 'emerging') {
+      s = isSelfScout
+        ? buildSegments([
+            'Early flag — your team dropped ',
+            { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+            ' after losing your sniper in this limited sample; review those rounds in VOD before treating it as a systemic flaw.',
+          ])
+        : buildSegments([
+            'Early correlation — they lost ',
+            { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+            ' when their sniper died in this limited sample; too few rounds to confirm causation, but worth pressuring early trades.',
+          ])
+    } else {
+      s = isSelfScout
+        ? buildSegments([
+            `Recurring round dependency — your team dropped `,
+            { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+            ` across ${matchCount} matches after losing your sniper; drill 4v5 mid-round resets and non-sniper trade protocols.`,
+          ])
+        : buildSegments([
+            'Strong recurring vulnerability — they lost ',
+            { text: `${deathSample} (${opDeathLossPct}%)`, strong: true },
+            ` across ${matchCount} matches when their sniper fell; isolating or trading the sniper is a high-leverage win condition.`,
+          ])
+    }
 
     takeaways.push({
       id: 'win-condition',
@@ -701,6 +1229,7 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: opDeathRounds,
+      ...fields,
     })
   } else if (resolvedSplit.length >= 2) {
     const p1 = resolvedSplit[0]
@@ -708,14 +1237,56 @@ export function generateTakeaways({
     const p1Pct = Math.round((p1.count / Math.max(1, p1.total)) * 100)
     const p2Pct = Math.round((p2.count / Math.max(1, p2.total)) * 100)
     const splitSample = `${resolvedSplit.length} snipers · ${totalRounds} ${pluralize(totalRounds, 'rd')}`
+    const { confidence, matchCount, fields } = buildConfidenceForMetric(
+      p1.count,
+      totalRounds,
+      dedupeSortedRounds(p1.rounds || []),
+      fallbackMatchCount,
+      'rate',
+    )
 
-    const s = buildSegments([
-      'Dual-sniper setup — prep for both ',
-      { text: `${p1.name} (${p1Pct}%)`, strong: true },
-      ' and ',
-      { text: `${p2.name} (${p2Pct}%)`, strong: true },
-      ' rather than tracking one player.',
-    ])
+    let s
+    if (confidence.tier === 'observed_once' || confidence.tier === 'insufficient') {
+      s = buildSegments([
+        'Observed once per player — ',
+        { text: `${p1.name} (${p1Pct}%)`, strong: true },
+        ' and ',
+        { text: `${p2.name} (${p2Pct}%)`, strong: true },
+        ` each took 1 sniper look across ${totalRounds} ${pluralize(totalRounds, 'rd')}; too early to infer a dual-sniper default.`,
+      ])
+    } else if (confidence.tier === 'emerging') {
+      s = isSelfScout
+        ? buildSegments([
+            'Early multi-sniper split in this limited sample across ',
+            { text: `${p1.name} (${p1Pct}%)`, strong: true },
+            ' and ',
+            { text: `${p2.name} (${p2Pct}%)`, strong: true },
+            '; coordinate shared defaults as sample grows.',
+          ])
+        : buildSegments([
+            'Split sniper looks in this limited sample — ',
+            { text: `${p1.name} (${p1Pct}%)`, strong: true },
+            ' and ',
+            { text: `${p2.name} (${p2Pct}%)`, strong: true },
+            ' both fielded snipers; track both players across additional rounds.',
+          ])
+    } else {
+      s = isSelfScout
+        ? buildSegments([
+            `Established dual-sniper split across ${matchCount} matches — `,
+            { text: `${p1.name} (${p1Pct}%)`, strong: true },
+            ' and ',
+            { text: `${p2.name} (${p2Pct}%)`, strong: true },
+            '; keep defaults flexible so opponents cannot key on one player.',
+          ])
+        : buildSegments([
+            `Established dual-sniper setup across ${matchCount} matches — prep for both `,
+            { text: `${p1.name} (${p1Pct}%)`, strong: true },
+            ' and ',
+            { text: `${p2.name} (${p2Pct}%)`, strong: true },
+            ' rather than tracking one player.',
+          ])
+    }
 
     takeaways.push({
       id: 'sniper-split',
@@ -727,6 +1298,7 @@ export function generateTakeaways({
       segments: s.segments,
       text: s.text,
       rounds: dedupeSortedRounds([...(p1.rounds || []), ...(p2.rounds || [])]),
+      ...fields,
     })
   }
 
@@ -740,46 +1312,147 @@ export function generateTakeaways({
   let angleAccent = '#F59E0B'
   let angleEvidence = `${totalRounds} ${pluralize(totalRounds, resolvedOpNoun)}`
   let angleRounds = rounds
-  let angleBuilt
+  let angleKey = 'mixed'
+  let angleCount = Math.max(aggAngle.count, pasAngle.count, offAngle.count)
 
   if (aggAngle.pct >= 50) {
-    const sample = formatSample(aggAngle.count, totalRounds, resolvedOpNoun)
+    angleKey = 'aggressive'
+    angleCount = aggAngle.count
     angleAccent = '#F87171'
-    angleEvidence = sample
+    angleEvidence = formatSample(aggAngle.count, totalRounds, resolvedOpNoun)
     angleRounds = aggAngle.rounds
-    angleBuilt = buildSegments([
-      'Aggressive forward profile — ',
-      { text: `${aggAngle.pct}% (${sample})`, strong: true },
-      ' are early forward peeks; open rounds with flash/smoke on main chokes to punish early lines instead of slow-defaulting.',
-    ])
   } else if (pasAngle.pct >= 50) {
-    const sample = formatSample(pasAngle.count, totalRounds, resolvedOpNoun)
+    angleKey = 'passive'
+    angleCount = pasAngle.count
     angleAccent = '#38BDF8'
-    angleEvidence = sample
+    angleEvidence = formatSample(pasAngle.count, totalRounds, resolvedOpNoun)
     angleRounds = pasAngle.rounds
-    angleBuilt = buildSegments([
-      'Passive pixel-hold profile — ',
-      { text: `${pasAngle.pct}% (${sample})`, strong: true },
-      ' are deep site or late holds; save recon drone, dart, or flash for late site hits rather than burning utility early.',
-    ])
   } else if (offAngle.pct >= 25) {
-    const sample = formatSample(offAngle.count, totalRounds, resolvedOpNoun)
+    angleKey = 'off_angle'
+    angleCount = offAngle.count
     angleAccent = '#F59E0B'
-    angleEvidence = sample
+    angleEvidence = formatSample(offAngle.count, totalRounds, resolvedOpNoun)
     angleRounds = offAngle.rounds
-    angleBuilt = buildSegments([
-      'Frequent off-angle trapper — ',
-      { text: `${offAngle.pct}% (${sample})`, strong: true },
-      ' are exposed cross-angles; clear non-default pockets with utility and swing in pairs to force trades.',
-    ])
+  }
+
+  const { confidence: angleConf, matchCount: angleMatches, fields: angleFields } =
+    buildConfidenceForMetric(
+      angleCount,
+      totalRounds,
+      dedupeSortedRounds(angleRounds),
+      fallbackMatchCount,
+      'rate',
+    )
+  const mixSummary = `${aggAngle.pct}% Aggressive · ${pasAngle.pct}% Passive · ${offAngle.pct}% Off-angle`
+
+  let angleBuilt
+  if (angleConf.tier === 'observed_once' || angleConf.tier === 'insufficient') {
+    const labelMap = {
+      aggressive: 'an early forward look',
+      passive: 'a deep or late hold',
+      off_angle: 'an exposed off-angle',
+      mixed: 'varied angle depths',
+    }
+    angleBuilt = isSelfScout
+      ? buildSegments([
+          'Observed once — angle sample (',
+          { text: mixSummary, strong: true },
+          ') has at most 1 round per look; check VODs before treating this as a habit.',
+        ])
+      : buildSegments([
+          'Single-round angle note — ',
+          { text: `${angleEvidence}`, strong: true },
+          ` appeared as ${labelMap[angleKey]} (${mixSummary}); check VODs before locking utility timing.`,
+        ])
+  } else if (angleConf.tier === 'emerging') {
+    if (angleKey === 'aggressive') {
+      angleBuilt = isSelfScout
+        ? buildSegments([
+            'Early forward-peek skew in this limited sample (',
+            { text: `${aggAngle.pct}% · ${angleEvidence}`, strong: true },
+            ') — monitor over more rounds and consider mixing passive holds if opponents pre-flash chokes.',
+          ])
+        : buildSegments([
+            'Early forward-peek skew in this limited sample — ',
+            { text: `${aggAngle.pct}% (${angleEvidence})`, strong: true },
+            ' came from early forward peeks; test opening flash or smoke on main chokes while monitoring whether the aggression repeats.',
+          ])
+    } else if (angleKey === 'passive') {
+      angleBuilt = isSelfScout
+        ? buildSegments([
+            'Observed holds leaned deep or late in this limited sample (',
+            { text: `${pasAngle.pct}% · ${angleEvidence}`, strong: true },
+            ') — track across more rounds so opponents cannot hold all recon utility exclusively for late hits.',
+          ])
+        : buildSegments([
+            'Deep or late holds skewed high in this limited sample — ',
+            { text: `${pasAngle.pct}% (${angleEvidence})`, strong: true },
+            ' avoided early forward contests; worth keeping recon or flash for late site hits, though more rounds are needed to call it a fixed style.',
+          ])
+    } else if (angleKey === 'off_angle') {
+      angleBuilt = isSelfScout
+        ? buildSegments([
+            'Off-angle looks appeared in ',
+            { text: `${offAngle.pct}% (${angleEvidence})`, strong: true },
+            ' of this limited sample; vary setups between rounds so opponents cannot pre-clear the same pocket.',
+          ])
+        : buildSegments([
+            'Off-angle setups appeared in ',
+            { text: `${offAngle.pct}% (${angleEvidence})`, strong: true },
+            ' of this limited sample — clear non-default pockets in pairs while monitoring if this repeats across matches.',
+          ])
+    } else {
+      angleBuilt = buildSegments([
+        'Mixed angles in this limited sample (',
+        { text: mixSummary, strong: true },
+        isSelfScout
+          ? ') — monitor across more matches whether opponents begin reading any specific depth.'
+          : ') — keep testing layered utility until a clearer tendency emerges over more rounds.',
+      ])
+    }
+  } else if (angleKey === 'aggressive') {
+    angleBuilt = isSelfScout
+      ? buildSegments([
+          `Established forward-peek habit across ${angleMatches} matches — `,
+          { text: `${aggAngle.pct}% (${angleEvidence})`, strong: true },
+          ' are early forward looks; mix in deeper holds so opponents cannot script barrier-drop utility.',
+        ])
+      : buildSegments([
+          `Established aggressive profile across ${angleMatches} matches — `,
+          { text: `${aggAngle.pct}% (${angleEvidence})`, strong: true },
+          ' come from early forward peeks; open rounds with flash or smoke on main chokes rather than slow-defaulting.',
+        ])
+  } else if (angleKey === 'passive') {
+    angleBuilt = isSelfScout
+      ? buildSegments([
+          `Established deep-hold habit across ${angleMatches} matches — `,
+          { text: `${pasAngle.pct}% (${angleEvidence})`, strong: true },
+          ' play deep site or late holds; mix in occasional early peeks so opponents cannot save all recon for late hits.',
+        ])
+      : buildSegments([
+          `Established passive hold profile across ${angleMatches} matches — `,
+          { text: `${pasAngle.pct}% (${angleEvidence})`, strong: true },
+          ' play deep site or late holds; preserve recon drone, dart, or flash for late site hits rather than spending utility early.',
+        ])
+  } else if (angleKey === 'off_angle') {
+    angleBuilt = isSelfScout
+      ? buildSegments([
+          `Established off-angle pattern across ${angleMatches} matches — `,
+          { text: `${offAngle.pct}% (${angleEvidence})`, strong: true },
+          ' use cross-angles; rotate pockets across rounds to prevent pre-clearing.',
+        ])
+      : buildSegments([
+          `Established off-angle tendency across ${angleMatches} matches — `,
+          { text: `${offAngle.pct}% (${angleEvidence})`, strong: true },
+          ' are exposed cross-angles; clear non-default pockets with utility and swing in pairs.',
+        ])
   } else {
     angleBuilt = buildSegments([
-      'Mixed angle profile (',
-      {
-        text: `${aggAngle.pct}% Aggressive · ${pasAngle.pct}% Passive · ${offAngle.pct}% Off-angle`,
-        strong: true,
-      },
-      ') — vary default timing so they cannot script early peeks or late pixel holds.',
+      `Balanced angle mix across ${angleMatches} matches (`,
+      { text: mixSummary, strong: true },
+      isSelfScout
+        ? ') — varied depths make timing harder for opponents to script.'
+        : ') — vary default utility timing across rounds since no single depth dominates.',
     ])
   }
 
@@ -793,6 +1466,7 @@ export function generateTakeaways({
     segments: angleBuilt.segments,
     text: angleBuilt.text,
     rounds: dedupeSortedRounds(angleRounds),
+    ...angleFields,
   })
 
   const impactById = {
@@ -807,28 +1481,6 @@ export function generateTakeaways({
   }
 
   return takeaways
-    .map((takeaway) => {
-      if (takeaway.confidenceTier) return takeaway
-      const supportingRounds = Array.isArray(takeaway.rounds) ? takeaway.rounds : []
-      const matchCount = countSupportingMatches(
-        supportingRounds,
-        scopedData?.meta?.matchCount || 1,
-      )
-      const confidence = assessStatisticalConfidence({
-        count: supportingRounds.length,
-        total: totalRounds,
-        matchCount,
-      })
-      return {
-        ...takeaway,
-        ...toConfidenceFields(confidence),
-        confidenceSample: {
-          count: supportingRounds.length,
-          total: totalRounds,
-          matchCount,
-        },
-      }
-    })
     .sort((a, b) => {
       const tierDifference =
         (confidenceRank[b.confidenceTier] || 0) - (confidenceRank[a.confidenceTier] || 0)
@@ -852,8 +1504,10 @@ export function formatTakeawaysMarkdown({
   sideLabel = '',
   totalRounds = 0,
   opNoun = 'sniper round',
+  scoutMode = 'opponent',
 } = {}) {
   if (!Array.isArray(takeaways) || takeaways.length === 0) return ''
+  const isSelfScout = String(scoutMode).trim().toLowerCase() === 'self'
 
   const seriesPart = matchCount > 1 ? `${matchCount}-Match Series` : null
   const scopeHeader = [
@@ -863,20 +1517,44 @@ export function formatTakeawaysMarkdown({
   ]
     .filter(Boolean)
     .join(' · ')
-  const lines = [
-    `**${scopeHeader || 'Parallax'} · Coaching Takeaways** (${totalRounds} ${pluralize(
-      totalRounds,
-      opNoun,
-    )})`,
-  ]
+  const primaryTakeaways = takeaways.filter((item) => !item.isWatchlist)
+  const watchlistTakeaways = takeaways.filter((item) => item.isWatchlist)
+  const title = isSelfScout
+    ? `**Self-Scout Report — ${opponentName || 'Your Team'}**`
+    : `**${scopeHeader || 'Parallax'} · Coaching Takeaways** (${totalRounds} ${pluralize(
+        totalRounds,
+        opNoun,
+      )})`
+  const lines = [title, '', `### ${isSelfScout ? 'Self-Scout Action Plan' : 'Coaching Takeaways'}`]
 
-  takeaways.forEach((item) => {
+  primaryTakeaways.forEach((item) => {
     const proof =
       Array.isArray(item.rounds) && item.rounds.length > 0
         ? ` (${item.rounds.map((r) => `R${r.roundNumber}`).join(' · ')})`
         : ''
-    lines.push(`- **${item.category} (${item.evidenceLabel}):** ${item.text}${proof}`)
+    const ci = item.ci95 ? ` · 95% CI ${item.ci95.lowerPct}–${item.ci95.upperPct}%` : ''
+    lines.push(`- **${item.category} (${item.evidenceLabel}${isSelfScout ? ci : ''}):** ${item.text}${proof}`)
   })
+
+  if (isSelfScout && watchlistTakeaways.length > 0) {
+    lines.push('', '### Observed once — investigate further')
+    watchlistTakeaways.forEach((item) => {
+      const proof =
+        Array.isArray(item.rounds) && item.rounds.length > 0
+          ? ` (${item.rounds.map((r) => `R${r.roundNumber}`).join(' · ')})`
+          : ''
+      const ci = item.ci95 ? ` · 95% CI ${item.ci95.lowerPct}–${item.ci95.upperPct}%` : ''
+      lines.push(`- **${item.category} (${item.evidenceLabel}${ci}):** ${item.text}${proof}`)
+    })
+  } else if (!isSelfScout) {
+    watchlistTakeaways.forEach((item) => {
+      const proof =
+        Array.isArray(item.rounds) && item.rounds.length > 0
+          ? ` (${item.rounds.map((r) => `R${r.roundNumber}`).join(' · ')})`
+          : ''
+      lines.push(`- **${item.category} (${item.evidenceLabel}):** ${item.text}${proof}`)
+    })
+  }
 
   return lines.join('\n')
 }

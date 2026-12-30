@@ -169,6 +169,15 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
             </p>
           </section>
 
+          <section className="pb-2.5 border-b border-[#3D4945]/50 text-xs sm:text-sm text-[#A5B7C8] leading-relaxed">
+            <h3 className="text-xs font-semibold tracking-wide text-white">Self-Scout Mode</h3>
+            <p>
+              Toggle any loaded match into Self-Scout to turn opponent tendencies into an internal
+              practice audit. The Cloud9 · Pearl aggregate is not included; use a local GRID match
+              for Cloud9-specific stats.
+            </p>
+          </section>
+
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
             <div className="lg:col-span-6 flex flex-col justify-between gap-3">
               <div className="flex flex-col gap-1.5">
@@ -273,10 +282,12 @@ export default function FileGuideModal({ isOpen, onClose, onLoadSample }) {
               </h4>
               <p className="text-xs text-[#9FB2C5] leading-snug tabular-nums">
                 Raw GRID feeds are never bundled or uploaded; imports run 100% client-side (or via{' '}
-                <span className="text-[#CBD5E1] font-medium">parser/parse_grid.py</span> pointing to{' '}
-                <span className="text-[#CBD5E1] font-medium">STL_DATA_DIR</span>). Built-in{' '}
-                <span className="text-[#CBD5E1] font-medium">MIBR · Pearl</span> ships aggregate stats only;{' '}
-                <span className="text-[#CBD5E1] font-medium">Team Vesper</span> provides synthetic replay.
+                <span className="text-[#CBD5E1] font-medium">parser/parse_grid.py</span> with{' '}
+                <span className="text-[#CBD5E1] font-medium">STL_DATA_DIR</span>).{' '}
+                <span className="text-[#CBD5E1] font-medium">MIBR</span> &amp;{' '}
+                <span className="text-[#CBD5E1] font-medium">Cloud9</span> VCT case studies ship aggregate stats only;{' '}
+                <span className="text-[#CBD5E1] font-medium">Self-Scout Demo</span> &amp;{' '}
+                <span className="text-[#CBD5E1] font-medium">Team Vesper</span> provide synthetic replay.
               </p>
             </div>
           </section>

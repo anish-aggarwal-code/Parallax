@@ -1,6 +1,8 @@
 import { clampToPlayableFloor, isPointInSafeFloor } from './mapFloorGeometry.js'
+import cloud9SelfScoutAggregate from './cloud9SelfScoutAggregate.json' with { type: 'json' }
 import mibrAggregateCaseStudy from './mibrAggregateCaseStudy.json' with { type: 'json' }
 import sampleMatch from './sampleMatch.json' with { type: 'json' }
+import syntheticSelfScoutDemo from './syntheticSelfScoutDemo.json' with { type: 'json' }
 import { buildRoundAngleClassification } from '../utils/angleClassifier.js'
 import { canonicalizeAgentName } from '../utils/agentUtilityMap.js'
 import { resolveRoundCounterPlay } from '../utils/counterPlayEngine.js'
@@ -550,6 +552,13 @@ export function normalizeMatchProfile(data) {
       delete normalizedMeta.counterTeamAgents
     }
   }
+  if (normalizedMeta && isPlainObject(normalizedMeta.teamPerspectives)) {
+    normalizedMeta.teamPerspectives = Object.fromEntries(
+      Object.entries(normalizedMeta.teamPerspectives)
+        .filter(([, profile]) => isPlainObject(profile))
+        .map(([teamName, profile]) => [teamName, normalizeMatchProfile(profile)]),
+    )
+  }
   const sniperAgentMap = {}
   const sniperMetaMap = {}
   if (Array.isArray(data.snipers)) {
@@ -615,6 +624,7 @@ export function normalizeMatchProfile(data) {
           matchData: { meta: normalizedMeta },
           sniperMap: sniperMetaMap,
           counterTeamAgents: mapCounterAgents,
+          scoutMode: normalizedMeta?.scoutMode || 'opponent',
         })
         return {
           ...enrichedRound,
@@ -980,6 +990,24 @@ export function getSampleMatchPayload() {
   }
 }
 
+function buildAggregateCounterAgentsMap(cloned) {
+  const mapAgents = {}
+  const entries = Object.entries(cloned?.mapAggregates || {})
+  for (const [name, slice] of entries) {
+    if (Array.isArray(slice?.counterTeamAgents) && slice.counterTeamAgents.length > 0) {
+      mapAgents[name] = slice.counterTeamAgents
+    }
+  }
+  if (
+    Object.keys(mapAgents).length === 0 &&
+    Array.isArray(cloned?.counterTeamAgents) &&
+    cloned.counterTeamAgents.length > 0
+  ) {
+    mapAgents[cloned.mapName || 'Pearl'] = cloned.counterTeamAgents
+  }
+  return mapAgents
+}
+
 /**
  * Return the built-in strictly aggregate real VCT MIBR case study payload (zero raw GRID telemetry).
  */
@@ -998,13 +1026,65 @@ export function getMibrAggregatePayload() {
         matchLabel: cloned.tournament || 'VCT Americas (GRID Match)',
         isSynthetic: false,
         isAggregateCaseStudy: true,
-        maps: [cloned.mapName || 'Pearl'],
-        counterTeamAgents:
-          Array.isArray(cloned.counterTeamAgents) && cloned.counterTeamAgents.length > 0
-            ? { [cloned.mapName || 'Pearl']: cloned.counterTeamAgents }
-            : {},
+        maps: Array.isArray(cloned.mapsIncluded) && cloned.mapsIncluded.length > 0
+          ? cloned.mapsIncluded
+          : [cloned.mapName || 'Pearl'],
+        matchCount: cloned.matchCount || 1,
+        seriesCount: cloned.seriesCount || null,
+        counterTeamAgents: buildAggregateCounterAgentsMap(cloned),
       },
     },
+  }
+}
+
+/**
+ * Return the bundled aggregate-only Cloud9 VCT self-scout payload when it contains sniper rounds.
+ */
+export function getCloud9SelfScoutPayload() {
+  const aggregate = cloud9SelfScoutAggregate?.default || cloud9SelfScoutAggregate
+  if (!aggregate || aggregate.dataMode !== 'aggregate_vct_case_study') return null
+  const allMaps = aggregate.mapAggregates || {}
+  const hasRounds = Object.values(allMaps).some((slice) =>
+    ['Attack', 'Defense'].some((side) => (slice?.sides?.[side]?.sampleSummary?.totalSniperRounds || 0) > 0),
+  )
+  if (!hasRounds) return null
+  const cloned = structuredClone(aggregate)
+  return {
+    filename: 'cloud9SelfScoutAggregate.json',
+    isSample: true,
+    isAggregateCaseStudy: true,
+    importedAt: new Date().toISOString(),
+    data: {
+      ...cloned,
+      meta: {
+        teamName: cloned.teamName || 'Cloud9',
+        opponentTeam: cloned.teamName || 'Cloud9',
+        vsTeam: cloned.opponentName || 'MIBR',
+        matchLabel: cloned.tournament || 'VCT Americas (GRID Match)',
+        isSynthetic: false,
+        isAggregateCaseStudy: true,
+        scoutMode: 'self',
+        maps: Array.isArray(cloned.mapsIncluded) && cloned.mapsIncluded.length > 0
+          ? cloned.mapsIncluded
+          : [cloned.mapName || 'Pearl'],
+        matchCount: cloned.matchCount || 1,
+        seriesCount: cloned.seriesCount || null,
+        counterTeamAgents: buildAggregateCounterAgentsMap(cloned),
+      },
+    },
+  }
+}
+
+/**
+ * Return the built-in 2-match synthetic self-scout demo payload.
+ */
+export function getSyntheticSelfScoutDemoPayload() {
+  return {
+    filename: 'parallax-self-scout-demo.json',
+    isSample: true,
+    isSyntheticSelfDemo: true,
+    importedAt: new Date().toISOString(),
+    data: normalizeMatchProfile(structuredClone(syntheticSelfScoutDemo)),
   }
 }
 

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, Download, ImageDown, Loader2, X } from 'lucide-react'
-import { isAggregateCaseStudyData, resolveAggregateDefaultSide } from '../utils/aggregateCaseStudyAdapter'
+import {
+  formatAggregateBreadth,
+  isAggregateCaseStudyData,
+  resolveAggregateDefaultSide,
+} from '../utils/aggregateCaseStudyAdapter'
 import {
   buildBriefFilename,
   buildFullSeriesFilename,
@@ -80,8 +84,26 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
   const sniperMap = exportParams?.sniperMap ?? EMPTY_FILTERS
 
   const opponentTeam = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const isSelfScout = matchData?.meta?.scoutMode === 'self'
+  const scoutedTeamName = isSelfScout
+    ? matchData?.meta?.teamName || matchData?.teamName || opponentTeam
+    : opponentTeam
   const matchCount = getMatchCount(matchData)
+  const selectedAggregateSlice = isAggregate && typeof filters.map === 'string'
+    ? Object.entries(matchData?.mapAggregates || {}).find(
+        ([mapName]) => mapName.toLowerCase() === filters.map.toLowerCase(),
+      )?.[1]
+    : null
+  const aggregateMatchCount = selectedAggregateSlice?.matchCount || matchCount
+  const aggregateSeriesCount =
+    selectedAggregateSlice?.seriesCount || matchData?.seriesCount || matchData?.meta?.seriesCount || null
+  const aggregateBreadth = formatAggregateBreadth(
+    aggregateMatchCount,
+    aggregateSeriesCount,
+    selectedAggregateSlice?.aggregateBreadth || (!selectedAggregateSlice ? matchData?.aggregateBreadth : null),
+  )
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
+  const isSyntheticSelfDemo = Boolean(matchData?.meta?.isSyntheticSelfDemo)
   const mapLabel = formatScopeLabel(filters.map, 'All Maps')
   const sideNorm = String(filters.side || (isAggregate ? resolveAggregateDefaultSide(matchData) : 'all')).trim().toLowerCase()
   const sideLabel =
@@ -376,10 +398,11 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
         >
           {isFullSeries ? (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <span className="font-bold text-[#D3E4F8]">{opponentTeam}</span>
+              <span className="font-bold text-[#D3E4F8]">{scoutedTeamName}</span>
+              {isSelfScout && <span className="text-[10px] tracking-wider uppercase text-[#A7DCCD]">Self-Scout</span>}
               <span className="text-[#5C7084]">·</span>
               <span className="text-[#6FE6C8] font-medium">
-                {matchCount > 1 ? `${matchCount}-Match Series` : 'Full Series'}
+                {isAggregate ? aggregateBreadth : matchCount > 1 ? `${matchCount}-Match Series` : 'Full Series'}
               </span>
               <span className="text-[#5C7084]">·</span>
               <span className="text-[#BCCAC4]">All Snipers</span>
@@ -388,11 +411,14 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <span className="font-bold text-[#D3E4F8]">{opponentTeam}</span>
-              {matchCount > 1 && (
+              <span className="font-bold text-[#D3E4F8]">{scoutedTeamName}</span>
+              {isSelfScout && <span className="text-[10px] tracking-wider uppercase text-[#A7DCCD]">Self-Scout</span>}
+              {(isAggregate || matchCount > 1) && (
                 <>
                   <span className="text-[#5C7084]">·</span>
-                  <span className="text-[#6FE6C8] font-medium">{matchCount}-Match Series</span>
+                  <span className="text-[#6FE6C8] font-medium">
+                    {isAggregate ? aggregateBreadth : `${matchCount}-Match Series`}
+                  </span>
                 </>
               )}
               <span className="text-[#5C7084]">·</span>
@@ -437,6 +463,10 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
             {isAggregate ? (
               <span className="px-2 py-0.5 rounded-sm bg-[#006B58]/25 border border-[#6FE6C8]/40 text-[11px] font-semibold tracking-wider text-[#6FE6C8] uppercase whitespace-nowrap">
                 VCT Aggregate
+              </span>
+            ) : isSyntheticSelfDemo ? (
+              <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/50 border border-[#A0CAFF]/35 text-[11px] font-semibold tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
+                Synthetic Demo · Self-Scout
               </span>
             ) : isSynthetic ? (
               <span className="px-2 py-0.5 rounded-sm bg-[#0E497B]/50 border border-[#A0CAFF]/35 text-[11px] font-semibold tracking-wider text-[#A0CAFF] uppercase whitespace-nowrap">
@@ -557,7 +587,7 @@ export default function ExportBriefModal({ isOpen, onClose, exportParams, onInsp
                 ) : currentPngUrl ? (
                   <img
                     src={currentPngUrl}
-                    alt={`${opponentTeam} ${mapLabel} ${sideLabel} scouting brief card`}
+                    alt={`${scoutedTeamName} ${mapLabel} ${sideLabel} scouting brief card`}
                     className="max-h-[50vh] w-full object-contain mx-auto rounded-sm border border-white/10 shadow-2xl"
                   />
                 ) : null}

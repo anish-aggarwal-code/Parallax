@@ -1734,7 +1734,62 @@ def _counter_plan(
     return counter_plan
 
 
-def parse_match(
+def _clean_team_label(name: str) -> str:
+    """Strip broadcast numeric tags such as '(1)' while keeping distinct team names like 'Cloud9 GC'."""
+    return re.sub(r"\s*\(\d+\)\s*$", "", str(name or "").strip())
+
+
+def _resolve_team_id(team_ids: dict[str, str], team_name: str) -> str | None:
+    exact = team_ids.get(team_name.casefold())
+    if exact is not None:
+        return exact
+    cleaned_query = _clean_team_label(team_name).casefold()
+    for team_key, team_id in team_ids.items():
+        if _clean_team_label(team_key).casefold() == cleaned_query:
+            return team_id
+    return None
+
+
+def _summarize_snipers(
+    rows: list[dict[str, Any]],
+    sniper_metadata: dict[str, dict[str, str]],
+    total_team_rounds: int,
+) -> list[dict[str, Any]]:
+    sniper_rounds: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        sniper_rounds[row["sniperId"]].append(row)
+    snipers = []
+    for player_id, player_rows in sorted(sniper_rounds.items()):
+        deaths = [row for row in player_rows if row["outcome"] == "death"]
+        snipers.append(
+            {
+                "playerId": player_id,
+                "name": sniper_metadata[player_id]["name"],
+                "agent": sniper_metadata[player_id]["agent"],
+                "opRounds": len(player_rows),
+                "buyRatePct": round(len(player_rows) * 100 / total_team_rounds, 1)
+                if total_team_rounds
+                else 0,
+                "openingWinPct": round(
+                    sum(row["outcome"] in ("kill", "trade") for row in player_rows)
+                    * 100
+                    / len(player_rows),
+                    1,
+                ),
+                "avgKillsPerOpRound": round(
+                    sum(row["killsInRound"] for row in player_rows) / len(player_rows), 2
+                ),
+                "opDeathRoundLossPct": round(
+                    sum(row["opponentWonRound"] for row in deaths) * 100 / len(deaths), 1
+                )
+                if deaths
+                else 0,
+            }
+        )
+    return snipers
+
+
+def _parse_series_stream(
     input_path: str | Path,
     team_name: str,
     abilities_path: str | Path | None = None,
@@ -1747,6 +1802,7 @@ def parse_match(
     active_rounds: dict[str, int] = {}
     tournament_name = "GRID Match"
     match_date: str | None = None
+    series_id: str | None = None
     team_ids: dict[str, str] = {}
     selected_team_id: str | None = None
     selected_team_name = team_name
@@ -1756,6 +1812,8 @@ def parse_match(
             if not line.strip():
                 continue
             envelope = json.loads(line)
+            if series_id is None and envelope.get("seriesId") is not None:
+                series_id = str(envelope["seriesId"]).strip() or None
             at = envelope.get("occurredAt")
             if match_date is None and at:
                 match_date = str(at)[:10]
@@ -1766,6 +1824,8 @@ def parse_match(
                 actor_state = actor.get("state") or {}
                 target_state = target.get("state") or {}
                 series_state = event.get("seriesState") or {}
+                if series_id is None and isinstance(series_state, dict) and series_state.get("id") is not None:
+                    series_id = str(series_state["id"]).strip() or None
 
                 if event_type == "tournament-started-series":
                     tournament_name = (
@@ -1864,12 +1924,10 @@ def parse_match(
                         if name and team_id:
                             team_ids[str(name).casefold()] = team_id
 
-    for team_key, team_id in team_ids.items():
-        if team_key == team_name.casefold():
-            selected_team_id = team_id
+    selected_team_id = _resolve_team_id(team_ids, team_name)
     if selected_team_id is None:
         raise ValueError(f"Team {team_name!r} was not found in the GRID series")
-    # Prefer the broadcast casing for the team selected by --team.
+
     for game in games.values():
         for round_data in game["rounds"].values():
             for team in round_data["teams"].values():
@@ -1877,11 +1935,12 @@ def parse_match(
                     selected_team_name = team["name"]
                     break
 
-    maps = []
-    match_rounds: list[tuple[dict[str, Any], str]] = []
-    map_round_totals: dict[str, dict[str, int]] = {}
-    rounds_by_economy_tier: dict[str, dict[str, dict[str, int]]] = {}
-    counter_team_agents: dict[str, list[str]] = {}
+    if series_id is None:
+        match = re.search(r"events_(\d+)", Path(input_path).name)
+        if match:
+            series_id = match.group(1)
+
+    game_entries: list[dict[str, Any]] = []
     for game in games.values():
         raw_map = game.get("map")
         if not raw_map:
@@ -1893,15 +1952,18 @@ def parse_match(
         game_rounds = game["rounds"]
         if not game_rounds:
             continue
-        if map_name not in maps:
-            maps.append(map_name)
-            map_round_totals[map_name] = {"attack": 0, "defense": 0}
-            rounds_by_economy_tier[map_name] = {
-                "attack": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
-                "defense": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
-            }
-            counter_team_agents[map_name] = []
+
+        totals = {"attack": 0, "defense": 0}
+        tiers = {
+            "attack": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
+            "defense": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
+        }
+        counter_agents: list[str] = []
+        sniper_metadata: dict[str, dict[str, str]] = {}
+        game_round_rows: list[dict[str, Any]] = []
+        game_opposing_teams: list[str] = []
         half_wins: dict[int, list[bool]] = {1: [], 2: []}
+
         for number in sorted(game_rounds):
             round_data = game_rounds[number]
             round_data["map"] = map_name
@@ -1923,10 +1985,9 @@ def parse_match(
             )
             half_index = 1 if number <= 12 else 2
             prior_wins = half_wins.get(half_index, [])
-            won_prior_two_in_half = (
+            round_data["won_prior_two_in_half"] = (
                 len(prior_wins) >= 2 and prior_wins[-1] and prior_wins[-2]
             )
-            round_data["won_prior_two_in_half"] = won_prior_two_in_half
 
             team_players = [
                 player
@@ -1967,7 +2028,7 @@ def parse_match(
             round_economy_tier = classify_economy_tier(
                 team_avg_loadout=team_avg,
                 round_number=number,
-                won_prior_two_in_half=won_prior_two_in_half,
+                won_prior_two_in_half=round_data["won_prior_two_in_half"],
                 explicit_tag=round_data.get("explicit_economy_tier")
                 or (selected_team or {}).get("explicit_economy_tier"),
                 sniper_weapon=primary_sniper,
@@ -1980,82 +2041,161 @@ def parse_match(
                     round_data.get("winner_team_id") == selected_team_id
                 )
 
+            for team in round_data["teams"].values():
+                if team.get("id") != selected_team_id and team.get("name"):
+                    if team["name"] not in game_opposing_teams:
+                        game_opposing_teams.append(team["name"])
+
             for player in round_data["players"].values():
                 if player.get("team_id") == selected_team_id:
                     continue
                 opp_agent = _canonical_agent(player.get("agent"))
-                if opp_agent and opp_agent not in counter_team_agents[map_name]:
-                    counter_team_agents[map_name].append(opp_agent)
+                if opp_agent and opp_agent not in counter_agents:
+                    counter_agents.append(opp_agent)
 
             side = (selected_team or {}).get("side")
             if side in ("attacker", "defender"):
                 side_key = "attack" if side == "attacker" else "defense"
-                map_round_totals[map_name][side_key] += 1
-                rounds_by_economy_tier[map_name][side_key][round_economy_tier] += 1
-            match_rounds.append((round_data, map_name))
+                totals[side_key] += 1
+                tiers[side_key][round_economy_tier] += 1
 
-    if not maps:
-        raise ValueError("No valid map rounds were found in this GRID feed")
-
-    output_rounds = []
-    for round_data, _ in match_rounds:
-        if not round_data.get("map"):
-            continue
-        for player_id in sorted(round_data["op_users"]):
-            player = round_data["players"].get(player_id)
-            if not player or player.get("team_id") != selected_team_id:
-                continue
-            if not player.get("side"):
-                continue
-            output_rounds.append(
-                _build_round_row(round_data, player_id, selected_team_id, maps_data)
-            )
-
-    if not output_rounds:
-        raise ValueError(f"No post-freezetime Sniper rounds found for {team_name!r}")
-
-    sniper_rounds: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    sniper_metadata: dict[str, dict[str, str]] = {}
-    for round_data, _ in match_rounds:
-        for player_id in round_data["op_users"]:
-            player = round_data["players"].get(player_id)
-            if player and player.get("team_id") == selected_team_id:
+            for player_id in sorted(round_data["op_users"]):
+                player = round_data["players"].get(player_id)
+                if not player or player.get("team_id") != selected_team_id:
+                    continue
                 sniper_metadata[player_id] = _sniper_metadata(player_id, player)
-    for row in output_rounds:
-        sniper_rounds[row["sniperId"]].append(row)
-    total_team_rounds = sum(map_round_totals[name][side] for name in maps for side in ("attack", "defense"))
-    snipers = []
-    for player_id, rows in sorted(sniper_rounds.items()):
-        deaths = [row for row in rows if row["outcome"] == "death"]
-        snipers.append(
-            {
-                "playerId": player_id,
-                "name": sniper_metadata[player_id]["name"],
-                "agent": sniper_metadata[player_id]["agent"],
-                "opRounds": len(rows),
-                "buyRatePct": round(len(rows) * 100 / total_team_rounds, 1)
-                if total_team_rounds
-                else 0,
-                "openingWinPct": round(
-                    sum(row["outcome"] in ("kill", "trade") for row in rows)
-                    * 100
-                    / len(rows),
-                    1,
-                ),
-                "avgKillsPerOpRound": round(
-                    sum(row["killsInRound"] for row in rows) / len(rows), 2
-                ),
-                "opDeathRoundLossPct": round(
-                    sum(row["opponentWonRound"] for row in deaths) * 100 / len(deaths), 1
+                if not player.get("side"):
+                    continue
+                game_round_rows.append(
+                    _build_round_row(round_data, player_id, selected_team_id, maps_data)
                 )
-                if deaths
-                else 0,
+
+        game_entries.append(
+            {
+                "game_id": game.get("id"),
+                "map_number": len(game_entries) + 1,
+                "map_name": map_name,
+                "totals": totals,
+                "tiers": tiers,
+                "counter_agents": counter_agents,
+                "sniper_metadata": sniper_metadata,
+                "rounds": game_round_rows,
+                "opposing_teams": sorted(game_opposing_teams),
             }
         )
 
+    if not game_entries:
+        raise ValueError("No valid map rounds were found in this GRID feed")
+
     return {
+        "series_id": series_id,
+        "tournament_name": tournament_name,
+        "match_date": match_date,
+        "selected_team_name": selected_team_name,
+        "maps_data": maps_data,
+        "game_entries": game_entries,
+    }
+
+
+def parse_match_games(
+    input_path: str | Path,
+    team_name: str,
+    abilities_path: str | Path | None = None,
+    maps_data: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
+    """Return one standalone Parallax profile per valid map-game inside a GRID series."""
+    parsed = _parse_series_stream(input_path, team_name, abilities_path, maps_data)
+    series_id = parsed["series_id"]
+    match_label = f"{parsed['tournament_name']} · {parsed['match_date'] or 'Date unavailable'}"
+    team_label = parsed["selected_team_name"]
+    profiles: list[dict[str, Any]] = []
+    for entry in parsed["game_entries"]:
+        map_name = entry["map_name"]
+        total_team_rounds = entry["totals"]["attack"] + entry["totals"]["defense"]
+        rows = entry["rounds"]
+        profiles.append(
+            {
+                "meta": {
+                    "opponentTeam": team_label,
+                    "teamName": team_label,
+                    "opposingTeam": entry["opposing_teams"][0] if entry["opposing_teams"] else None,
+                    "seriesId": series_id,
+                    "mapNumber": entry["map_number"],
+                    "gameId": entry["game_id"],
+                    "matchId": (
+                        f"series:{series_id}:map:{entry['map_number']}"
+                        if series_id
+                        else f"game:{entry['game_id'] or entry['map_number']}"
+                    ),
+                    "matchCount": 1,
+                    "matchLabel": match_label,
+                    "isSynthetic": False,
+                    "maps": [map_name],
+                    "mapRoundTotals": {map_name: entry["totals"]},
+                    "roundsByEconomyTier": {map_name: entry["tiers"]},
+                    "counterTeamAgents": {map_name: entry["counter_agents"]},
+                },
+                "snipers": _summarize_snipers(rows, entry["sniper_metadata"], total_team_rounds),
+                "rounds": rows,
+                "counterPlan": _counter_plan([map_name], rows),
+            }
+        )
+    return profiles
+
+
+def parse_match(
+    input_path: str | Path,
+    team_name: str,
+    abilities_path: str | Path | None = None,
+    maps_data: dict[str, Any] | None = None,
+    *,
+    _include_team_perspectives: bool = True,
+) -> dict[str, Any]:
+    parsed = _parse_series_stream(input_path, team_name, abilities_path, maps_data)
+    maps_data = parsed["maps_data"]
+    tournament_name = parsed["tournament_name"]
+    match_date = parsed["match_date"]
+    selected_team_name = parsed["selected_team_name"]
+    maps: list[str] = []
+    map_round_totals: dict[str, dict[str, int]] = {}
+    rounds_by_economy_tier: dict[str, dict[str, dict[str, int]]] = {}
+    counter_team_agents: dict[str, list[str]] = {}
+    sniper_metadata: dict[str, dict[str, str]] = {}
+    output_rounds: list[dict[str, Any]] = []
+    opposing_set: set[str] = set()
+
+    for entry in parsed["game_entries"]:
+        map_name = entry["map_name"]
+        if map_name not in maps:
+            maps.append(map_name)
+            map_round_totals[map_name] = {"attack": 0, "defense": 0}
+            rounds_by_economy_tier[map_name] = {
+                "attack": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
+                "defense": {tier: 0 for tier in CANONICAL_ECONOMY_TIERS},
+            }
+            counter_team_agents[map_name] = []
+        for side in ("attack", "defense"):
+            map_round_totals[map_name][side] += entry["totals"][side]
+            for tier in CANONICAL_ECONOMY_TIERS:
+                rounds_by_economy_tier[map_name][side][tier] += entry["tiers"][side][tier]
+        for opp_agent in entry["counter_agents"]:
+            if opp_agent not in counter_team_agents[map_name]:
+                counter_team_agents[map_name].append(opp_agent)
+        sniper_metadata.update(entry["sniper_metadata"])
+        output_rounds.extend(entry["rounds"])
+        opposing_set.update(entry["opposing_teams"])
+
+    total_team_rounds = sum(
+        map_round_totals[name][side] for name in maps for side in ("attack", "defense")
+    )
+    snipers = _summarize_snipers(output_rounds, sniper_metadata, total_team_rounds)
+    opposing_team_names = sorted(opposing_set)
+    profile = {
         "meta": {
             "opponentTeam": selected_team_name,
+            "teamName": selected_team_name,
+            "opposingTeam": opposing_team_names[0] if opposing_team_names else None,
+            "matchCount": 1,
             "matchLabel": f"{tournament_name} · {match_date or 'Date unavailable'}",
             "isSynthetic": False,
             "maps": maps,
@@ -2067,6 +2207,19 @@ def parse_match(
         "rounds": output_rounds,
         "counterPlan": _counter_plan(maps, output_rounds),
     }
+    if _include_team_perspectives:
+        profiles: dict[str, dict[str, Any]] = {}
+        for other_team in opposing_team_names:
+            profiles[other_team] = parse_match(
+                input_path,
+                other_team,
+                abilities_path,
+                maps_data,
+                _include_team_perspectives=False,
+            )
+        if profiles:
+            profile["meta"]["teamPerspectives"] = profiles
+    return profile
 
 
 def main(argv: Iterable[str] | None = None) -> int:

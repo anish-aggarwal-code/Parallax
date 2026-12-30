@@ -36,8 +36,10 @@ import {
   CANONICAL_ECONOMY_TIERS,
   CANONICAL_SNIPER_WEAPONS,
   SNIPER_WEAPON_LABELS,
+  getCloud9SelfScoutPayload,
   getMibrAggregatePayload,
   getSampleMatchPayload,
+  getSyntheticSelfScoutDemoPayload,
   importMatchFiles,
   resolveRoundTimingAndPhase,
   saveLastImportedMatch,
@@ -47,9 +49,11 @@ import valorantMaps from '../data/valorantMaps.json'
 import valorantWeapons from '../data/valorantWeapons.json'
 import {
   buildAggregateBoardView,
+  getAggregatePayloadSummary,
   isAggregateCaseStudyData,
   resolveAggregateDefaultSide,
 } from '../utils/aggregateCaseStudyAdapter'
+import { resolveRoundCounterPlay } from '../utils/counterPlayEngine'
 import { ANGLE_LABELS, classifyAngleAggression } from '../utils/angleClassifier'
 import {
   aggregateSeriesMatches,
@@ -76,6 +80,7 @@ import {
   getTimingSummary,
   pluralize,
 } from '../utils/matchAnalytics'
+import { normalizeScoutMode, resolveScoutingPerspective } from '../utils/scoutPerspective'
 
 const SPEEDS = [0.5, 1, 2]
 const DEFAULT_SPEED_INDEX = 1 // 1x default
@@ -268,6 +273,7 @@ function resolveCounterPlayDisplay(counterPlay) {
       recommendedAgent: counterPlay.recommendedAgent || null,
       recommendedAbility: counterPlay.recommendedAbility || null,
       abilityResolution: counterPlay.abilityResolution || null,
+      confidenceCopy: counterPlay.confidenceCopy || null,
       callout: counterPlay.callout.trim(),
     }
   }
@@ -284,22 +290,93 @@ function resolveCounterPlayDisplay(counterPlay) {
   }
 }
 
+function ScoutModeTabs({ scoutMode, onChange }) {
+  return (
+    <div role="tablist" aria-label="Scouting perspective" className="inline-flex items-center gap-4 shrink-0">
+      {[
+        { id: 'opponent', label: 'Opponent Scout' },
+        { id: 'self', label: 'Self-Scout' },
+      ].map((item) => {
+        const selected = scoutMode === item.id
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(item.id)}
+            className={`relative pb-1 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              selected ? 'text-white' : 'text-slate-400 hover:text-slate-100'
+            }`}
+          >
+            {item.label}
+            {selected && (
+              <span
+                aria-hidden="true"
+                className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#6BF0CC] rounded-full"
+              />
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export default function TacticalBoardPage({
   payload,
   onReturnToImport,
   onTrySample,
   onSeriesPayload,
+  onSelfScoutCloud9,
 }) {
-  const matchData = payload?.data
+  const sourceMatchData = payload?.data
+  const [scoutMode, setScoutMode] = useState(() =>
+    normalizeScoutMode(sourceMatchData?.meta?.scoutMode),
+  )
+  const matchData = useMemo(() => {
+    const profile = resolveScoutingPerspective(sourceMatchData, { scoutMode })
+    const rounds = Array.isArray(profile.rounds) ? profile.rounds : []
+    return {
+      ...profile,
+      meta: { ...(profile.meta || {}), scoutMode },
+      rounds: rounds.map((round) => ({
+        ...round,
+        counterPlay: resolveRoundCounterPlay(round, { scoutMode, matchData: profile }),
+      })),
+    }
+  }, [sourceMatchData, scoutMode])
   const isAggregateMode = isAggregateCaseStudyData(matchData)
+  const isSyntheticSelfDemo = Boolean(matchData?.meta?.isSyntheticSelfDemo)
+  const aggregateTeamToken = norm(
+    matchData?.teamName || matchData?.meta?.teamName || matchData?.meta?.opponentTeam,
+  )
+  const isRealCloud9Aggregate = isAggregateMode && aggregateTeamToken === 'cloud9'
+  const isRealMibrAggregate = isAggregateMode && !isRealCloud9Aggregate
+  const mibrSummary = useMemo(
+    () => getAggregatePayloadSummary(getMibrAggregatePayload()),
+    [],
+  )
+  const cloud9VctPayload = useMemo(() => getCloud9SelfScoutPayload(), [])
+  const cloud9Summary = useMemo(
+    () => getAggregatePayloadSummary(cloud9VctPayload),
+    [cloud9VctPayload],
+  )
   const availableMaps = useMemo(() => {
     const metaMaps = Array.isArray(matchData?.meta?.maps) ? matchData.meta.maps : []
+    if (isAggregateMode) {
+      const aggregateMaps = Array.isArray(matchData?.mapsIncluded) ? matchData.mapsIncluded : metaMaps
+      const hasAllMaps = Boolean(matchData?.mapAggregates?.['All Maps'])
+      const individualMaps = aggregateMaps.filter((map) => norm(map) !== 'all maps')
+      const maps = hasAllMaps ? ['All Maps', ...individualMaps] : [...individualMaps]
+      return maps.length > 0 ? maps : [matchData?.mapName || 'All Maps']
+    }
     if (metaMaps.length > 0) return metaMaps
     const roundMaps = (Array.isArray(matchData?.rounds) ? matchData.rounds : [])
       .map((r) => r?.map)
       .filter((m) => typeof m === 'string' && m.trim())
     return [...new Set(roundMaps)]
-  }, [matchData])
+  }, [isAggregateMode, matchData])
 
   const defaultMap = availableMaps[0] || 'Pearl'
   const defaultSide = useMemo(
@@ -336,6 +413,22 @@ export default function TacticalBoardPage({
   const [isPlaying, setIsPlaying] = useState(false)
   const [speedIndex, setSpeedIndex] = useState(DEFAULT_SPEED_INDEX)
   const [timelineState, setTimelineState] = useState({ roundKey: null, time: 0 })
+  const handleScoutModeChange = useCallback((nextMode) => {
+    const normalizedMode = normalizeScoutMode(nextMode)
+    if (normalizedMode === scoutMode) return
+    if (isAggregateMode && normalizedMode === 'self') {
+      onSelfScoutCloud9?.()
+      return
+    }
+    if (isAggregateMode && normalizedMode === 'opponent') {
+      onTrySample?.(getMibrAggregatePayload())
+      return
+    }
+    setIsPlaying(false)
+    setSelectedSniperId('ALL')
+    setSelectedRoundKey(null)
+    setScoutMode(normalizedMode)
+  }, [isAggregateMode, onSelfScoutCloud9, onTrySample, scoutMode])
 
   const filtersRef = useRef(null)
   const importMenuRef = useRef(null)
@@ -815,6 +908,16 @@ export default function TacticalBoardPage({
     return entry ? entry[1] : null
   }, [selectedMap])
   const hasZeroMatches = filteredRounds.length === 0
+  const selfScoutSideRoundCount = (Array.isArray(matchData?.rounds) ? matchData.rounds : [])
+    .filter((round) => norm(round?.map) === norm(selectedMap) && norm(round?.side) === norm(selectedSide))
+    .length
+  const showSelfScoutEmptyNotice =
+    scoutMode === 'self' &&
+    !isAggregateMode &&
+    ['attack', 'defense'].includes(norm(selectedSide)) &&
+    selfScoutSideRoundCount === 0
+  const scoutedTeamName =
+    matchData?.meta?.teamName || matchData?.teamName || matchData?.meta?.opponentTeam || 'Unknown Team'
 
   const handleSelectRound = useCallback((round, jumpToUtility = true) => {
     if (!round) return
@@ -1012,8 +1115,8 @@ export default function TacticalBoardPage({
   )
 
   const aggregateView = useMemo(
-    () => (isAggregateMode ? buildAggregateBoardView(matchData, selectedSide) : null),
-    [isAggregateMode, matchData, selectedSide],
+    () => (isAggregateMode ? buildAggregateBoardView(matchData, selectedSide, selectedMap) : null),
+    [isAggregateMode, matchData, selectedSide, selectedMap],
   )
 
   const exportParams = useMemo(() => {
@@ -1104,7 +1207,7 @@ export default function TacticalBoardPage({
       ? Math.max(0, Math.min(100, (currentTime / timeline.durationSec) * 100))
       : 0
 
-  const opponentTeam = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const opponentTeam = scoutedTeamName
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const matchCount =
     Number.isInteger(matchData?.meta?.matchCount) && matchData.meta.matchCount > 0
@@ -1219,7 +1322,11 @@ export default function TacticalBoardPage({
                   className="inline-flex items-center gap-1.5 text-sm sm:text-base font-bold text-white hover:text-[#6BF0CC] transition-colors cursor-pointer min-w-0 rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4]"
                 >
                   <span className="truncate">
-                    {isAggregateMode ? 'MIBR · VCT' : opponentTeam}
+                    {isAggregateMode
+                      ? `${matchData?.teamName || matchData?.meta?.teamName || 'MIBR'} · VCT`
+                      : isSyntheticSelfDemo
+                        ? 'Self-Scout Demo'
+                        : opponentTeam}
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-[#8EA4BE] shrink-0 transition-transform duration-150 ${
@@ -1238,12 +1345,21 @@ export default function TacticalBoardPage({
                   <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#006B58]/25 border border-[#5EEAD4]/35 text-[10px] font-semibold tracking-wider text-[#6BF0CC] uppercase whitespace-nowrap tabular-nums">
                     VCT Aggregate
                   </span>
+                ) : isSyntheticSelfDemo ? (
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 text-[10px] font-semibold tracking-wider text-[#96C4FE] uppercase whitespace-nowrap tabular-nums">
+                    Synthetic Demo
+                  </span>
                 ) : (
                   isSynthetic && (
                     <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-[#0E497B]/40 border border-[#96C4FE]/25 text-[10px] font-semibold tracking-wider text-[#96C4FE] uppercase whitespace-nowrap tabular-nums">
                       Sample Data
                     </span>
                   )
+                )}
+                {scoutMode === 'self' && (
+                  <span className="hidden sm:inline-flex items-center text-[10px] font-semibold tracking-[0.14em] text-[#A7DCCD] uppercase whitespace-nowrap">
+                    Self-Scout
+                  </span>
                 )}
 
                 {datasetMenuOpen && (
@@ -1252,43 +1368,123 @@ export default function TacticalBoardPage({
                     aria-label="Switch scouting dataset"
                     className="absolute left-0 top-full mt-2 w-80 rounded-xl bg-[#091E33]/95 backdrop-blur-md border border-[#8AB8F1]/25 shadow-2xl p-1.5 z-50 flex flex-col gap-1"
                   >
+                    <span className="px-3 pt-2 pb-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-[#8FA5BA]">
+                      Opponent Scout (Real VCT)
+                    </span>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setDatasetMenuOpen(false)
-                        if (!isAggregateMode) {
+                        if (!isRealMibrAggregate) {
+                          setScoutMode('opponent')
                           onTrySample?.(getMibrAggregatePayload())
                         }
                       }}
                       className={`w-full flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                        isAggregateMode
+                        isRealMibrAggregate
                           ? 'bg-[#133252]/90 text-white'
                           : 'text-[#E7F2FF] hover:bg-[#133252]'
                       }`}
                     >
                       <span className="flex flex-col min-w-0">
-                        <span className="text-xs sm:text-sm font-semibold">MIBR · Pearl</span>
-                        <span className="text-[11px] text-[#8FA5BA]">
-                          Real VCT aggregate report (GRID-compliant)
+                        <span className="text-xs sm:text-sm font-semibold">
+                          {mibrSummary
+                            ? `MIBR · ${mibrSummary.matchCount}-Match VCT Series`
+                            : 'MIBR · VCT Series'}
+                        </span>
+                        <span className="text-[11px] text-[#8FA5BA] tabular-nums">
+                          {mibrSummary
+                            ? `${mibrSummary.seriesCount} series · ${mibrSummary.totalSniperRounds} sniper rds · ${mibrSummary.mapCount} maps`
+                            : 'Real VCT aggregate report'}
                         </span>
                       </span>
-                      {isAggregateMode && (
+                      {isRealMibrAggregate && (
                         <Check className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
                       )}
                     </button>
 
+                    {cloud9VctPayload && cloud9Summary && (
+                      <>
+                        <span className="px-3 pt-2 pb-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-[#8FA5BA]">
+                          Self-Scout (Real VCT)
+                        </span>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setDatasetMenuOpen(false)
+                            if (!isRealCloud9Aggregate) {
+                              setScoutMode('self')
+                              onTrySample?.(cloud9VctPayload)
+                            }
+                          }}
+                          className={`w-full flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                            isRealCloud9Aggregate
+                              ? 'bg-[#133252]/90 text-white'
+                              : 'text-[#E7F2FF] hover:bg-[#133252]'
+                          }`}
+                        >
+                          <span className="flex flex-col min-w-0">
+                            <span className="text-xs sm:text-sm font-semibold">
+                              {`Cloud9 · ${cloud9Summary.matchCount}-Match VCT Series`}
+                            </span>
+                            <span className="text-[11px] text-[#8FA5BA] tabular-nums">
+                              {`${cloud9Summary.seriesCount} series · ${cloud9Summary.totalSniperRounds} sniper rds · ${cloud9Summary.mapCount} maps`}
+                            </span>
+                          </span>
+                          {isRealCloud9Aggregate && (
+                            <Check className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
+                          )}
+                        </button>
+                      </>
+                    )}
+
+                    <span className="px-3 pt-2 pb-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-[#8FA5BA]">
+                      Self-Scout Demo (Synthetic)
+                    </span>
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setDatasetMenuOpen(false)
-                        if (!(isSynthetic && !isAggregateMode)) {
+                        if (!isSyntheticSelfDemo) {
+                          setScoutMode('self')
+                          onTrySample?.(getSyntheticSelfScoutDemoPayload())
+                        }
+                      }}
+                      className={`w-full flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
+                        isSyntheticSelfDemo
+                          ? 'bg-[#133252]/90 text-white'
+                          : 'text-[#E7F2FF] hover:bg-[#133252]'
+                      }`}
+                    >
+                      <span className="flex flex-col min-w-0">
+                        <span className="text-xs sm:text-sm font-semibold">Self-Scout Demo · 2-Match Series</span>
+                        <span className="text-[11px] text-[#8FA5BA]">
+                          Synthetic Cloud9 self-scouting workflow (interactive replay)
+                        </span>
+                      </span>
+                      {isSyntheticSelfDemo && (
+                        <Check className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
+                      )}
+                    </button>
+
+                    <span className="px-3 pt-2 pb-0.5 text-[10px] font-semibold tracking-[0.14em] uppercase text-[#8FA5BA]">
+                      Opponent Sandbox (Synthetic)
+                    </span>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setDatasetMenuOpen(false)
+                        if (!(isSynthetic && !isAggregateMode && !isSyntheticSelfDemo)) {
+                          setScoutMode('opponent')
                           onTrySample?.(getSampleMatchPayload())
                         }
                       }}
                       className={`w-full flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg text-left transition-colors cursor-pointer ${
-                        isSynthetic && !isAggregateMode
+                        isSynthetic && !isAggregateMode && !isSyntheticSelfDemo
                           ? 'bg-[#133252]/90 text-white'
                           : 'text-[#E7F2FF] hover:bg-[#133252]'
                       }`}
@@ -1296,10 +1492,10 @@ export default function TacticalBoardPage({
                       <span className="flex flex-col min-w-0">
                         <span className="text-xs sm:text-sm font-semibold">Team Vesper</span>
                         <span className="text-[11px] text-[#8FA5BA]">
-                          Interactive synthetic round replay (Pearl &amp; Ascent)
+                          Synthetic opponent round replay (Pearl &amp; Ascent)
                         </span>
                       </span>
-                      {isSynthetic && !isAggregateMode && (
+                      {isSynthetic && !isAggregateMode && !isSyntheticSelfDemo && (
                         <Check className="w-4 h-4 text-[#5EEAD4] shrink-0 mt-0.5" aria-hidden="true" />
                       )}
                     </button>
@@ -1320,7 +1516,7 @@ export default function TacticalBoardPage({
                       <span className="flex flex-col min-w-0">
                         <span>Import local GRID file</span>
                         <span className="text-[11px] text-[#8FA5BA] font-normal">
-                          Single match or Bo3 series .json replay
+                          Scout any opponent or self-scout real Cloud9 matches locally
                         </span>
                       </span>
                     </button>
@@ -1459,8 +1655,32 @@ export default function TacticalBoardPage({
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-baseline gap-2.5">
-                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight leading-none">
-                      {aggregateView.teamName} · {aggregateView.mapName}
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold text-white tracking-tight leading-none flex flex-wrap items-center gap-1.5">
+                      <span>{aggregateView.teamName}</span>
+                      <span className="text-[#8EA4BE]" aria-hidden="true">·</span>
+                      {availableMaps.length > 1 ? (
+                        <label className="relative inline-flex items-center group cursor-pointer">
+                          <span className="sr-only">Select aggregate map</span>
+                          <select
+                            aria-label="Map filter"
+                            value={selectedMap}
+                            onChange={(e) => setSelectedMap(e.target.value)}
+                            className="appearance-none bg-transparent text-white hover:text-[#6BF0CC] pr-6 py-0.5 font-display text-2xl sm:text-3xl font-bold tracking-tight cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4]/60 rounded"
+                          >
+                            {availableMaps.map((m) => (
+                              <option key={m} value={m} className="bg-[#06182c] text-white text-sm font-sans">
+                                {m}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown
+                            className="w-4 h-4 text-[#8EA4BE] group-hover:text-[#6BF0CC] pointer-events-none absolute right-0.5 top-1/2 -translate-y-1/2"
+                            aria-hidden="true"
+                          />
+                        </label>
+                      ) : (
+                        <span>{aggregateView.mapName}</span>
+                      )}
                     </h1>
                     {aggregateView.opponentName && (
                       <span className="text-sm font-medium text-[#8EA4BE]">
@@ -1469,14 +1689,16 @@ export default function TacticalBoardPage({
                     )}
                   </div>
                   <p className="text-xs sm:text-sm text-[#8EA4BE] tabular-nums">
-                    {aggregateView.tournament} · {aggregateView.sideLabel} ({aggregateView.kpis.totalOpRounds}{' '}
+                    {aggregateView.tournament} · {aggregateView.aggregateBreadth} · {aggregateView.sideLabel} ({aggregateView.kpis.totalOpRounds}{' '}
                     {pluralize(aggregateView.kpis.totalOpRounds, 'sniper round')} of{' '}
                     {aggregateView.kpis.totalSideRounds} played)
                   </p>
                 </div>
 
                 {/* Unboxed Attack / Defense Side Tabs matching Screen 1 */}
-                <div role="tablist" aria-label="Side filter" className="inline-flex items-center gap-5 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 shrink-0">
+                  <ScoutModeTabs scoutMode={scoutMode} onChange={handleScoutModeChange} />
+                  <div role="tablist" aria-label="Side filter" className="inline-flex items-center gap-5 shrink-0">
                   {['attack', 'defense'].map((sideId) => {
                     const isSelected = selectedSide === sideId
                     const label = sideId === 'attack' ? 'Attack' : 'Defense'
@@ -1513,6 +1735,7 @@ export default function TacticalBoardPage({
                       </button>
                     )
                   })}
+                  </div>
                 </div>
               </div>
 
@@ -1520,6 +1743,7 @@ export default function TacticalBoardPage({
                 kpis={aggregateView.kpis}
                 opNoun={aggregateView.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'}
                 weaponFilter="ALL"
+                scoutMode={scoutMode}
               />
 
               {/* Hero-Drop / Weak Anchor Callout & Countering Comp Roster Line */}
@@ -1534,7 +1758,9 @@ export default function TacticalBoardPage({
                           : 'bg-slate-500'
                       }`}
                     />
-                    <span className="font-semibold text-white">Hero-drop weak anchor:</span>
+                    <span className="font-semibold text-white">
+                      {scoutMode === 'self' ? 'Exposed Anchor Risk:' : 'Hero-drop weak anchor:'}
+                    </span>
                     {aggregateView.heroDropSummary?.totalHeroDrops > 0 ? (
                       <span className="text-[#CBD5E1]">
                         {aggregateView.heroDropSummary.weakAnchorSites
@@ -1617,6 +1843,16 @@ export default function TacticalBoardPage({
           </main>
         ) : (
         <>
+        {showSelfScoutEmptyNotice && (
+          <p
+            role="status"
+            className="w-full max-w-[1440px] mx-auto px-5 md:px-8 pt-3 text-xs sm:text-sm text-[#9FB3C8] tabular-nums"
+          >
+            No sniper rounds recorded for {scoutedTeamName} on {selectedMap} [{sideDisplayLabel}] in
+            this match — switch sides or import additional {scoutedTeamName} matches for cross-series
+            self-scouting.
+          </p>
+        )}
         {/* Screen 1 Middle: 2-Column Split (both columns aligned flush at the top) */}
         <main className="flex-1 min-h-0 w-full max-w-[1440px] mx-auto px-5 md:px-8 pt-3 pb-2 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch">
           {/* Left Column (lg:col-span-7): Map Stage, Filter Bar & Legend */}
@@ -1939,7 +2175,9 @@ export default function TacticalBoardPage({
                 </div>
 
                 {/* Right Group: Borderless Inline Attack / Defense Tabs */}
-                <div role="tablist" aria-label="Side filter" className="flex items-center gap-5 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 shrink-0">
+                  <ScoutModeTabs scoutMode={scoutMode} onChange={handleScoutModeChange} />
+                  <div role="tablist" aria-label="Side filter" className="flex items-center gap-5 shrink-0">
                   <button
                     type="button"
                     role="tab"
@@ -1999,6 +2237,7 @@ export default function TacticalBoardPage({
                       />
                     )}
                   </button>
+                  </div>
                 </div>
               </div>
 
@@ -2103,7 +2342,7 @@ export default function TacticalBoardPage({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-baseline justify-between gap-3">
                 <h2 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-none">
-                  Hero-drops
+                  {scoutMode === 'self' ? 'Exposed Anchor Risk' : 'Hero-drops'}
                 </h2>
                 <SampleSize total={filteredRounds.length}>
                   {formatSample(heroDropRounds.length, filteredRounds.length, opNoun)}
@@ -2311,7 +2550,7 @@ export default function TacticalBoardPage({
             {/* Counter-play Block (strategy-aware) */}
             <div className="flex flex-col gap-1 py-0.5">
               <h3 className="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-tight">
-                Counter-play
+                {scoutMode === 'self' ? 'Opponent counter-risk' : 'Counter-play'}
               </h3>
               <div className="flex items-start gap-2.5">
                 {counterPlayDisplay.strategyType === 'exploit_weak_anchor' ? (
@@ -2325,7 +2564,7 @@ export default function TacticalBoardPage({
                 <div className="flex flex-col gap-0.5 min-w-0">
                   {counterPlayDisplay.strategyType === 'exploit_weak_anchor' && (
                     <span className="text-[10px] font-semibold tracking-[0.14em] uppercase text-[#FBBF24]/90 leading-none">
-                      Exploit weak site
+                      {scoutMode === 'self' ? 'Anchor exposure' : 'Exploit weak site'}
                     </span>
                   )}
                   <p className="text-xs sm:text-[13.5px] text-[#DCE9F6] leading-snug">
@@ -2354,7 +2593,10 @@ export default function TacticalBoardPage({
                     if (isMacro) {
                       return (
                         <p className="text-[11px] text-[#8EA4BE] leading-tight pt-0.5 tabular-nums">
-                          High-confidence macro call · weak anchor verified
+                          {counterPlayDisplay.confidenceCopy ||
+                            (scoutMode === 'self'
+                              ? 'Anchor exposure · confidence is calibrated in the action plan'
+                              : 'Weak-anchor macro call · confidence is calibrated in the action plan')}
                         </p>
                       )
                     }
@@ -2420,7 +2662,17 @@ export default function TacticalBoardPage({
               </div>
             </div>
 
-            <KpiStrip kpis={kpis} opNoun={opNoun} weaponFilter={selectedWeapon} />
+            <KpiStrip
+              kpis={kpis}
+              opNoun={opNoun}
+              weaponFilter={selectedWeapon}
+              scoutMode={scoutMode}
+            />
+            {isSyntheticSelfDemo && (
+              <p className="text-[11px] text-[#8EA4BE] leading-snug pt-0.5">
+                Synthetic 2-match demonstration of the Cloud9 self-scouting workflow — not real VCT match telemetry. Import any local GRID JSON to self-scout real matches.
+              </p>
+            )}
           </section>
         </main>
 
@@ -2707,7 +2959,11 @@ export default function TacticalBoardPage({
         {isAggregateMode && aggregateView ? (
           <ScoutingRead
             aggregateMode
+            aggregateMatchCount={aggregateView.matchCount}
+            aggregateSeriesCount={aggregateView.seriesCount}
+            aggregateBreadth={aggregateView.aggregateBreadth}
             matchData={matchData}
+            scoutMode={scoutMode}
             filters={{
               map: aggregateView.mapName,
               side: selectedSide === 'attack' || selectedSide === 'defense' ? selectedSide : 'defense',
@@ -2740,6 +2996,7 @@ export default function TacticalBoardPage({
         ) : (
           <ScoutingRead
             matchData={scopedMatchData}
+            scoutMode={scoutMode}
             filters={analyticsFilters}
             filteredRounds={filteredRounds}
             summary={macroTendency}
@@ -2759,7 +3016,7 @@ export default function TacticalBoardPage({
             activeKey={activeRoundKey}
             selectedMap={selectedMap}
             sideLabel={sideDisplayLabel}
-            opponentName={matchData?.meta?.opponentTeam || ''}
+            opponentName={scoutedTeamName}
             activeFilterTags={activeFilterTags}
             onToggleWeaponFilter={(weaponId) => {
               setIsPlaying(false)

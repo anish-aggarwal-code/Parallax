@@ -133,3 +133,16 @@ export function frameHeroDrop(confidence, count, total, matchCount = 1) {
   }
   return confidence.guidance
 }
+
+export function frameSelfHeroDrop(confidence, count, total, matchCount = 1, area = 'the anchor') {
+  if (confidence.tier === 'established') {
+    return `Established anchor exposure — repeated across ${count} of ${total} Hero-Drop rounds spanning ${matchCount} matches.`
+  }
+  if (confidence.tier === 'emerging') {
+    return `Emerging anchor exposure (${count} of ${total}) — vary handoff positioning and anchor assignments.`
+  }
+  if (confidence.tier === 'observed_once') {
+    return `Observed once — investigate further in VOD: ${area} anchor exposure on Hero-Drop rounds (${count} of ${total}).`
+  }
+  return confidence.guidance
+}

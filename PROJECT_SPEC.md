@@ -20,6 +20,8 @@ All validation, state filters, KPIs, and exports must read strictly from this sc
   - `maps` (string array)
   - `mapRoundTotals` (object keyed by map, each `{ attack, defense }` value is the number of rounds played on that map and side)
   - `roundsByEconomyTier` *(optional object for legacy files; emitted by `parse_grid.py`)*: keyed by `[map][side]` (`attack` | `defense`), each value `{ eco, force, bonus, full_buy }` counting total played rounds per economy tier
+  - `teamName`, `opposingTeam`, and `matchCount` *(optional)*: selected-team identity, opposing team identity, and number of matches represented.
+  - `teamPerspectives` *(optional)*: keyed by team name and containing local parsed match profiles for the other teams in an imported GRID series; aggregate exports must never copy these event-level rounds or coordinates.
 - **`snipers`** *(array)*:
   - `{ playerId, name, agent, opRounds, buyRatePct, openingWinPct, avgKillsPerOpRound, opDeathRoundLossPct }`
 - **`rounds`** *(array)*:

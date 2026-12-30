@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { getMibrAggregatePayload } from '../data/dataAdapter.js'
+import { getCloud9SelfScoutPayload, getMibrAggregatePayload } from '../data/dataAdapter.js'
 import {
   buildAggregateBoardView,
+  formatAggregateBreadth,
   isAggregateCaseStudyData,
   resolveAggregateDefaultSide,
 } from './aggregateCaseStudyAdapter.js'
@@ -14,41 +15,79 @@ import {
   buildMarkdownBrief,
 } from './exportBrief.js'
 
-test('MIBR aggregate payload loads with zero raw GRID round telemetry and accurate Pearl Attack/Defense splits', () => {
+test('MIBR and Cloud9 real multi-match aggregates load on All Maps with zero raw telemetry', () => {
   const payload = getMibrAggregatePayload()
   assert.equal(payload.isAggregateCaseStudy, true)
   assert.equal(isAggregateCaseStudyData(payload.data), true)
   assert.equal(payload.data.rounds, undefined)
   assert.equal(payload.data.meta.isSynthetic, false)
   assert.equal(resolveAggregateDefaultSide(payload.data), 'defense')
+  assert.equal(payload.data.mapName, 'All Maps')
+  assert.ok(payload.data.matchCount > 1)
+  assert.ok(payload.data.seriesCount > 1)
+  assert.ok(payload.data.mapsIncluded.length >= 2)
+  assert.ok(payload.data.opponents.includes('Cloud9'))
 
   const defView = buildAggregateBoardView(payload.data, 'defense')
   assert.equal(defView.teamName, 'MIBR')
-  assert.equal(defView.opponentName, 'Cloud9')
-  assert.equal(defView.mapName, 'Pearl')
+  assert.equal(defView.mapName, 'All Maps')
+  assert.equal(defView.matchCount, payload.data.matchCount)
+  assert.equal(defView.seriesCount, payload.data.seriesCount)
+  assert.match(defView.aggregateBreadth, /Multi-match aggregate \(\d+ matches · \d+ series\)/)
   assert.equal(defView.sideLabel, 'Defense')
-  assert.equal(defView.kpis.buyRatePct, 20)
-  assert.equal(defView.kpis.opBuyRounds, 2)
-  assert.equal(defView.kpis.totalSideRounds, 10)
-  assert.equal(defView.kpis.opDeathLossPct, 100)
-  assert.equal(defView.kpis.opDeathLosses, 2)
-  assert.equal(defView.kpis.opDeaths, 2)
-  assert.equal(defView.heroDropSummary.totalHeroDrops, 1)
-  assert.equal(defView.takeaways[0].id, 'weak-anchor')
-  assert.deepEqual(
-    defView.holdAreas.map((h) => ({ area: h.area, count: h.count, pct: h.pct })),
-    [
-      { area: 'A Site', count: 1, pct: 50 },
-      { area: 'B Screen', count: 1, pct: 50 },
-    ],
-  )
+  assert.ok(defView.kpis.totalOpRounds > 50)
+  assert.ok(defView.takeaways.some((item) => item.confidenceTier === 'established'))
+  assert.ok(defView.heroDropSummary.totalHeroDrops >= 2)
+  assert.ok(defView.holdAreas.length > 0)
+
+  const pearlDefView = buildAggregateBoardView(payload.data, 'defense', 'Pearl')
+  assert.equal(pearlDefView.mapName, 'Pearl')
+  assert.ok(pearlDefView.matchCount >= 2)
+  assert.ok(pearlDefView.kpis.totalOpRounds >= 10)
+  assert.ok(pearlDefView.heroDropSummary.totalHeroDrops >= 1)
 
   const atkView = buildAggregateBoardView(payload.data, 'attack')
   assert.equal(atkView.sideLabel, 'Attack')
-  assert.equal(atkView.kpis.totalOpRounds, 0)
-  assert.equal(atkView.kpis.totalSideRounds, 12)
-  assert.equal(atkView.kpis.buyRatePct, 0)
-  assert.equal(atkView.takeaways.length, 0)
+  assert.ok(atkView.kpis.totalOpRounds > 10)
+  assert.ok(atkView.takeaways.length > 0)
+
+  const cloud9 = getCloud9SelfScoutPayload()
+  assert.ok(cloud9, 'Expected generated Cloud9 real VCT self-scout aggregate')
+  assert.equal(cloud9.data.teamName, 'Cloud9')
+  assert.equal(cloud9.data.scoutMode, 'self')
+  assert.ok(cloud9.data.mapsIncluded.length >= 2)
+  const c9View = buildAggregateBoardView(cloud9.data, 'defense')
+  assert.equal(c9View.mapName, 'All Maps')
+  assert.ok(c9View.matchCount > 10)
+  assert.ok(c9View.takeaways.some((item) => item.confidenceTier === 'established'))
+})
+
+test('aggregate board view switches map slices and renders dynamic multi-match breadth', () => {
+  const payload = getMibrAggregatePayload()
+  const mapSlice = {
+    mapName: 'Ascent',
+    counterTeamAgents: ['Omen'],
+    sides: structuredClone(payload.data.sides),
+  }
+  const multiMapData = {
+    ...payload.data,
+    matchCount: 4,
+    seriesCount: 4,
+    mapName: 'All Maps',
+    mapsIncluded: ['Pearl', 'Ascent'],
+    mapAggregates: {
+      Pearl: { ...mapSlice, mapName: 'Pearl', matchCount: 2 },
+      Ascent: { ...mapSlice, matchCount: 4 },
+      'All Maps': { ...mapSlice, mapName: 'All Maps', matchCount: 4 },
+    },
+  }
+
+  const view = buildAggregateBoardView(multiMapData, 'defense', 'Ascent')
+
+  assert.equal(view.mapName, 'Ascent')
+  assert.equal(view.matchCount, 4)
+  assert.equal(view.aggregateBreadth, 'Multi-match aggregate (n = 4 matches)')
+  assert.equal(formatAggregateBreadth(55, 22), 'Multi-match aggregate (55 matches · 22 series)')
 })
 
 test('Aggregate Markdown exports preserve KPIs, Weak Anchor, and omit raw round links', () => {
@@ -56,7 +95,7 @@ test('Aggregate Markdown exports preserve KPIs, Weak Anchor, and omit raw round 
   const defView = buildAggregateBoardView(payload.data, 'defense')
   const md = buildMarkdownBrief({
     matchData: payload.data,
-    filters: { map: 'Pearl', side: 'defense', weaponFilter: 'ALL', economyTier: 'ALL' },
+    filters: { map: 'All Maps', side: 'defense', weaponFilter: 'ALL', economyTier: 'ALL' },
     kpis: defView.kpis,
     filteredRounds: [],
   })
@@ -67,27 +106,24 @@ test('Aggregate Markdown exports preserve KPIs, Weak Anchor, and omit raw round 
     /\*\*Source:\*\* VCT GRID Aggregate Case Study \(zero raw telemetry redistributed\)/,
   )
   assert.match(md, /Match data provided by GRID · Not endorsed by Riot Games\./)
-  assert.match(md, /Sniper-Death Loss \| 100% \| 2 of 2 deaths/)
+  assert.match(
+    md,
+    new RegExp(`Sniper-Death Loss \\| ${defView.kpis.opDeathLossPct}% \\| ${defView.kpis.opDeathLosses} of ${defView.kpis.opDeaths} deaths`),
+  )
+  assert.match(md, /WEAK ANCHOR/)
   assert.match(md, /\[Macro Exploit\]/)
-  assert.match(md, /Requires Controller dome smoke \(Verified choke\)/)
   assert.equal(/\| R15 \|/.test(md), false)
+  assert.equal(/\bNaN\b|\bundefined\b/.test(md), false)
 
-  const atkView = buildAggregateBoardView(payload.data, 'attack')
-  const atkMd = buildMarkdownBrief({
+  const pearlDefView = buildAggregateBoardView(payload.data, 'defense', 'Pearl')
+  const pearlMd = buildMarkdownBrief({
     matchData: payload.data,
-    filters: { map: 'Pearl', side: 'attack', weaponFilter: 'ALL', economyTier: 'ALL' },
-    kpis: atkView.kpis,
+    filters: { map: 'Pearl', side: 'defense', weaponFilter: 'ALL', economyTier: 'ALL' },
+    kpis: pearlDefView.kpis,
     filteredRounds: [],
   })
-  assert.match(
-    atkMd,
-    /\*\*Source:\*\* VCT GRID Aggregate Case Study \(zero raw telemetry redistributed\)/,
-  )
-  assert.match(atkMd, /\| Buy Rate \| 0% \| 0 of 12 rounds \|/)
-  assert.match(atkMd, /\| Duel Win \| — \| 0 of 0 duels \|/)
-  assert.match(atkMd, /\| Avg Kills \| — \| 0 kills in 0 sniper rounds \|/)
-  assert.match(atkMd, /\| Sniper-Death Loss \| — \| 0 of 0 deaths \|/)
-  assert.equal(/\bNaN\b|\bundefined\b/.test(atkMd), false)
+  assert.match(pearlMd, /## Pearl — Defense/)
+  assert.equal(/\bNaN\b|\bundefined\b/.test(pearlMd), false)
 
   const fullMd = buildFullSeriesMarkdown(payload.data)
   assert.match(
@@ -95,7 +131,8 @@ test('Aggregate Markdown exports preserve KPIs, Weak Anchor, and omit raw round 
     /\*\*Source:\*\* VCT GRID Aggregate Case Study \(zero raw telemetry redistributed\)/,
   )
   assert.match(fullMd, /## Pearl — Defense/)
-  assert.match(fullMd, /## Pearl — Attack/)
+  assert.match(fullMd, /## Split — Defense/)
+  assert.match(fullMd, /Multi-match aggregate \(\d+ matches · \d+ series\)/)
   assert.match(fullMd, /Match data provided by GRID · Not endorsed by Riot Games\./)
   assert.equal(/\bNaN\b|\bundefined\b/.test(fullMd), false)
 

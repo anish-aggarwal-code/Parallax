@@ -3,6 +3,7 @@ import valorantAgents from '../data/valorantAgents.json' with { type: 'json' }
 import valorantWeapons from '../data/valorantWeapons.json' with { type: 'json' }
 import {
   buildAggregateBoardView,
+  formatAggregateBreadth,
   isAggregateCaseStudyData,
 } from './aggregateCaseStudyAdapter.js'
 import { generateTakeaways } from './generateTakeaways.js'
@@ -136,7 +137,7 @@ function formatOutcomeLabel(outcome) {
   return outcome || '—'
 }
 
-function resolveDisplayKpis(kpis, rounds, weaponFilter = 'ALL') {
+function resolveDisplayKpis(kpis, rounds, weaponFilter = 'ALL', scoutMode = 'opponent') {
   const opNoun = getExportRoundNoun(rounds, weaponFilter)
   const samples = formatKpiSamples(kpis, opNoun)
   const isOperatorOnly = normalized(weaponFilter) === 'operator'
@@ -149,7 +150,12 @@ function resolveDisplayKpis(kpis, rounds, weaponFilter = 'ALL') {
     avgKillsSub: samples.avgKills,
     opDeathLoss: kpis.opDeaths > 0 ? `${kpis.opDeathLossPct}%` : '—',
     opDeathLossSub: samples.opDeathLoss,
-    deathLossTitle: isOperatorOnly ? 'Op-Death Loss' : 'Sniper-Death Loss',
+    deathLossTitle:
+      scoutMode === 'self'
+        ? 'Death Dependency'
+        : isOperatorOnly
+          ? 'Op-Death Loss'
+          : 'Sniper-Death Loss',
     lossHigh: kpis.opDeaths > 0 && kpis.opDeathLossPct >= 50,
     opNoun,
   }
@@ -495,21 +501,30 @@ function buildRoundCounterPlayTable(rounds, sniperMap = {}) {
 }
 
 export function buildBriefFilename(matchData, filters, ext) {
-  const opponent = sanitizeSlug(matchData?.meta?.opponentTeam, 'opponent')
+  const isSelfScout = normalized(matchData?.meta?.scoutMode) === 'self'
+  const team = sanitizeSlug(
+    isSelfScout ? matchData?.meta?.teamName || matchData?.meta?.opponentTeam : matchData?.meta?.opponentTeam,
+    isSelfScout ? 'team' : 'opponent',
+  )
   const mapSlug = sanitizeSlug(filters?.map, 'all-maps')
   const sideSlug = sanitizeSlug(filters?.side, 'all-sides')
   const weaponSlug = !isWildcard(filters?.weaponFilter)
     ? `-${sanitizeSlug(filters.weaponFilter)}`
     : ''
-  return `parallax-brief-${opponent}-${mapSlug}-${sideSlug}${weaponSlug}.${ext}`
+  return `parallax-brief-${team}-${mapSlug}-${sideSlug}${weaponSlug}.${ext}`
 }
 
 export function buildFullSeriesFilename(matchData) {
-  const opponent = sanitizeSlug(matchData?.meta?.opponentTeam, 'opponent')
-  return `parallax-brief-${opponent}-full-series.md`
+  const isSelfScout = normalized(matchData?.meta?.scoutMode) === 'self'
+  const team = sanitizeSlug(
+    isSelfScout ? matchData?.meta?.teamName || matchData?.meta?.opponentTeam : matchData?.meta?.opponentTeam,
+    isSelfScout ? 'team' : 'opponent',
+  )
+  return `parallax-brief-${team}-full-series.md`
 }
 
-function buildAggregateSideMarkdown(view) {
+function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
+  const isSelfScout = scoutMode === 'self'
   const opNoun = view.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'
   const sideTotal = view.sideStats.sampleSummary?.totalSideRounds || 0
   const display = {
@@ -550,19 +565,25 @@ function buildAggregateSideMarkdown(view) {
     `| Buy Rate | ${display.buyRate} | ${display.buyRateSub} |`,
     `| Duel Win | ${display.duelWin} | ${display.duelWinSub} |`,
     `| Avg Kills | ${display.avgKills} | ${display.avgKillsSub} |`,
-    `| Sniper-Death Loss | ${display.opDeathLoss} | ${display.opDeathLossSub} |`,
+    `| ${isSelfScout ? 'Death Dependency' : 'Sniper-Death Loss'} | ${display.opDeathLoss} | ${display.opDeathLossSub} |`,
     '',
-    '### Coaching Takeaways',
+    `### ${isSelfScout ? 'Self-Scout Action Plan' : 'Coaching Takeaways'}`,
     '',
     ...(primaryTakeaways.length > 0
-      ? primaryTakeaways.map((t) => `- **${t.category} (${t.evidenceLabel}):** ${t.text}`)
+      ? primaryTakeaways.map((t) => {
+          const ci = t.ci95 ? ` · 95% CI ${t.ci95.lowerPct}–${t.ci95.upperPct}%` : ''
+          return `- **${t.category} (${t.evidenceLabel}${isSelfScout ? ci : ''}):** ${t.text}`
+        })
       : ['- No sniper rounds recorded on this side.']),
     ...(watchlistTakeaways.length > 0
       ? [
           '',
           '### Watchlist — Observed Once (Investigate Further)',
           '',
-          ...watchlistTakeaways.map((t) => `- **${t.category} (${t.evidenceLabel}):** ${t.text}`),
+          ...watchlistTakeaways.map((t) => {
+            const ci = t.ci95 ? ` · 95% CI ${t.ci95.lowerPct}–${t.ci95.upperPct}%` : ''
+            return `- **${t.category} (${t.evidenceLabel}${isSelfScout ? ci : ''}):** ${t.text}`
+          }),
         ]
       : []),
     '',
@@ -623,7 +644,7 @@ function buildAggregateSideMarkdown(view) {
         )
       : ['- No sniper hold zones recorded on this side.']),
     '',
-    `### Hero-Drop Vulnerability (${hd.totalHeroDrops || 0} of ${view.kpis.totalOpRounds})`,
+    `### ${isSelfScout ? 'Exposed Anchor Risk' : 'Hero-Drop Vulnerability'} (${hd.totalHeroDrops || 0} of ${view.kpis.totalOpRounds})`,
     '',
     ...(hd.totalHeroDrops > 0
       ? [
@@ -637,7 +658,7 @@ function buildAggregateSideMarkdown(view) {
         ]
       : ['No Hero-Drop weapon handoffs recorded on this side.']),
     '',
-    `### Counter-Play Calls (${view.topCounterPlayCalls.length})`,
+    `### ${isSelfScout ? 'Opponent Counter-Risk' : 'Counter-Play Calls'} (${view.topCounterPlayCalls.length})`,
     '',
     ...(view.topCounterPlayCalls.length > 0
       ? view.topCounterPlayCalls.map(
@@ -650,27 +671,56 @@ function buildAggregateSideMarkdown(view) {
 }
 
 export function buildFullSeriesMarkdown(matchData) {
+  const scoutMode = normalized(matchData?.meta?.scoutMode) === 'self' ? 'self' : 'opponent'
+  const isSelfScout = scoutMode === 'self'
   if (isAggregateCaseStudyData(matchData)) {
-    const attackView = buildAggregateBoardView(matchData, 'attack')
-    const defenseView = buildAggregateBoardView(matchData, 'defense')
+    const mapNames = Array.isArray(matchData?.mapsIncluded) && matchData.mapsIncluded.length > 0
+      ? matchData.mapsIncluded
+      : [matchData?.mapName || 'Pearl']
+    const mapViews = mapNames.map((mapName) => ({
+      attack: buildAggregateBoardView(matchData, 'attack', mapName),
+      defense: buildAggregateBoardView(matchData, 'defense', mapName),
+    }))
     const team = matchData?.teamName || matchData?.meta?.opponentTeam || 'MIBR'
     const vs = matchData?.opponentName ? ` (vs ${matchData.opponentName})` : ''
-    const totalMapRounds =
-      (attackView?.kpis?.totalOpRounds || 0) + (defenseView?.kpis?.totalOpRounds || 0)
+    const totalMapRounds = mapViews.reduce(
+      (total, views) => total + (views.attack?.kpis?.totalOpRounds || 0) + (views.defense?.kpis?.totalOpRounds || 0),
+      0,
+    )
+    const matchCount = Number.isInteger(matchData?.matchCount) && matchData.matchCount > 0
+      ? matchData.matchCount
+      : Number.isInteger(matchData?.meta?.matchCount) && matchData.meta.matchCount > 0
+        ? matchData.meta.matchCount
+        : 1
+    const seriesCount = Number.isInteger(matchData?.seriesCount) && matchData.seriesCount > 0
+      ? matchData.seriesCount
+      : Number.isInteger(matchData?.meta?.seriesCount) && matchData.meta.seriesCount > 0
+        ? matchData.meta.seriesCount
+        : null
+    const aggregateBreadth = formatAggregateBreadth(
+      matchCount,
+      seriesCount,
+      matchData?.aggregateBreadth,
+    )
 
     return [
-      `# PARALLAX — VCT AGGREGATE CASE STUDY (${team}${vs})`,
+      isSelfScout
+        ? `# Self-Scout Report — ${team}`
+        : `# PARALLAX — VCT AGGREGATE CASE STUDY (${team}${vs})`,
       '',
       `- **Source:** VCT GRID Aggregate Case Study (zero raw telemetry redistributed)`,
       `- **Tournament:** ${matchData?.tournament || 'VCT Americas (GRID Match)'}`,
-      `- **Map:** ${matchData?.mapName || 'Pearl'} (Attack & Defense Aggregate)`,
+      `- **Match breadth:** ${aggregateBreadth}`,
+      `- **Maps:** ${mapNames.join(', ')} (Attack & Defense aggregates)`,
       `- **Total Map Sniper Rounds:** ${totalMapRounds}`,
       `- **Data Mode:** Aggregate Case Study (GRID-compliant; raw event feeds & round logs excluded)`,
       '',
       `> **Methodology:** ${matchData?.positionProvenanceSummary?.summaryText || 'Aggregate first-contact VCT scouting summary.'}`,
       '',
-      ...(defenseView ? buildAggregateSideMarkdown(defenseView) : []),
-      ...(attackView ? buildAggregateSideMarkdown(attackView) : []),
+      ...mapViews.flatMap((views) => [
+        ...(views.defense ? buildAggregateSideMarkdown(views.defense, { scoutMode }) : []),
+        ...(views.attack ? buildAggregateSideMarkdown(views.attack, { scoutMode }) : []),
+      ]),
       '---',
       '*Generated locally by Parallax · Match data provided by GRID · Not endorsed by Riot Games.*',
     ].join('\n')
@@ -695,7 +745,6 @@ export function buildFullSeriesMarkdown(matchData) {
       .map((sniper) => [sniper.playerId, sniper]),
   )
 
-  const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const sourceLabel = isSynthetic ? 'Sample Match' : 'GRID VCT Data'
@@ -718,7 +767,7 @@ export function buildFullSeriesMarkdown(matchData) {
 
       const sideLabel = side === 'attack' ? 'Attack' : 'Defense'
       const sectionKpis = getPage3Kpis(matchData, { map: mapName, side })
-      const display = resolveDisplayKpis(sectionKpis, sectionRounds, 'ALL')
+      const display = resolveDisplayKpis(sectionKpis, sectionRounds, 'ALL', scoutMode)
       const arsenalRows = buildArsenalSummary(matchData, sectionRounds)
       const econRows = buildEconomyTierSummary(matchData, sectionRounds, mapName, side)
       const timingSummary = getTimingSummary({ ...matchData, rounds: sectionRounds })
@@ -762,7 +811,7 @@ export function buildFullSeriesMarkdown(matchData) {
 
       sections.push(
         '',
-        `### Hero-Drop Vulnerability (${formatSample(drops.length, sectionRounds.length, opNoun)})`,
+        `### ${isSelfScout ? 'Exposed Anchor Risk' : 'Hero-Drop Vulnerability'} (${formatSample(drops.length, sectionRounds.length, opNoun)})`,
         '',
       )
       if (drops.length === 0) {
@@ -774,7 +823,10 @@ export function buildFullSeriesMarkdown(matchData) {
         sections.push('')
       }
 
-      sections.push(`### Counter-Play Gameplan (${counterPlayPlan.length} unique callouts)`, '')
+      sections.push(
+        `### ${isSelfScout ? 'Opponent Counter-Risk' : 'Counter-Play Gameplan'} (${counterPlayPlan.length} unique callouts)`,
+        '',
+      )
       if (counterPlayPlan.length === 0) {
         sections.push('No counter-play callouts recorded on this side.', '')
       } else {
@@ -787,19 +839,41 @@ export function buildFullSeriesMarkdown(matchData) {
         sections.push('')
       }
 
-      sections.push('### Round-by-Round Counter-Play', '', ...buildRoundCounterPlayTable(sectionRounds, sniperMap), '')
+      sections.push(
+        `### ${isSelfScout ? 'Round-by-Round Opponent Counter-Risk' : 'Round-by-Round Counter-Play'}`,
+        '',
+        ...buildRoundCounterPlayTable(sectionRounds, sniperMap),
+        '',
+      )
     }
   }
 
   const allProvenance = buildPositionProvenance(allRounds)
-  const lines = ['# PARALLAX — FULL SERIES COACH BRIEF']
-  if (isSynthetic) {
+  const isSyntheticSelfDemo = Boolean(matchData?.meta?.isSyntheticSelfDemo)
+  const teamName = matchData?.meta?.teamName || matchData?.meta?.opponentTeam || 'Unknown Team'
+  const lines = [
+    isSyntheticSelfDemo
+      ? `# [SYNTHETIC SELF-SCOUT DEMO] Self-Scout Report — ${teamName}`
+      : isSelfScout
+        ? `# Self-Scout Report — ${teamName}`
+        : '# PARALLAX — FULL SERIES COACH BRIEF',
+  ]
+  if (isSyntheticSelfDemo) {
+    lines.push(
+      '> **[SYNTHETIC DEMO · SELF-SCOUT]** Synthetic 2-match demonstration of the Cloud9 self-scouting workflow — not real VCT match telemetry.',
+    )
+  } else if (isSynthetic) {
     lines.push('> **[SAMPLE MATCH]** Generated from synthetic match telemetry.')
   }
   lines.push(
     '',
-    `- **Opponent:** ${opponent}`,
-    `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
+    `- **${isSelfScout ? 'Team' : 'Opponent'}:** ${teamName}`,
+    ...(isSelfScout && matchData?.meta?.opposingTeam
+      ? [`- **Opponent:** ${matchData.meta.opposingTeam}`]
+      : []),
+    `- **Data Source:** ${
+      isSyntheticSelfDemo ? 'Synthetic Demo · Self-Scout' : sourceLabel
+    }${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}`,
     `- **Scope:** ${matchCount > 1 ? `${matchCount}-Match Series` : 'Full Series'} · All Snipers`,
     `- **Maps Covered:** ${populatedMaps.size > 0 ? [...populatedMaps].join(', ') : 'None'}`,
     `- **Total Sniper Rounds:** ${totalSeriesRounds}`,
@@ -830,22 +904,31 @@ export function buildMarkdownBrief(params) {
     heroDropRounds: providedHeroDropRounds = [],
     sniperMap = {},
   } = params
+  const scoutMode = normalized(params?.scoutMode || matchData?.meta?.scoutMode) === 'self'
+    ? 'self'
+    : 'opponent'
+  const isSelfScout = scoutMode === 'self'
+  const teamName = matchData?.meta?.teamName || matchData?.teamName || matchData?.meta?.opponentTeam || 'Unknown Team'
 
   if (isAggregateCaseStudyData(matchData)) {
     const requestedSide =
       filters?.side && !isWildcard(filters.side) ? filters.side : 'defense'
-    const view = buildAggregateBoardView(matchData, requestedSide)
+    const requestedMap = filters?.map && !isWildcard(filters.map) ? filters.map : null
+    const view = buildAggregateBoardView(matchData, requestedSide, requestedMap)
     if (!view) return ''
     const vsSuffix = view.opponentName ? ` (vs ${view.opponentName})` : ''
     return [
-      `# ${view.teamName}${vsSuffix} — ${view.mapName} · ${view.sideLabel}`,
+      isSelfScout
+        ? `# Self-Scout Report — ${teamName}`
+        : `# ${view.teamName}${vsSuffix} — ${view.mapName} · ${view.sideLabel}`,
       '> **[VCT AGGREGATE CASE STUDY]** Strictly aggregate stats from VCT Americas GRID telemetry (raw event streams excluded per GRID data license).',
       '',
       `- **Source:** VCT GRID Aggregate Case Study (zero raw telemetry redistributed)`,
+      `- **Match breadth:** ${view.aggregateBreadth}`,
       `- **Tournament:** ${view.tournament}`,
       `- **Provenance:** ${view.positionProvenance?.summaryText || ''}`,
       '',
-      ...buildAggregateSideMarkdown(view),
+      ...buildAggregateSideMarkdown(view, { scoutMode }),
       '---',
       '*Generated locally by Parallax · Match data provided by GRID · Not endorsed by Riot Games.*',
     ].join('\n')
@@ -861,7 +944,7 @@ export function buildMarkdownBrief(params) {
   const counterPlayPlan = sortCounterPlayGroups(getCounterPlayGroups(rounds))
   const counterCompText = resolveCounterCompText(matchData, filters?.map)
   const opNoun = getExportRoundNoun(rounds, weaponFilter)
-  const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const opponent = isSelfScout ? teamName : matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const mapLabel = !isWildcard(filters?.map) ? filters.map : 'All Maps'
@@ -882,7 +965,7 @@ export function buildMarkdownBrief(params) {
       ? sniperMap[filters.sniperId]?.name || filters.sniperId
       : 'All Players'
 
-  const display = resolveDisplayKpis(kpis, rounds, weaponFilter)
+  const display = resolveDisplayKpis(kpis, rounds, weaponFilter, scoutMode)
   const sourceLabel = isSynthetic ? 'Sample Match' : 'GRID VCT Data'
   const arsenalRows = buildArsenalSummary(matchData, rounds)
   const econRows = buildEconomyTierSummary(
@@ -901,18 +984,34 @@ export function buildMarkdownBrief(params) {
     filteredRounds: rounds,
     kpis,
     opNoun,
+    scoutMode,
   })
+  const primaryTakeaways = takeaways.filter((item) => !item.isWatchlist)
+  const watchlistTakeaways = takeaways.filter((item) => item.isWatchlist)
   const escapeSummaryLine = formatEscapeSummaryLine(rounds)
   const seriesHeadingTag = matchCount > 1 ? ` · ${matchCount}-Match Series` : ''
+  const isSyntheticSelfDemo = Boolean(matchData?.meta?.isSyntheticSelfDemo)
 
-  const lines = [`# ${opponent}${seriesHeadingTag} — ${mapLabel} · ${sideLabel}`]
-  if (isSynthetic) {
+  const lines = [
+    isSyntheticSelfDemo
+      ? `# [SYNTHETIC SELF-SCOUT DEMO] ${teamName}${seriesHeadingTag} — ${mapLabel} · ${sideLabel}`
+      : isSelfScout
+        ? `# Self-Scout Report — ${teamName}`
+        : `# ${opponent}${seriesHeadingTag} — ${mapLabel} · ${sideLabel}`,
+  ]
+  if (isSyntheticSelfDemo) {
+    lines.push(
+      '> **[SYNTHETIC DEMO · SELF-SCOUT]** Synthetic 2-match demonstration of the Cloud9 self-scouting workflow — not real VCT match telemetry.',
+    )
+  } else if (isSynthetic) {
     lines.push('> **[SAMPLE MATCH]** Generated from synthetic match telemetry.')
   }
   lines.push(
     '',
     '## Scope',
-    `- **Data Source:** ${sourceLabel}${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}${matchCount > 1 ? ` (${matchCount}-Match Series)` : ''}`,
+    `- **Data Source:** ${
+      isSyntheticSelfDemo ? 'Synthetic Demo · Self-Scout' : sourceLabel
+    }${matchData?.meta?.matchLabel ? ` · ${matchData.meta.matchLabel}` : ''}${matchCount > 1 ? ` (${matchCount}-Match Series)` : ''}`,
     `- **Map / Side:** ${mapLabel} · ${sideLabel}`,
     `- **Countering Comp:** ${counterCompText || 'Not available in imported JSON'}`,
     `- **Weapon Filter:** ${weaponFilterLabel}`,
@@ -926,14 +1025,31 @@ export function buildMarkdownBrief(params) {
     '',
     ...buildKpiTable(display, rounds),
     '',
-    '## Key Takeaways',
+    `## ${isSelfScout ? 'Self-Scout Action Plan' : 'Key Takeaways'}`,
     '',
-    ...(takeaways.length > 0
-      ? takeaways.map((item) => {
+    ...(primaryTakeaways.length > 0
+      ? primaryTakeaways.map((item) => {
           const refs = item.rounds?.length > 0 ? ` (${formatRoundRefs(item.rounds)})` : ''
-          return `- **${item.category} (${item.evidenceLabel}):** ${item.text}${refs}`
+          const ci = item.ci95 ? ` · 95% CI ${item.ci95.lowerPct}–${item.ci95.upperPct}%` : ''
+          return `- **${item.category} (${item.evidenceLabel}${isSelfScout ? ci : ''}):** ${item.text}${refs}`
         })
-      : ['- No sniper rounds match the current filters.']),
+      : rounds.length === 0
+        ? ['- No sniper rounds match the current filters.']
+        : ['- No established or emerging patterns yet — see watchlist notes below.']),
+    ...(watchlistTakeaways.length > 0
+      ? [
+          '',
+          isSelfScout
+            ? '### Observed once — investigate further'
+            : '### Watchlist — Observed Once (Investigate Further)',
+          '',
+          ...watchlistTakeaways.map((item) => {
+            const refs = item.rounds?.length > 0 ? ` (${formatRoundRefs(item.rounds)})` : ''
+            const ci = item.ci95 ? ` · 95% CI ${item.ci95.lowerPct}–${item.ci95.upperPct}%` : ''
+            return `- **${item.category} (${item.evidenceLabel}${isSelfScout ? ci : ''}):** ${item.text}${refs}`
+          }),
+        ]
+      : []),
     '',
     '## Sniper Arsenal Breakdown',
     '',
@@ -965,7 +1081,7 @@ export function buildMarkdownBrief(params) {
   }
   lines.push(
     '',
-    `## Hero-Drop Vulnerability & Weak Anchor Callout (${formatSample(drops.length, rounds.length, opNoun)})`,
+    `## ${isSelfScout ? 'Exposed Anchor Risk' : 'Hero-Drop Vulnerability & Weak Anchor Callout'} (${formatSample(drops.length, rounds.length, opNoun)})`,
     '',
   )
 
@@ -978,7 +1094,10 @@ export function buildMarkdownBrief(params) {
     lines.push('')
   }
 
-  lines.push(`## Counter-Play Gameplan (${counterPlayPlan.length} unique callouts)`, '')
+  lines.push(
+    `## ${isSelfScout ? 'Opponent Counter-Risk' : 'Counter-Play Gameplan'} (${counterPlayPlan.length} unique callouts)`,
+    '',
+  )
   if (counterPlayPlan.length === 0) {
     lines.push('No counter-play callouts match the current filters.', '')
   } else {
@@ -1225,7 +1344,8 @@ function getClippedSingleLine(ctx, text, maxWidth) {
 async function renderAggregatePngBriefBlob(matchData, filters) {
   const requestedSide =
     filters?.side && !isWildcard(filters.side) ? filters.side : 'defense'
-  const view = buildAggregateBoardView(matchData, requestedSide)
+  const requestedMap = filters?.map && !isWildcard(filters.map) ? filters.map : null
+  const view = buildAggregateBoardView(matchData, requestedSide, requestedMap)
   if (!view) throw new Error('Unable to build aggregate brief view.')
   const roundsCount = view?.kpis?.totalOpRounds || 0
   const sideTotal = view?.sideStats?.sampleSummary?.totalSideRounds || 0
@@ -1293,7 +1413,7 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
     view?.counterTeamAgents?.length > 0
       ? ` · Countering Comp: ${view.counterTeamAgents.join(', ')}`
       : ''
-  const scopeText = `Scope: ${view?.tournament || 'VCT Americas (GRID Match)'} · VCT GRID Aggregate Case Study · All Snipers · ${roundsCount} ${pluralize(
+  const scopeText = `Scope: ${view?.aggregateBreadth || 'Single-match aggregate (n = 1 match)'} · ${view?.tournament || 'VCT Americas (GRID Match)'} · VCT GRID Aggregate Case Study · All Snipers · ${roundsCount} ${pluralize(
     roundsCount,
     opNoun,
   )} (${sideTotal} played)${compText}`
@@ -1789,6 +1909,10 @@ export async function renderPngBriefBlob(params) {
     filteredRounds,
     heroDropRounds: providedHeroDropRounds = [],
   } = params
+  const scoutMode = normalized(params?.scoutMode || matchData?.meta?.scoutMode) === 'self'
+    ? 'self'
+    : 'opponent'
+  const isSelfScout = scoutMode === 'self'
 
   if (isAggregateCaseStudyData(matchData)) {
     return renderAggregatePngBriefBlob(matchData, filters)
@@ -1812,7 +1936,9 @@ export async function renderPngBriefBlob(params) {
         .filter((sniper) => sniper?.playerId)
         .map((sniper) => [sniper.playerId, sniper]),
     )
-  const opponent = matchData?.meta?.opponentTeam || 'Unknown Opponent'
+  const opponent = isSelfScout
+    ? matchData?.meta?.teamName || matchData?.teamName || matchData?.meta?.opponentTeam || 'Unknown Team'
+    : matchData?.meta?.opponentTeam || 'Unknown Opponent'
   const matchCount = getMatchCount(matchData)
   const isSynthetic = Boolean(matchData?.meta?.isSynthetic)
   const mapLabel = !isWildcard(filters?.map) ? filters.map : 'All Maps'
@@ -1833,17 +1959,27 @@ export async function renderPngBriefBlob(params) {
       : 'Standard Buy'
     : 'All Buy Types'
 
+  const isSyntheticSelfDemo = Boolean(matchData?.meta?.isSyntheticSelfDemo)
   const seriesHeadlineTag = matchCount > 1 ? ` · ${matchCount}-Match Series` : ''
-  const headline = `${opponent}${seriesHeadlineTag} · ${mapLabel} · ${sideLabel}`
+  const headline = isSelfScout
+    ? `${opponent}${seriesHeadlineTag} · ${mapLabel} · ${sideLabel}`
+    : `${opponent}${seriesHeadlineTag} · ${mapLabel} · ${sideLabel}`
   const compScopeSuffix = counterCompText ? ` · Countering Comp: ${counterCompText}` : ''
-  const scopeText = `Scope: ${weaponFilterLabel} · ${economyTierLabel} · ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel} · ${rounds.length} ${pluralize(
+  const syntheticPrefix = isSyntheticSelfDemo
+    ? 'SYNTHETIC SELF-SCOUT DEMO · Not real VCT telemetry · '
+    : ''
+  const scopeText = `${syntheticPrefix}Scope: ${weaponFilterLabel} · ${economyTierLabel} · ${sniperLabel} · ${phaseLabel} · ${buyTypeLabel} · ${rounds.length} ${pluralize(
     rounds.length,
     opNoun,
   )}${compScopeSuffix} · Source rounds: ${formatRoundRefs(sortRounds(rounds))}`
-  const sourceBadge = isSynthetic ? 'SAMPLE MATCH' : 'GRID VCT DATA'
+  const sourceBadge = isSyntheticSelfDemo
+    ? 'SYNTHETIC DEMO · SELF-SCOUT'
+    : isSynthetic
+      ? 'SAMPLE MATCH'
+      : 'GRID VCT DATA'
   const weaponBadge = weaponFilterLabel.toUpperCase()
 
-  const display = resolveDisplayKpis(kpis, rounds, weaponFilter)
+  const display = resolveDisplayKpis(kpis, rounds, weaponFilter, scoutMode)
   const kpiItems = [
     { label: 'BUY RATE', value: display.buyRate, sub: display.buyRateSub, color: '#FFFFFF' },
     { label: 'DUEL WIN', value: display.duelWin, sub: display.duelWinSub, color: '#5EEAD4' },
@@ -2077,6 +2213,15 @@ export async function renderPngBriefBlob(params) {
   headlineLines.forEach((line, index) =>
     ctx.fillText(line, padding, headlineTop + (index + 1) * 44 - 6),
   )
+  if (isSelfScout && !isSyntheticSelfDemo && headlineLines.length === 1) {
+    ctx.font = `600 11px ${UI_FONT_FAMILY}`
+    const selfScoutLabel = 'SELF-SCOUT'
+    const labelX = padding + ctx.measureText(headlineLines[0]).width + 14
+    if (labelX + ctx.measureText(selfScoutLabel).width <= W - padding) {
+      ctx.fillStyle = '#A7DCCD'
+      ctx.fillText(selfScoutLabel, labelX, headlineTop + 27)
+    }
+  }
   ctx.fillStyle = '#9FB2C5'
   ctx.font = scopeFont
   scopeLines.forEach((line, index) =>
@@ -2473,7 +2618,11 @@ export async function renderPngBriefBlob(params) {
   drawHairline(ctx, rightX, calloutHeaderY - 10, rightX + columnWidth, calloutHeaderY - 10)
   ctx.fillStyle = '#6BF0CC'
   ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
-  ctx.fillText(`COUNTER-PLAY GAMEPLAN · ${calloutRows.length} UNIQUE`, rightX, calloutHeaderY + 10)
+  ctx.fillText(
+    `${isSelfScout ? 'SELF-SCOUT PRIORITIES' : 'COUNTER-PLAY GAMEPLAN'} · ${calloutRows.length} UNIQUE`,
+    rightX,
+    calloutHeaderY + 10,
+  )
 
   let calloutY = calloutHeaderY + 28
   if (calloutRows.length === 0) {
