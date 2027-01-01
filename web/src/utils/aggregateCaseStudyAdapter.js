@@ -3,6 +3,47 @@
  * (no raw event stream or coordinates) into Parallax Board & Export view models.
  */
 
+import { wilsonInterval } from './statisticalConfidence.js'
+
+function parseTakeawayConfidenceMeta(item, sideStats, fallbackMatchCount) {
+  const shortMatch = String(item?.confidence?.shortLabel || '').match(/(\d+)\s+of\s+(\d+)/i)
+  const evMatch = String(item?.evidenceLabel || '').match(/(\d+)\s+of\s+(\d+)/i)
+  const spanMatch = String(item?.confidence?.shortLabel || item?.confidence?.guidance || '').match(
+    /(\d+)\s+match(?:es)?/i,
+  )
+
+  const count = shortMatch
+    ? Number(shortMatch[1])
+    : evMatch
+      ? Number(evMatch[1])
+      : 0
+  const total = shortMatch
+    ? Number(shortMatch[2])
+    : evMatch
+      ? Number(evMatch[2])
+      : parseTakeawaySampleSize(item, sideStats)
+  const matchCount = spanMatch ? Number(spanMatch[1]) : fallbackMatchCount
+  const sample = { count, total, matchCount }
+
+  const rawConfidence = item?.confidence || null
+  if (!rawConfidence) {
+    return { confidence: null, ci95: item?.ci95 || null, confidenceSample: sample }
+  }
+  let ci95 = rawConfidence.ci95 || item?.ci95 || null
+  if (!ci95 && total > 0) {
+    const bounds = wilsonInterval(count, total)
+    ci95 = {
+      lowerPct: Math.round(bounds.lower * 100),
+      upperPct: Math.round(bounds.upper * 100),
+    }
+  }
+  return {
+    confidence: ci95 && rawConfidence.ci95 !== ci95 ? { ...rawConfidence, ci95 } : rawConfidence,
+    ci95,
+    confidenceSample: sample,
+  }
+}
+
 export function formatAggregateBreadth(matchCount, seriesCount = null, explicitBreadth = null) {
   if (typeof explicitBreadth === 'string' && explicitBreadth.trim()) {
     return explicitBreadth.trim()
@@ -292,22 +333,26 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense', request
     rounds: [],
   }))
 
-  const takeaways = (sideStats.coachingTakeaways || []).map((item) => ({
-    id: item.id,
-    category: item.category,
-    accentColor: item.accentColor || '#5EEAD4',
-    sampleSize: parseTakeawaySampleSize(item, sideStats),
-    evidenceLabel: item.evidenceLabel || '',
-    segments: [{ text: item.text || '', strong: false }],
-    text: item.text || '',
-    rounds: [],
-    confidence: item.confidence || null,
-    confidenceTier: item.confidenceTier || item.confidence?.tier || null,
-    confidenceLabel: item.confidenceLabel || item.confidence?.label || null,
-    confidenceGuidance: item.confidenceGuidance || item.confidence?.guidance || null,
-    ci95: item.ci95 || item.confidence?.ci95 || null,
-    isWatchlist: Boolean(item.isWatchlist),
-  }))
+  const takeaways = (sideStats.coachingTakeaways || []).map((item) => {
+    const resolvedMeta = parseTakeawayConfidenceMeta(item, sideStats, matchCount)
+    return {
+      id: item.id,
+      category: item.category,
+      accentColor: item.accentColor || '#5EEAD4',
+      sampleSize: parseTakeawaySampleSize(item, sideStats),
+      evidenceLabel: item.evidenceLabel || '',
+      segments: [{ text: item.text || '', strong: false }],
+      text: item.text || '',
+      rounds: [],
+      confidence: resolvedMeta.confidence,
+      confidenceSample: resolvedMeta.confidenceSample,
+      confidenceTier: item.confidenceTier || resolvedMeta.confidence?.tier || null,
+      confidenceLabel: item.confidenceLabel || resolvedMeta.confidence?.label || null,
+      confidenceGuidance: item.confidenceGuidance || resolvedMeta.confidence?.guidance || null,
+      ci95: resolvedMeta.ci95,
+      isWatchlist: Boolean(item.isWatchlist),
+    }
+  })
 
   return {
     teamName,

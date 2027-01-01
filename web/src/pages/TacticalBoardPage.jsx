@@ -1741,7 +1741,7 @@ export default function TacticalBoardPage({
 
               <KpiStrip
                 kpis={aggregateView.kpis}
-                opNoun={aggregateView.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'}
+                opNoun="sniper round"
                 weaponFilter="ALL"
                 scoutMode={scoutMode}
               />
@@ -2981,7 +2981,7 @@ export default function TacticalBoardPage({
             economyBreakdown={aggregateView.economyBreakdown}
             angleBreakdown={aggregateView.angleSummary.angleBreakdown}
             timingSummary={aggregateView.timingSummary}
-            opNoun={aggregateView.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'}
+            opNoun="sniper round"
             selectedMap={aggregateView.mapName}
             sideLabel={aggregateView.sideLabel}
             opponentName={

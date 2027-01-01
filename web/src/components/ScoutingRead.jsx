@@ -15,6 +15,7 @@ import {
   SMALL_SAMPLE_SIZE,
   buildPositionProvenance,
   countUniqueRounds,
+  formatHoldPercentage,
   formatSample,
   getAngleSummary,
   getEscapeBreakdown,
@@ -22,6 +23,7 @@ import {
   getMatchCount,
   getRoundKey,
   getTimingSummary,
+  getVisibleHoldAreas,
   pluralize,
 } from '../utils/matchAnalytics'
 
@@ -141,6 +143,9 @@ export default function ScoutingRead({
   onOpenExport,
 }) {
   const [copiedBrief, setCopiedBrief] = useState(false)
+  const [expandedHoldScopeKey, setExpandedHoldScopeKey] = useState(null)
+  const holdScopeKey = `${opponentName || ''}::${selectedMap || ''}::${sideLabel || ''}::${aggregateMode ? 'agg' : 'raw'}`
+  const showAllHoldAreas = expandedHoldScopeKey === holdScopeKey
   const copyTimerRef = useRef(null)
 
   useEffect(() => {
@@ -160,6 +165,14 @@ export default function ScoutingRead({
   const holdAreas = useMemo(
     () => (Array.isArray(holdAreasProp) ? holdAreasProp : getHoldAreas(filteredRounds)),
     [holdAreasProp, filteredRounds],
+  )
+  const {
+    sorted: sortedHoldAreas,
+    hasMore: hasMoreHoldAreas,
+    visible: visibleHoldAreas,
+  } = useMemo(
+    () => getVisibleHoldAreas(holdAreas, showAllHoldAreas, 8),
+    [holdAreas, showAllHoldAreas],
   )
   const escapeStats = useMemo(
     () => (aggregateMode ? { totalWithEscape: 0, items: [] } : getEscapeBreakdown(filteredRounds)),
@@ -432,7 +445,7 @@ export default function ScoutingRead({
         </div>
 
         {/* 2-Column Bento Grid: Card D (12) + Card A (7) + Card B (5) + Card C (12) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Card D — Sniper Arsenal Mix & Buy Rate by Economy Tier */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-0 lg:divide-x lg:divide-white/10">
@@ -714,7 +727,7 @@ export default function ScoutingRead({
           </article>
 
           {/* Card A — Hold Position Distribution */}
-          <article className="lg:col-span-7 h-full bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
+          <article className="lg:col-span-7 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="flex flex-col gap-0.5">
                 <h3 className="font-display text-lg font-bold text-white tracking-tight">
@@ -729,17 +742,18 @@ export default function ScoutingRead({
               </SampleSize>
             </div>
 
-            {holdAreas.length === 0 ? (
+            {sortedHoldAreas.length === 0 ? (
               <p className="text-sm text-[#8EA4BE] py-6">
                 No hold positions recorded for the current filter.
               </p>
             ) : (
               <div className="flex flex-col gap-4">
-                {holdAreas.map((item, idx) => {
+                {visibleHoldAreas.map((item, idx) => {
                   const isTop = idx === 0
                   const hasActiveRound = item.rounds.some((r) => getRoundKey(r) === activeKey)
                   const isHighlighted = isTop || hasActiveRound
-                  const barWidth = Math.max(4, Math.min(100, item.pct))
+                  const barWidth = Math.max(item.count > 0 ? 4 : 0, Math.min(100, item.pct))
+                  const pctLabel = formatHoldPercentage(item.pct, item.count)
 
                   return (
                     <div key={item.area} className="flex flex-col gap-2">
@@ -750,7 +764,7 @@ export default function ScoutingRead({
                               {item.area}
                             </span>
                             <span className="inline-flex items-baseline gap-2 tabular-nums">
-                              <span className="text-sm font-bold text-white">{item.pct}%</span>
+                              <span className="text-sm font-bold text-white">{pctLabel}</span>
                               <SampleSize total={totalRounds}>
                                 {formatSample(item.count, totalRounds, opNoun)}
                               </SampleSize>
@@ -774,7 +788,7 @@ export default function ScoutingRead({
                           <button
                             type="button"
                             onClick={() => onInspect?.(item.rounds[0])}
-                            aria-label={`Inspect ${item.area}, ${item.pct}%, held in ${formatSample(
+                            aria-label={`Inspect ${item.area}, ${pctLabel}, held in ${formatSample(
                               item.count,
                               totalRounds,
                               opNoun,
@@ -792,7 +806,7 @@ export default function ScoutingRead({
                                 {item.area}
                               </span>
                               <span className="inline-flex items-baseline gap-2 tabular-nums">
-                                <span className="text-sm font-bold text-white">{item.pct}%</span>
+                                <span className="text-sm font-bold text-white">{pctLabel}</span>
                                 <SampleSize total={totalRounds}>
                                   {formatSample(item.count, totalRounds, opNoun)}
                                 </SampleSize>
@@ -823,14 +837,33 @@ export default function ScoutingRead({
                     </div>
                   )
                 })}
+
+                {hasMoreHoldAreas && (
+                  <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedHoldScopeKey((prev) =>
+                          prev === holdScopeKey ? null : holdScopeKey,
+                        )
+                      }
+                      aria-expanded={showAllHoldAreas}
+                      className="text-xs font-medium text-[#8EA4BE] hover:text-[#5EEAD4] transition-colors cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded tabular-nums"
+                    >
+                      {showAllHoldAreas
+                        ? 'Show top 8'
+                        : `Show all ${sortedHoldAreas.length} locations`}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </article>
 
           {/* Right Column Stack: Balanced Two-Card Layout (no dead vertical void above Weak Anchor) */}
-          <div className="lg:col-span-5 flex flex-col gap-6 h-full">
+          <div className="lg:col-span-5 flex flex-col gap-6">
             {/* Card B1 — Contact Timing & 0–20s vs 20–40s Comparison */}
-            <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col justify-between gap-4 flex-1">
+            <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-col gap-0.5">
@@ -1842,7 +1875,13 @@ export default function ScoutingRead({
                             {item.category}
                           </span>
                         </span>
-                        {item.confidence && <ConfidenceTag confidence={item.confidence} />}
+                        {item.confidence && (
+                          <ConfidenceTag
+                            confidence={item.confidence}
+                            evidenceLabel={item.evidenceLabel}
+                            sample={item.confidenceSample}
+                          />
+                        )}
                       </span>
 
                       <SampleSize total={item.sampleSize}>{item.evidenceLabel}</SampleSize>

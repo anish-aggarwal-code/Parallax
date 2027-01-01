@@ -3,10 +3,11 @@
  * breakdown and both Coach Brief exports so they can never disagree.
  */
 
-import { getMatchCount, isScoutedTeamLoss } from './matchAnalytics.js'
+import { getMatchCount, isScoutedTeamLoss, pluralize } from './matchAnalytics.js'
 import {
   assessStatisticalConfidence,
   countSupportingMatches,
+  wilsonInterval,
 } from './statisticalConfidence.js'
 
 export const METHODOLOGY_LEGEND =
@@ -51,6 +52,116 @@ export function getConfidenceTone(confidence) {
 
 export function formatCi(ci95) {
   return ci95 ? `95% CI: ${ci95.lowerPct}%–${ci95.upperPct}%` : ''
+}
+
+function extractRatioPair(text) {
+  const match = String(text || '').match(/(\d+)\s+of\s+(\d+)/i)
+  return match ? { count: Number(match[1]), total: Number(match[2]) } : null
+}
+
+function cleanEvidenceText(evidenceLabel) {
+  return String(evidenceLabel || '')
+    .trim()
+    .replace(/\s+won$/i, '')
+    .trim()
+}
+
+function inferSampleUnit(evidenceLabel, total) {
+  const clean = cleanEvidenceText(evidenceLabel).toLowerCase()
+  if (clean.includes('hero-drop')) return pluralize(total, 'Hero-Drop')
+  if (clean.includes('opening duel')) return pluralize(total, 'opening duel')
+  if (clean.includes('sniper death')) return pluralize(total, 'sniper death')
+  if (clean.includes('sniper hold')) return pluralize(total, 'sniper hold')
+  if (clean.includes('non-full-buy round')) return pluralize(total, 'non-Full-Buy round')
+  if (clean.includes('escaped duel') || clean.includes('exit')) return pluralize(total, 'duel exit')
+  if (clean.includes('round') || /\brds?\b/.test(clean)) return pluralize(total, 'round')
+  return pluralize(total, 'round')
+}
+
+export function buildConfidenceTooltipDetails(confidence, { evidenceLabel = '', sample = null } = {}) {
+  if (!confidence) return null
+
+  const shortPair = extractRatioPair(confidence.shortLabel)
+  const guidancePair = extractRatioPair(confidence.guidance)
+  const cleanedEvidence = cleanEvidenceText(evidenceLabel)
+  const evidencePair = extractRatioPair(cleanedEvidence)
+
+  const count = Number.isFinite(sample?.count)
+    ? sample.count
+    : shortPair?.count ?? guidancePair?.count ?? evidencePair?.count ?? 0
+  const total = Number.isFinite(sample?.total) && sample.total > 0
+    ? sample.total
+    : shortPair?.total ?? guidancePair?.total ?? evidencePair?.total ?? 0
+
+  let ci95 = confidence.ci95 || null
+  if (!ci95 && total > 0) {
+    const interval = wilsonInterval(count, total)
+    ci95 = {
+      lowerPct: Math.round(interval.lower * 100),
+      upperPct: Math.round(interval.upper * 100),
+    }
+  }
+
+  const ciText = ci95 && total > 0
+    ? `95% Wilson CI: ${ci95.lowerPct}%–${ci95.upperPct}%`
+    : '95% Wilson CI: — (0 trials)'
+
+  let sampleValue = ''
+  if (
+    evidencePair &&
+    total > 0 &&
+    evidencePair.count === count &&
+    evidencePair.total === total &&
+    cleanedEvidence
+  ) {
+    sampleValue = cleanedEvidence
+  } else if (total > 0) {
+    sampleValue = `${count} of ${total} ${inferSampleUnit(cleanedEvidence, total)}`
+  } else if (cleanedEvidence) {
+    sampleValue = cleanedEvidence
+  } else {
+    sampleValue = '0 rounds'
+  }
+  const sampleText = `Sample: ${sampleValue}`
+
+  const matchSpanMatch = String(confidence.shortLabel || confidence.guidance || '').match(
+    /(\d+)\s+match(?:es)?/i,
+  )
+  const matchCount = Number.isFinite(sample?.matchCount) && sample.matchCount > 0
+    ? sample.matchCount
+    : matchSpanMatch
+      ? Number(matchSpanMatch[1])
+      : 1
+
+  let tierExplanation = ''
+  if (confidence.tier === 'established') {
+    tierExplanation = matchCount >= 2
+      ? `Multi-match recurring tendency (${matchCount} matches)`
+      : 'Multi-match recurring tendency'
+  } else if (confidence.tier === 'emerging') {
+    if (confidence.isSingleMatch) {
+      tierExplanation = 'Observed within 1 match — confirm across series'
+    } else if (confidence.isLowSample) {
+      tierExplanation = 'Limited sample size — verify in VOD'
+    } else {
+      tierExplanation = 'Emerging tendency — monitor over more rounds'
+    }
+  } else if (confidence.tier === 'observed_once') {
+    tierExplanation = 'Single-round sample — verify in VOD'
+  } else {
+    tierExplanation = 'Insufficient supporting rounds in this sample'
+  }
+
+  return {
+    ciText,
+    sampleText,
+    tierExplanation,
+    ci95,
+    count,
+    total,
+    matchCount,
+    srText: `${ciText} · ${sampleText} · ${tierExplanation}`,
+  }
 }
 
 export function formatConfidenceTooltip(confidence) {

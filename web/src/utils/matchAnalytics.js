@@ -427,7 +427,26 @@ export function getOpRoundNoun(rounds) {
 }
 
 export function pluralize(count, noun) {
-  return count === 1 ? noun : `${noun}s`
+  const base = String(noun || '').trim()
+  if (!base) return ''
+  const singular = base.endsWith('s') && !base.endsWith('ss') ? base.slice(0, -1) : base
+  return count === 1 ? singular : `${singular}s`
+}
+
+export function formatHoldPercentage(pct, count = 0) {
+  if (count > 0 && Number(pct) < 1) return '<1%'
+  return `${pct}%`
+}
+
+export function getVisibleHoldAreas(holdAreas, showAll = false, limit = 8) {
+  const sorted = Array.isArray(holdAreas)
+    ? [...holdAreas].sort((a, b) => (b?.count || 0) - (a?.count || 0))
+    : []
+  return {
+    sorted,
+    hasMore: sorted.length > limit,
+    visible: showAll || sorted.length <= limit ? sorted : sorted.slice(0, limit),
+  }
 }
 
 export function formatSample(count, total, noun) {

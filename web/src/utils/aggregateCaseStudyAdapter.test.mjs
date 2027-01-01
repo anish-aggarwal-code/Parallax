@@ -9,6 +9,13 @@ import {
   resolveAggregateDefaultSide,
 } from './aggregateCaseStudyAdapter.js'
 import {
+  formatHoldPercentage,
+  formatKpiSamples,
+  formatSample,
+  getVisibleHoldAreas,
+  pluralize,
+} from './matchAnalytics.js'
+import {
   buildBriefFilename,
   buildFullSeriesFilename,
   buildFullSeriesMarkdown,
@@ -145,4 +152,35 @@ test('Aggregate Markdown exports preserve KPIs, Weak Anchor, and omit raw round 
     ),
     'parallax-brief-mibr-pearl-defense.png',
   )
+})
+
+test('pluralization, <1% hold label, and Top-8 location capping work cleanly on multi-match views', () => {
+  assert.equal(pluralize(1, 'sniper round'), 'sniper round')
+  assert.equal(pluralize(277, 'sniper round'), 'sniper rounds')
+  assert.equal(pluralize(277, 'sniper rounds'), 'sniper rounds')
+  assert.equal(formatSample(1, 277, 'sniper round'), '1 of 277 sniper rounds')
+  assert.equal(formatSample(1, 277, 'sniper rounds'), '1 of 277 sniper rounds')
+
+  const kpiText = formatKpiSamples(
+    { opBuyRounds: 270, totalSideRounds: 607, duelWins: 111, duelsFought: 228, totalKills: 255, totalOpRounds: 277, opDeathLosses: 73, opDeaths: 117 },
+    'sniper round',
+  )
+  assert.equal(kpiText.avgKills, '255 kills in 277 sniper rounds')
+  assert.equal(/\broundss\b/i.test(JSON.stringify(kpiText)), false)
+
+  assert.equal(formatHoldPercentage(0, 1), '<1%')
+  assert.equal(formatHoldPercentage(0.4, 1), '<1%')
+  assert.equal(formatHoldPercentage(0, 0), '0%')
+  assert.equal(formatHoldPercentage(12, 33), '12%')
+
+  const payload = getMibrAggregatePayload()
+  const defView = buildAggregateBoardView(payload.data, 'defense', 'All Maps')
+  const collapsed = getVisibleHoldAreas(defView.holdAreas, false, 8)
+  assert.equal(collapsed.hasMore, true)
+  assert.equal(collapsed.visible.length, 8)
+  assert.ok(collapsed.visible[0].count >= collapsed.visible[7].count)
+
+  const expanded = getVisibleHoldAreas(defView.holdAreas, true, 8)
+  assert.equal(expanded.visible.length, defView.holdAreas.length)
+  assert.ok(expanded.visible.some((h) => h.count > 0 && h.pct === 0 && formatHoldPercentage(h.pct, h.count) === '<1%'))
 })

@@ -10,6 +10,7 @@ import { generateTakeaways } from './generateTakeaways.js'
 import {
   buildPositionProvenance,
   countUniqueRounds,
+  formatHoldPercentage,
   formatKpiSamples,
   formatSample,
   getAngleSummary,
@@ -525,7 +526,8 @@ export function buildFullSeriesFilename(matchData) {
 
 function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
   const isSelfScout = scoutMode === 'self'
-  const opNoun = view.kpis.totalOpRounds === 1 ? 'sniper round' : 'sniper rounds'
+  const opNoun = 'sniper round'
+  const opPluralLabel = pluralize(view.kpis.totalOpRounds, opNoun)
   const sideTotal = view.sideStats.sampleSummary?.totalSideRounds || 0
   const display = {
     buyRate: sideTotal > 0 ? `${view.kpis.buyRatePct}%` : '—',
@@ -594,7 +596,7 @@ function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
           .filter((w) => w.count > 0)
           .map(
             (w) =>
-              `- **${w.label}:** ${w.sharePct}% (${w.count} of ${view.kpis.totalOpRounds} ${opNoun}) · ${w.duelWinPct}% duel win · ${w.totalKills} ${pluralize(w.totalKills, 'kill')}`,
+              `- **${w.label}:** ${w.sharePct}% (${w.count} of ${view.kpis.totalOpRounds} ${opPluralLabel}) · ${w.duelWinPct}% duel win · ${w.totalKills} ${pluralize(w.totalKills, 'kill')}`,
           )
       : ['- No sniper rounds recorded on this side.']),
     '',
@@ -640,7 +642,7 @@ function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
     `- **Average contact:** ${contactLine}`,
     ...(view.holdAreas.length > 0
       ? view.holdAreas.map(
-          (h) => `- **${h.area}:** ${h.pct}% (${h.count} of ${view.kpis.totalOpRounds} ${opNoun})`,
+          (h) => `- **${h.area}:** ${formatHoldPercentage(h.pct, h.count)} (${h.count} of ${view.kpis.totalOpRounds} ${opPluralLabel})`,
         )
       : ['- No sniper hold zones recorded on this side.']),
     '',
@@ -663,7 +665,7 @@ function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
     ...(view.topCounterPlayCalls.length > 0
       ? view.topCounterPlayCalls.map(
           (cp) =>
-            `- **${formatCounterPlayExecution(cp)} · ${cp.count} of ${view.kpis.totalOpRounds} ${opNoun}:** ${cp.callout}`,
+            `- **${formatCounterPlayExecution(cp)} · ${cp.count} of ${view.kpis.totalOpRounds} ${opPluralLabel}:** ${cp.callout}`,
         )
       : ['No counter-play calls recorded on this side.']),
     '',
@@ -1349,7 +1351,9 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
   if (!view) throw new Error('Unable to build aggregate brief view.')
   const roundsCount = view?.kpis?.totalOpRounds || 0
   const sideTotal = view?.sideStats?.sampleSummary?.totalSideRounds || 0
-  const opNoun = roundsCount === 1 ? 'sniper round' : 'sniper rounds'
+  const opNoun = 'sniper round'
+  const opPluralLabel = pluralize(roundsCount, opNoun)
+  const opCountUpper = opPluralLabel.toUpperCase()
   const syntheticDropRounds = []
   if (view?.heroDropSummary?.totalHeroDrops > 0) {
     const pat = view.heroDropSummary.downgradePatterns?.[0] || {}
@@ -1433,7 +1437,7 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
     ctx.font = holdLabelFont
     const areaLines = wrapCanvasLines(ctx, hold.area, columnWidth - 84)
     ctx.font = holdMetaFont
-    const metaText = `${hold.count} of ${roundsCount} ${opNoun} · Aggregate first-contact zone`
+    const metaText = `${hold.count} of ${roundsCount} ${opPluralLabel} · Aggregate first-contact zone`
     const phaseLines = wrapCanvasLines(ctx, metaText, columnWidth)
     const areaHeight = areaLines.length * 20
     return {
@@ -1569,7 +1573,7 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
     {
       label: 'AVG KILLS',
       value: roundsCount > 0 ? `${kpis.avgKills}` : '—',
-      sub: `${kpis.totalKills || 0} kills in ${roundsCount} ${opNoun}`,
+      sub: `${kpis.totalKills || 0} kills in ${roundsCount} ${opPluralLabel}`,
       color: '#FFFFFF',
     },
     {
@@ -1768,7 +1772,7 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
   drawHairline(ctx, W / 2, bodyTop, W / 2, bodyTop + bodyHeight)
   ctx.fillStyle = '#6BF0CC'
   ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
-  ctx.fillText(`TOP HOLD ZONES · ${roundsCount} ${opNoun.toUpperCase()}`, leftX, bodyTop + 14)
+  ctx.fillText(`TOP HOLD ZONES · ${roundsCount} ${opCountUpper}`, leftX, bodyTop + 14)
   const contactAvg = view?.timingSummary?.avgContactTimeSec
   ctx.fillStyle = '#FBBF24'
   ctx.font = `600 12.5px ${UI_FONT_FAMILY}`
@@ -1789,7 +1793,7 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
       ctx.fillStyle = '#6BF0CC'
       ctx.font = `700 14px ${UI_FONT_FAMILY}`
       ctx.textAlign = 'right'
-      ctx.fillText(`${row.pct}%`, leftX + columnWidth, holdY + 16)
+      ctx.fillText(formatHoldPercentage(row.pct, row.count), leftX + columnWidth, holdY + 16)
       ctx.textAlign = 'start'
       const barYPos = holdY + row.areaHeight + holdBarOffsetY
       ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
@@ -1807,7 +1811,7 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
   ctx.fillStyle = '#FBBF24'
   ctx.font = `600 11.5px ${UI_FONT_FAMILY}`
   ctx.fillText(
-    `HERO-DROPS · ${view?.heroDropSummary?.totalHeroDrops || 0} OF ${roundsCount} ${opNoun.toUpperCase()}`,
+    `HERO-DROPS · ${view?.heroDropSummary?.totalHeroDrops || 0} OF ${roundsCount} ${opCountUpper}`,
     rightX,
     bodyTop + 14,
   )
@@ -2497,7 +2501,7 @@ export async function renderPngBriefBlob(params) {
       ctx.fillStyle = '#6BF0CC'
       ctx.font = `700 14px ${UI_FONT_FAMILY}`
       ctx.textAlign = 'right'
-      ctx.fillText(`${row.pct}%`, leftX + columnWidth, holdY + 16)
+      ctx.fillText(formatHoldPercentage(row.pct, row.count), leftX + columnWidth, holdY + 16)
       ctx.textAlign = 'start'
 
       const barYPos = holdY + row.areaHeight + holdBarOffsetY
