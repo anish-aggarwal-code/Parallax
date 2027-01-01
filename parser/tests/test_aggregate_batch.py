@@ -340,3 +340,40 @@ def test_bo3_series_deduplicates_by_series_id_and_map_number_and_splits_games(tm
     assert sorted(result["mapsIncluded"]) == ["Ascent", "Pearl"]
     assert result["sides"]["Defense"]["sampleSummary"]["totalSniperRounds"] == 2
     assert "rounds" not in result
+
+
+def test_all_maps_separates_identical_callout_names_by_map(tmp_path):
+    first = tmp_path / "pearl_m.json"
+    second = tmp_path / "ascent_m.json"
+    p_profile = _match_profile("p1", "Cloud9", "s1")
+    p_profile["rounds"][0]["targetArea"] = "A Site"
+    p_profile["rounds"][0]["heroDrop"]["dropperArea"] = "B Site"
+    a_profile = _match_profile("a1", "NRG", "s1")
+    a_profile["meta"]["maps"] = ["Ascent"]
+    a_profile["meta"]["mapRoundTotals"] = {"Ascent": {"attack": 0, "defense": 3}}
+    a_profile["meta"]["roundsByEconomyTier"] = {"Ascent": {"attack": {}, "defense": {"full_buy": 3}}}
+    a_profile["meta"]["counterTeamAgents"] = {"Ascent": ["Omen"]}
+    for r in a_profile["rounds"]:
+        r["map"] = "Ascent"
+        r["targetArea"] = "A Site"
+        if "heroDrop" in r:
+            r["heroDrop"]["dropperArea"] = "B Site"
+    first.write_text(json.dumps(p_profile), encoding="utf-8")
+    second.write_text(json.dumps(a_profile), encoding="utf-8")
+
+    result = export_aggregate_case_study([first, second], team_query="MIBR")
+    all_def = result["sides"]["Defense"]
+    a_site_rows = [row for row in all_def["holdZoneDistribution"] if row["area"] == "A Site"]
+    assert len(a_site_rows) == 2
+    assert {row["map"] for row in a_site_rows} == {"Pearl", "Ascent"}
+
+    early = all_def["timingBreakdown"]["windows"][0]
+    assert early.get("topZoneMap") in {"Pearl", "Ascent"}
+
+    weak_b_sites = [s for s in all_def["heroDropSummary"]["weakAnchorSites"] if s["area"] == "B Site"]
+    assert len(weak_b_sites) == 2
+    assert {s["map"] for s in weak_b_sites} == {"Pearl", "Ascent"}
+
+    ascent_only = result["mapAggregates"]["Ascent"]["sides"]["Defense"]
+    assert all("map" not in row for row in ascent_only["holdZoneDistribution"])
+    assert "topZoneMap" not in ascent_only["timingBreakdown"]["windows"][0]

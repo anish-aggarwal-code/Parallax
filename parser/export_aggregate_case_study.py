@@ -948,19 +948,33 @@ def _aggregate_side_stats(
             _confidence_fields(u_rds, t_total or 0, match_count, "rate")
         )
 
+    group_by_map = _norm(map_name) == "all maps"
+
+    def _zone_text(area_val: str | None, map_val: str | None = None) -> str:
+        area_s = str(area_val or "").strip()
+        map_s = str(map_val or "").strip()
+        if group_by_map and map_s and area_s:
+            return f"{map_s} {area_s}"
+        return area_s
+
     # Hold Zone Distribution (no coordinates!)
-    zone_counts: dict[str, list[dict[str, Any]]] = {}
+    zone_counts: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for r in ordered:
         area = r.get("targetArea")
         if isinstance(area, str) and area.strip():
-            zone_counts.setdefault(area.strip(), []).append(r)
+            row_map = str(r.get("map") or "").strip() if group_by_map else ""
+            zone_counts.setdefault((row_map, area.strip()), []).append(r)
     hold_zone_dist = [
         {
-            "area": area,
+            "area": key_area,
+            **({"map": key_map} if key_map else {}),
             "count": len(rs),
             "pct": _js_round((len(rs) / total_rounds) * 100) if total_rounds > 0 else 0,
         }
-        for area, rs in sorted(zone_counts.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        for (key_map, key_area), rs in sorted(
+            zone_counts.items(),
+            key=lambda kv: (-len(kv[1]), kv[0][1], kv[0][0]),
+        )
     ]
     for zone_row in hold_zone_dist:
         zone_row.update(_confidence_fields(zone_row["count"], total_rounds, match_count, "rate"))
@@ -1001,12 +1015,16 @@ def _aggregate_side_stats(
         b_rounds = timed_groups[b_id]
         b_duels = [r for r in b_rounds if _norm(r.get("outcome")) in DUEL_OUTCOMES]
         b_wins = sum(1 for r in b_rounds if _norm(r.get("outcome")) == "kill")
-        b_zones: dict[str, int] = {}
+        b_zones: dict[tuple[str, str], int] = {}
         for r in b_rounds:
             ar = r.get("targetArea")
             if isinstance(ar, str) and ar.strip():
-                b_zones[ar.strip()] = b_zones.get(ar.strip(), 0) + 1
-        top_zone = sorted(b_zones.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] if b_zones else None
+                r_map = str(r.get("map") or "").strip() if group_by_map else ""
+                b_key = (r_map, ar.strip())
+                b_zones[b_key] = b_zones.get(b_key, 0) + 1
+        top_pair = sorted(b_zones.items(), key=lambda kv: (-kv[1], kv[0][1], kv[0][0]))[0][0] if b_zones else None
+        top_zone_map = top_pair[0] if (top_pair and top_pair[0]) else None
+        top_zone = top_pair[1] if top_pair else None
         timing_windows.append(
             {
                 "id": b_id,
@@ -1018,6 +1036,7 @@ def _aggregate_side_stats(
                 "duelTotal": len(b_duels),
                 "duelWinPct": _js_round((b_wins / len(b_duels)) * 100) if b_duels else 0,
                 "topZone": top_zone,
+                **({"topZoneMap": top_zone_map} if top_zone_map else {}),
             }
         )
         timing_windows[-1].update(
@@ -1059,13 +1078,14 @@ def _aggregate_side_stats(
 
     # Hero-Drop Summary (aggregate patterns only — NO raw coordinates)
     hd_rounds = [r for r in ordered if isinstance(r.get("heroDrop"), dict)]
-    weak_sites: dict[str, int] = {}
+    weak_sites: dict[tuple[str, str], list[dict[str, Any]]] = {}
     pattern_counts: dict[tuple[str, str, str], int] = {}
     dropper_names: dict[str, int] = {}
     for r in hd_rounds:
         d = r["heroDrop"]
         area = (d.get("dropperArea") or "Unknown site").strip()
-        weak_sites[area] = weak_sites.get(area, 0) + 1
+        row_map = str(r.get("map") or "").strip() if group_by_map else ""
+        weak_sites.setdefault((row_map, area), []).append(r)
         dropped = (d.get("droppedWeapon") or "Operator").strip()
         kept = (d.get("keptWeapon") or "Sidearm").strip()
         role = (d.get("dropperAgent") or "Unknown").strip()
@@ -1073,10 +1093,37 @@ def _aggregate_side_stats(
         pattern_counts[(dropped, kept, role)] = pattern_counts.get((dropped, kept, role), 0) + 1
         dropper_names[d_name] = dropper_names.get(d_name, 0) + 1
 
-    top_weak_sites = [
-        {"area": k, "count": v}
-        for k, v in sorted(weak_sites.items(), key=lambda kv: (-kv[1], kv[0]))
-    ]
+    top_weak_sites = []
+    for (s_map, s_area), s_rounds in sorted(
+        weak_sites.items(),
+        key=lambda kv: (-len(kv[1]), kv[0][1], kv[0][0]),
+    ):
+        site_droppers = list(
+            dict.fromkeys(
+                (item["heroDrop"].get("dropperName") or "").strip()
+                for item in s_rounds
+                if (item["heroDrop"].get("dropperName") or "").strip()
+            )
+        )
+        site_kept = list(
+            dict.fromkeys(
+                (item["heroDrop"].get("keptWeapon") or "").strip()
+                for item in s_rounds
+                if (item["heroDrop"].get("keptWeapon") or "").strip()
+            )
+        )
+        pat_parts = [
+            " / ".join(site_droppers) if site_droppers else None,
+            " / ".join(site_kept) if site_kept else None,
+        ]
+        top_weak_sites.append(
+            {
+                "area": s_area,
+                **({"map": s_map} if s_map else {}),
+                "count": len(s_rounds),
+                **({"patternSummary": " · ".join(p for p in pat_parts if p)} if any(pat_parts) else {}),
+            }
+        )
     downgrade_patterns = [
         {
             "droppedWeapon": k[0],
@@ -1086,6 +1133,11 @@ def _aggregate_side_stats(
         }
         for k, v in sorted(pattern_counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
+    top_weak_label = (
+        _zone_text(top_weak_sites[0]["area"], top_weak_sites[0].get("map"))
+        if top_weak_sites
+        else ""
+    )
     hero_drop_summary = {
         "totalHeroDrops": len(hd_rounds),
         "totalSniperRounds": total_rounds,
@@ -1094,7 +1146,7 @@ def _aggregate_side_stats(
         "downgradePatterns": downgrade_patterns,
         "summaryText": (
             f"{len(hd_rounds)} of {total_rounds} {_pluralize(total_rounds, op_noun)} featured a Hero-Drop "
-            f"(weak anchor: {top_weak_sites[0]['area']}, kept {downgrade_patterns[0]['keptWeapon']})"
+            f"(weak anchor: {top_weak_label}, kept {downgrade_patterns[0]['keptWeapon']})"
             if hd_rounds
             else "No Hero-Drop weapon handoffs recorded on this side."
         ),
@@ -1218,8 +1270,15 @@ def _aggregate_side_stats(
     if total_rounds > 0:
         if hd_rounds:
             top_anchor = top_weak_sites[0]["area"]
+            top_anchor_map = top_weak_sites[0].get("map")
+            top_anchor_label = _zone_text(top_anchor, top_anchor_map)
             top_anchor_cnt = top_weak_sites[0]["count"]
-            matching_hd = [r for r in hd_rounds if (r["heroDrop"].get("dropperArea") or "Unknown site").strip() == top_anchor]
+            matching_hd = [
+                r
+                for r in hd_rounds
+                if (r["heroDrop"].get("dropperArea") or "Unknown site").strip() == top_anchor
+                and (not top_anchor_map or str(r.get("map") or "").strip() == top_anchor_map)
+            ]
             droppers = sorted({(r["heroDrop"].get("dropperName") or "their dropper").strip() for r in matching_hd})
             dropped_ws = sorted({(r["heroDrop"].get("droppedWeapon") or "Operator").strip() for r in matching_hd})
             kept_ws = sorted({(r["heroDrop"].get("keptWeapon") or "a sidearm").strip() for r in matching_hd})
@@ -1235,25 +1294,25 @@ def _aggregate_side_stats(
                     top_anchor_cnt,
                     len(hd_rounds),
                     match_count,
-                    top_anchor,
+                    top_anchor_label,
                     kept_ws,
                 )
             elif hero_confidence["tier"] in {"observed_once", "insufficient"}:
                 hero_text = (
-                    f"{hero_confidence['guidance']} Weak-anchor read — pressure {top_anchor} on Hero-Drop rounds: "
+                    f"{hero_confidence['guidance']} Weak-anchor read — pressure {top_anchor_label} on Hero-Drop rounds: "
                     f"{' / '.join(droppers)} {drop_verb} {' / '.join(dropped_ws)} and {anchor_verb} with {' / '.join(kept_ws)} "
                     f"in {drop_sample}."
                 )
             elif hero_confidence["tier"] == "emerging":
                 hero_text = (
-                    f"Emerging Hero-Drop pattern ({drop_sample}) — potential weak-anchor read targeting {top_anchor}: "
+                    f"Emerging Hero-Drop pattern ({drop_sample}) — potential weak-anchor read targeting {top_anchor_label}: "
                     f"{' / '.join(droppers)} {drop_verb} {' / '.join(dropped_ws)} and {anchor_verb} with {' / '.join(kept_ws)}; "
                     f"verify in VOD before committing the call."
                 )
             else:
                 hero_text = (
                     f"Established Hero-Drop vulnerability ({drop_sample} across {match_count} matches) — "
-                    f"pressure {top_anchor} on Hero-Drop rounds: {' / '.join(droppers)} {drop_verb} {' / '.join(dropped_ws)} "
+                    f"pressure {top_anchor_label} on Hero-Drop rounds: {' / '.join(droppers)} {drop_verb} {' / '.join(dropped_ws)} "
                     f"and {anchor_verb} with {' / '.join(kept_ws)}."
                 )
             _add_takeaway(
@@ -1269,16 +1328,20 @@ def _aggregate_side_stats(
 
         if hold_zone_dist:
             top_cnt = hold_zone_dist[0]["count"]
-            top_area_name = hold_zone_dist[0]["area"]
+            top_area_name = _zone_text(hold_zone_dist[0]["area"], hold_zone_dist[0].get("map"))
             tied = [h for h in hold_zone_dist if h["count"] == top_cnt]
             primary_holds = tied[:2] if len(tied) > 1 else [hold_zone_dist[0]]
-            primary_areas = {h["area"] for h in primary_holds}
+            primary_keys = {(h.get("map") or "", h["area"]) for h in primary_holds}
             primary_text = (
-                primary_holds[0]["area"]
+                _zone_text(primary_holds[0]["area"], primary_holds[0].get("map"))
                 if len(primary_holds) == 1
-                else f"{primary_holds[0]['area']} & {primary_holds[1]['area']}"
+                else f"{_zone_text(primary_holds[0]['area'], primary_holds[0].get('map'))} & {_zone_text(primary_holds[1]['area'], primary_holds[1].get('map'))}"
             )
-            primary_rounds = [r for r in ordered if (r.get("targetArea") or "").strip() in primary_areas]
+            primary_rounds = [
+                r
+                for r in ordered
+                if ((str(r.get("map") or "").strip() if group_by_map else ""), (r.get("targetArea") or "").strip()) in primary_keys
+            ]
             primary_times = [
                 float(r["timeSec"])
                 for r in primary_rounds
@@ -1425,11 +1488,15 @@ def _aggregate_side_stats(
             timing_conf = assess_statistical_confidence(
                 dominant_window["count"], known_timing_rounds, match_count, "rate"
             )
+            early_zone = _zone_text(early.get("topZone"), early.get("topZoneMap"))
+            mid_zone = _zone_text(mid.get("topZone"), mid.get("topZoneMap"))
+            dom_zone = _zone_text(dominant_window.get("topZone"), dominant_window.get("topZoneMap"))
             if timing_conf["tier"] in {"observed_once", "insufficient"}:
                 non_zero_wins = [w for w in timing_windows if w["count"] > 0]
                 if len(non_zero_wins) <= 1:
                     only_w = non_zero_wins[0] if non_zero_wins else dominant_window
-                    zone_paren = f" ({only_w['topZone']})" if only_w.get("topZone") else ""
+                    only_label = _zone_text(only_w.get("topZone"), only_w.get("topZoneMap"))
+                    zone_paren = f" ({only_label})" if only_label else ""
                     if scout_mode == "self":
                         t_text = (
                             f"Observed once — single timed contact occurred in {only_w['shortLabel']}{zone_paren} "
@@ -1443,7 +1510,7 @@ def _aggregate_side_stats(
                 else:
                     split_parts = [
                         f"{w['count']} of {known_timing_rounds} in {w['shortLabel']}"
-                        + (f" ({w['topZone']})" if w.get("topZone") else "")
+                        + (f" ({_zone_text(w.get('topZone'), w.get('topZoneMap'))})" if w.get("topZone") else "")
                         for w in non_zero_wins
                     ]
                     split_summary = " · ".join(split_parts)
@@ -1458,7 +1525,7 @@ def _aggregate_side_stats(
                             f"check VODs before assuming a repeatable contact clock."
                         )
             elif scout_mode == "self":
-                time_zone = f" around {dominant_window['topZone']}" if dominant_window["topZone"] else " around multiple holds"
+                time_zone = f" around {dom_zone}" if dom_zone else " around multiple holds"
                 if timing_conf["tier"] == "established":
                     t_text = (
                         f"Predictability risk across {match_count} matches — {dominant_window['pct']}% "
@@ -1478,9 +1545,9 @@ def _aggregate_side_stats(
                     mid_clause = (
                         f" vs {mid['pct']}% ({_format_sample(mid['count'], known_timing_rounds, op_noun)}) in 20–40s"
                         + (
-                            f" (pivoting toward {mid['topZone']})"
-                            if mid["topZone"] and early["topZone"] and mid["topZone"] != early["topZone"]
-                            else (f" ({mid['topZone']})" if mid["topZone"] else "")
+                            f" (pivoting toward {mid_zone})"
+                            if mid_zone and early_zone and mid_zone != early_zone
+                            else (f" ({mid_zone})" if mid_zone else "")
                         )
                         if mid["count"] > 0
                         else " with 0 in 20–40s"
@@ -1488,14 +1555,14 @@ def _aggregate_side_stats(
                     t_text = (
                         f"Early 0–20s skew in this limited sample — {early['pct']}% ({_format_sample(early['count'], known_timing_rounds, op_noun)}) "
                         f"occurred in 0–20s"
-                        + (f" around {early['topZone']}" if early["topZone"] else "")
+                        + (f" around {early_zone}" if early_zone else "")
                         + f"{mid_clause}; test barrier-drop utility and track across more matches."
                     )
                 elif mid["count"] > early["count"] and mid["count"] > 0:
                     t_text = (
                         f"Delayed 20–40s contacts in this limited sample — {mid['pct']}% ({_format_sample(mid['count'], known_timing_rounds, op_noun)}) "
                         f"occurred in 20–40s"
-                        + (f" around {mid['topZone']}" if mid["topZone"] else "")
+                        + (f" around {mid_zone}" if mid_zone else "")
                         + f" vs {early['pct']}% ({_format_sample(early['count'], known_timing_rounds, op_noun)}) in 0–20s; "
                         f"monitor across more rounds whether saving recon past 0:20 holds."
                     )
@@ -1503,9 +1570,9 @@ def _aggregate_side_stats(
                     t_text = (
                         f"Split 0–20s and 20–40s contacts in this limited sample — {early['pct']}% ({early['count']} of {known_timing_rounds}) "
                         f"in 0–20s"
-                        + (f" ({early['topZone']})" if early["topZone"] else "")
+                        + (f" ({early_zone})" if early_zone else "")
                         + f" and {mid['pct']}% ({mid['count']} of {known_timing_rounds}) in 20–40s"
-                        + (f" ({mid['topZone']})" if mid["topZone"] else "")
+                        + (f" ({mid_zone})" if mid_zone else "")
                         + "; verify across more matches whether both timing windows repeat."
                     )
                 else:
@@ -1523,9 +1590,9 @@ def _aggregate_side_stats(
                     mid_clause = (
                         f" vs {mid['pct']}% ({_format_sample(mid['count'], known_timing_rounds, op_noun)}) in 20–40s"
                         + (
-                            f" (pivoting toward {mid['topZone']})"
-                            if mid["topZone"] and early["topZone"] and mid["topZone"] != early["topZone"]
-                            else (f" ({mid['topZone']})" if mid["topZone"] else "")
+                            f" (pivoting toward {mid_zone})"
+                            if mid_zone and early_zone and mid_zone != early_zone
+                            else (f" ({mid_zone})" if mid_zone else "")
                         )
                         if mid["count"] > 0
                         else " with 0 in 20–40s"
@@ -1533,14 +1600,14 @@ def _aggregate_side_stats(
                     t_text = (
                         f"Established 0–20s tendency across {match_count} matches — {early['pct']}% ({_format_sample(early['count'], known_timing_rounds, op_noun)}) "
                         f"happen in 0–20s"
-                        + (f" around {early['topZone']}" if early["topZone"] else "")
+                        + (f" around {early_zone}" if early_zone else "")
                         + f"{mid_clause}; invest opening utility immediately at barrier drop."
                     )
                 elif mid["count"] > early["count"] and mid["count"] > 0:
                     t_text = (
                         f"Established 20–40s tendency across {match_count} matches — {mid['pct']}% ({_format_sample(mid['count'], known_timing_rounds, op_noun)}) "
                         f"occur in 20–40s"
-                        + (f" around {mid['topZone']}" if mid["topZone"] else "")
+                        + (f" around {mid_zone}" if mid_zone else "")
                         + f" vs {early['pct']}% ({_format_sample(early['count'], known_timing_rounds, op_noun)}) in 0–20s; "
                         f"hold secondary recon and flash past 0:20 instead of burning utility at barrier drop."
                     )
@@ -1548,9 +1615,9 @@ def _aggregate_side_stats(
                     t_text = (
                         f"Established 0–20s & 20–40s split across {match_count} matches — {early['pct']}% ({early['count']} of {known_timing_rounds}) "
                         f"hit in 0–20s"
-                        + (f" ({early['topZone']})" if early["topZone"] else "")
+                        + (f" ({early_zone})" if early_zone else "")
                         + f" and {mid['pct']}% ({mid['count']} of {known_timing_rounds}) in 20–40s"
-                        + (f" ({mid['topZone']})" if mid["topZone"] else "")
+                        + (f" ({mid_zone})" if mid_zone else "")
                         + "; layer barrier-drop smoke with a 0:20+ mid-round re-clear."
                     )
                 else:

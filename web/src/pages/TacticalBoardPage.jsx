@@ -1764,7 +1764,11 @@ export default function TacticalBoardPage({
                     {aggregateView.heroDropSummary?.totalHeroDrops > 0 ? (
                       <span className="text-[#CBD5E1]">
                         {aggregateView.heroDropSummary.weakAnchorSites
-                          .map((s) => s.area)
+                          .map((s) =>
+                            s.map && String(aggregateView.mapName || '').trim().toLowerCase() === 'all maps'
+                              ? `${s.area} (${s.map})`
+                              : s.area,
+                          )
                           .join(', ')}{' '}
                         ·{' '}
                         {aggregateView.heroDropSummary.downgradePatterns

@@ -104,6 +104,15 @@ function dominantTierSniperLabel(weaponCounts) {
     .join(' / ')
 }
 
+function MapContextTag({ mapName, show = false }) {
+  if (!show || !mapName) return null
+  return (
+    <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-800/80 border border-slate-700/75 text-[10px] font-medium text-[#94A3B8] leading-none shrink-0">
+      {mapName}
+    </span>
+  )
+}
+
 export default function ScoutingRead({
   matchData = null,
   filters = null,
@@ -161,10 +170,16 @@ export default function ScoutingRead({
     ? formatAggregateBreadth(matchCount, aggregateSeriesCount, aggregateBreadthProp)
     : null
   const isSelfScout = scoutMode === 'self'
+  const isAllMapsView = ['all maps', 'all'].includes(
+    String(selectedMap || '').trim().toLowerCase(),
+  )
 
   const holdAreas = useMemo(
-    () => (Array.isArray(holdAreasProp) ? holdAreasProp : getHoldAreas(filteredRounds)),
-    [holdAreasProp, filteredRounds],
+    () =>
+      Array.isArray(holdAreasProp)
+        ? holdAreasProp
+        : getHoldAreas(filteredRounds, { groupByMap: isAllMapsView }),
+    [holdAreasProp, filteredRounds, isAllMapsView],
   )
   const {
     sorted: sortedHoldAreas,
@@ -754,14 +769,18 @@ export default function ScoutingRead({
                   const isHighlighted = isTop || hasActiveRound
                   const barWidth = Math.max(item.count > 0 ? 4 : 0, Math.min(100, item.pct))
                   const pctLabel = formatHoldPercentage(item.pct, item.count)
+                  const rowKey = `${item.map || ''}::${item.area}`
 
                   return (
-                    <div key={item.area} className="flex flex-col gap-2">
+                    <div key={rowKey} className="flex flex-col gap-2">
                       {aggregateMode ? (
                         <div className="w-full flex flex-col gap-1.5 text-left">
                           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                            <span className="text-sm font-medium text-white">
-                              {item.area}
+                            <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span className="text-sm font-medium text-white">
+                                {item.area}
+                              </span>
+                              <MapContextTag mapName={item.map} show={isAllMapsView} />
                             </span>
                             <span className="inline-flex items-baseline gap-2 tabular-nums">
                               <span className="text-sm font-bold text-white">{pctLabel}</span>
@@ -788,7 +807,9 @@ export default function ScoutingRead({
                           <button
                             type="button"
                             onClick={() => onInspect?.(item.rounds[0])}
-                            aria-label={`Inspect ${item.area}, ${pctLabel}, held in ${formatSample(
+                            aria-label={`Inspect ${item.area}${
+                              isAllMapsView && item.map ? ` on ${item.map}` : ''
+                            }, ${pctLabel}, held in ${formatSample(
                               item.count,
                               totalRounds,
                               opNoun,
@@ -796,14 +817,17 @@ export default function ScoutingRead({
                             className="group w-full flex flex-col gap-1.5 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5EEAD4] rounded"
                           >
                             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-                              <span
-                                className={`text-sm font-medium transition-colors ${
-                                  hasActiveRound
-                                    ? 'text-[#5EEAD4]'
-                                    : 'text-white group-hover:text-[#5EEAD4]'
-                                }`}
-                              >
-                                {item.area}
+                              <span className="inline-flex flex-wrap items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`text-sm font-medium transition-colors ${
+                                    hasActiveRound
+                                      ? 'text-[#5EEAD4]'
+                                      : 'text-white group-hover:text-[#5EEAD4]'
+                                  }`}
+                                >
+                                  {item.area}
+                                </span>
+                                <MapContextTag mapName={item.map} show={isAllMapsView} />
                               </span>
                               <span className="inline-flex items-baseline gap-2 tabular-nums">
                                 <span className="text-sm font-bold text-white">{pctLabel}</span>
@@ -911,34 +935,27 @@ export default function ScoutingRead({
                     No contact timestamps recorded for this filter.
                   </p>
                 ) : (
-                  <div className="flex flex-col gap-1.5 pt-3 pb-0.5">
-                    {/* Faint Top Zone Captions for 0:20 and 0:40 cutoffs */}
-                    <div className="relative h-4 text-[10px] font-medium tracking-wider text-[#6E849C] tabular-nums">
-                      <span
-                        className="absolute left-0"
-                        style={{ width: `${timingModel.earlyEndPct}%` }}
-                      >
-                        0–20s
-                      </span>
-                      <span
-                        className="absolute text-center"
-                        style={{
-                          left: `${timingModel.earlyEndPct}%`,
-                          width: `${timingModel.midEndPct - timingModel.earlyEndPct}%`,
-                        }}
-                      >
-                        20–40s
-                      </span>
-                      <span
-                        className="absolute text-right right-0"
-                        style={{ width: `${100 - timingModel.midEndPct}%` }}
-                      >
-                        40s+
-                      </span>
-                    </div>
+                  <div className="flex flex-col gap-1 pt-1 pb-0.5">
+                    {/* Dedicated Top Lane for Team Average Pill (never collides with segment labels) */}
+                    {timingModel.avgPct !== null && (
+                      <div aria-hidden="true" className="relative h-5">
+                        <span
+                          className={`absolute top-0 px-1.5 py-0.5 rounded bg-[#081A2E] border border-[#5EEAD4]/40 text-[10px] font-semibold text-[#5EEAD4] tabular-nums whitespace-nowrap ${
+                            timingModel.avgPct <= 10
+                              ? 'translate-x-0'
+                              : timingModel.avgPct >= 90
+                                ? '-translate-x-full'
+                                : '-translate-x-1/2'
+                          }`}
+                          style={{ left: `${timingModel.avgPct}%` }}
+                        >
+                          avg {formatClock(timingModel.avgSec)}
+                        </span>
+                      </div>
+                    )}
 
                     {/* Rail Track with subtle hairline dividers at 0:20 and 0:40 */}
-                    <div className="relative h-12 flex items-center">
+                    <div className="relative h-10 flex items-center">
                       {/* Hairline zone dividers */}
                       <span
                         aria-hidden="true"
@@ -974,18 +991,7 @@ export default function ScoutingRead({
                           className="pointer-events-none absolute top-0 bottom-0 -translate-x-1/2 z-10 flex flex-col items-center"
                           style={{ left: `${timingModel.avgPct}%` }}
                         >
-                          <span
-                            className={`absolute bottom-full mb-0.5 px-1.5 py-0.5 rounded bg-[#081A2E] border border-[#5EEAD4]/50 text-[10px] font-semibold text-[#5EEAD4] tabular-nums whitespace-nowrap ${
-                              timingModel.avgPct <= 10
-                                ? 'left-0'
-                                : timingModel.avgPct >= 90
-                                  ? 'right-0'
-                                  : 'left-1/2 -translate-x-1/2'
-                            }`}
-                          >
-                            avg {formatClock(timingModel.avgSec)}
-                          </span>
-                          <span className="w-[2px] h-full bg-[#5EEAD4]/85 rounded-full shadow-[0_0_8px_rgba(94,234,212,0.45)]" />
+                          <span className="w-[2px] h-full bg-[#5EEAD4]/85 rounded-full" />
                         </div>
                       )}
 
@@ -1026,6 +1032,31 @@ export default function ScoutingRead({
                           </button>
                         )
                       })}
+                    </div>
+
+                    {/* Zone Segment Labels cleanly below the rail track */}
+                    <div className="relative h-4 text-[10px] font-medium tracking-wider text-[#6E849C] tabular-nums">
+                      <span
+                        className="absolute left-0"
+                        style={{ width: `${timingModel.earlyEndPct}%` }}
+                      >
+                        0–20s
+                      </span>
+                      <span
+                        className="absolute text-center"
+                        style={{
+                          left: `${timingModel.earlyEndPct}%`,
+                          width: `${timingModel.midEndPct - timingModel.earlyEndPct}%`,
+                        }}
+                      >
+                        20–40s
+                      </span>
+                      <span
+                        className="absolute text-right right-0"
+                        style={{ width: `${100 - timingModel.midEndPct}%` }}
+                      >
+                        40s+
+                      </span>
                     </div>
 
                     {/* Axis Tick Labels (0:00 · 0:20 · 0:40 · 1:00 · 1:40) */}
@@ -1142,11 +1173,12 @@ export default function ScoutingRead({
                           </div>
 
                           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 pl-3.5 text-[11px] tabular-nums">
-                            <span className="text-[#8EA4BE] truncate">
+                            <span className="inline-flex flex-wrap items-center gap-y-0.5 text-[#8EA4BE]">
                               {bucket.dominantArea ? (
                                 <>
-                                  <span className="text-[#CBD5E1] font-medium">
-                                    {bucket.dominantArea}
+                                  <span className="inline-flex items-center gap-1.5 text-[#CBD5E1] font-medium">
+                                    <span>{bucket.dominantArea}</span>
+                                    <MapContextTag mapName={bucket.dominantMap} show={isAllMapsView} />
                                   </span>
                                   <span aria-hidden="true" className="text-slate-600 px-1.5">
                                     ·
@@ -1290,12 +1322,13 @@ export default function ScoutingRead({
 
                     return (
                       <div
-                        key={anchor.area}
+                        key={`${anchor.map || ''}::${anchor.area}`}
                         className="flex flex-col gap-1.5 py-1.5 first:pt-0 last:pb-0"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                          <div className="flex items-baseline gap-2.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span className="text-sm font-semibold text-white">{anchor.area}</span>
+                            <MapContextTag mapName={anchor.map} show={isAllMapsView} />
                             {summary.weakAnchorAreas.length > 1 && (
                               <span className="text-[11px] text-[#8EA4BE] tabular-nums">
                                 {anchor.count} of {summary.heroDropTotal} Hero-Drops

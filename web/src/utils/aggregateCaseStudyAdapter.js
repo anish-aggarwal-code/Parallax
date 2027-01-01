@@ -237,6 +237,7 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense', request
 
   const holdAreas = (sideStats.holdZoneDistribution || []).map((item) => ({
     area: item.area,
+    ...(item.map ? { map: item.map } : {}),
     count: item.count,
     pct: item.pct,
     rounds: [],
@@ -255,6 +256,7 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense', request
     duelTotal: w.duelTotal,
     duelWinPct: w.duelWinPct,
     dominantArea: w.topZone || null,
+    dominantMap: w.topZoneMap || null,
     holdAreas: [],
     rounds: [],
   }))
@@ -289,11 +291,14 @@ export function buildAggregateBoardView(caseStudyData, side = 'defense', request
     const primaryPat = patterns[0]
     return {
       area: site.area,
+      ...(site.map ? { map: site.map } : {}),
       count: site.count,
       rounds: [],
-      patternSummary: primaryPat
-        ? `${primaryPat.dropperAgent} · Dropped ${primaryPat.droppedWeapon} → Kept ${primaryPat.keptWeapon}`
-        : '',
+      patternSummary:
+        site.patternSummary ||
+        (primaryPat
+          ? `${primaryPat.dropperAgent} · Dropped ${primaryPat.droppedWeapon} → Kept ${primaryPat.keptWeapon}`
+          : ''),
     }
   })
 

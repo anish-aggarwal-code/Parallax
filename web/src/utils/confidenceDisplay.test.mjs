@@ -51,9 +51,14 @@ test('Team Vesper Pearl Attack Hero-Drops read as emerging within one match', ()
 
 test('MIBR multi-match brief separates established patterns from observed-once Hero-Drops on the watchlist', () => {
   const { data } = getMibrAggregatePayload()
+  const defAngle = data.sides.Defense.coachingTakeaways.find((item) => item.id === 'angle-tendency')
+  assert.equal(defAngle.confidenceTier, 'established')
+  assert.equal(defAngle.isWatchlist, false)
+
+  // Separating weak-anchor sites by (map, site) keeps each 1-of-8 observation honestly on the watchlist
   const defWeakAnchor = data.sides.Defense.coachingTakeaways.find((item) => item.id === 'weak-anchor')
-  assert.equal(defWeakAnchor.confidenceTier, 'established')
-  assert.equal(defWeakAnchor.isWatchlist, false)
+  assert.equal(defWeakAnchor.confidenceTier, 'observed_once')
+  assert.equal(defWeakAnchor.isWatchlist, true)
 
   const atkWeakAnchor = data.sides.Attack.coachingTakeaways.find((item) => item.id === 'weak-anchor')
   assert.equal(atkWeakAnchor.confidenceTier, 'observed_once')

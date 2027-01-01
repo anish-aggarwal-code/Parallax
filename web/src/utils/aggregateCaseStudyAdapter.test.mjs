@@ -12,6 +12,9 @@ import {
   formatHoldPercentage,
   formatKpiSamples,
   formatSample,
+  getHoldAreas,
+  getMacroTendencySummary,
+  getTimingSummary,
   getVisibleHoldAreas,
   pluralize,
 } from './matchAnalytics.js'
@@ -183,4 +186,81 @@ test('pluralization, <1% hold label, and Top-8 location capping work cleanly on 
   const expanded = getVisibleHoldAreas(defView.holdAreas, true, 8)
   assert.equal(expanded.visible.length, defView.holdAreas.length)
   assert.ok(expanded.visible.some((h) => h.count > 0 && h.pct === 0 && formatHoldPercentage(h.pct, h.count) === '<1%'))
+})
+
+test('All Maps separates identical callouts by (map, area) while single-map omits redundant map labels', () => {
+  const mibrAll = buildAggregateBoardView(getMibrAggregatePayload().data, 'defense', 'All Maps')
+  const aSitesInAll = mibrAll.holdAreas.filter((h) => h.area === 'A Site')
+  assert.ok(aSitesInAll.length >= 2, 'Expected separate A Site entries per map in All Maps view')
+  assert.ok(aSitesInAll.every((h) => Boolean(h.map)))
+  assert.equal(
+    new Set(aSitesInAll.map((h) => h.map)).size,
+    aSitesInAll.length,
+    'Every map A Site row must appear at most once per map',
+  )
+  assert.ok(
+    mibrAll.timingSummary.timingBreakdown.some((b) => b.dominantArea && b.dominantMap),
+    'All Maps timing buckets must carry dominantMap alongside dominantArea',
+  )
+  assert.ok(
+    mibrAll.macroTendency.weakAnchorAreas.every((a) => Boolean(a.map)),
+    'All Maps Hero-Drop weak anchor sites must carry their map name',
+  )
+
+  const mibrPearl = buildAggregateBoardView(getMibrAggregatePayload().data, 'defense', 'Pearl')
+  assert.ok(mibrPearl.holdAreas.every((h) => !h.map))
+  assert.ok(mibrPearl.timingSummary.timingBreakdown.every((b) => !b.dominantMap))
+  assert.ok(mibrPearl.macroTendency.weakAnchorAreas.every((a) => !a.map))
+
+  const multiMatch = {
+    meta: { maps: ['Pearl', 'Ascent'] },
+    rounds: [
+      {
+        roundNumber: 1,
+        map: 'Pearl',
+        side: 'defense',
+        targetArea: 'A Site',
+        timeSec: 12,
+        outcome: 'kill',
+        opponentWonRound: false,
+        sniperId: 's1',
+        sniperWeapon: 'operator',
+        heroDrop: { dropperArea: 'B Site', dropperName: 'Alpha', keptWeapon: 'Sheriff' },
+      },
+      {
+        roundNumber: 2,
+        map: 'Ascent',
+        side: 'defense',
+        targetArea: 'A Site',
+        timeSec: 14,
+        outcome: 'kill',
+        opponentWonRound: false,
+        sniperId: 's1',
+        sniperWeapon: 'operator',
+        heroDrop: { dropperArea: 'B Site', dropperName: 'Beta', keptWeapon: 'Stinger' },
+      },
+    ],
+  }
+  const allAreas = getHoldAreas(multiMatch.rounds, { groupByMap: true })
+  assert.equal(allAreas.length, 2)
+  assert.deepEqual(
+    allAreas.map((h) => `${h.map}:${h.area}`),
+    ['Ascent:A Site', 'Pearl:A Site'],
+  )
+  const pearlAreas = getHoldAreas(
+    multiMatch.rounds.filter((r) => r.map === 'Pearl'),
+    { groupByMap: false },
+  )
+  assert.equal(pearlAreas.length, 1)
+  assert.equal(pearlAreas[0].map, undefined)
+
+  const allMacro = getMacroTendencySummary(multiMatch, { map: 'ALL', side: 'defense' })
+  assert.equal(allMacro.weakAnchorAreas.length, 2)
+  assert.deepEqual(
+    allMacro.weakAnchorAreas.map((a) => `${a.map}:${a.area}`),
+    ['Ascent:B Site', 'Pearl:B Site'],
+  )
+  const allTiming = getTimingSummary(multiMatch, { map: 'ALL', side: 'defense' })
+  assert.equal(allTiming.timingBreakdown[0].dominantArea, 'A Site')
+  assert.equal(allTiming.timingBreakdown[0].dominantMap, 'Ascent')
 })

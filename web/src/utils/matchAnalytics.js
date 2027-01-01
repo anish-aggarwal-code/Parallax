@@ -440,7 +440,12 @@ export function formatHoldPercentage(pct, count = 0) {
 
 export function getVisibleHoldAreas(holdAreas, showAll = false, limit = 8) {
   const sorted = Array.isArray(holdAreas)
-    ? [...holdAreas].sort((a, b) => (b?.count || 0) - (a?.count || 0))
+    ? [...holdAreas].sort(
+        (a, b) =>
+          (b?.count || 0) - (a?.count || 0) ||
+          String(a?.area || '').localeCompare(String(b?.area || '')) ||
+          String(a?.map || '').localeCompare(String(b?.map || '')),
+      )
     : []
   return {
     sorted,
@@ -505,22 +510,35 @@ export function getOperatorSplit(matchData, filters = ALL_FILTERS) {
     .sort((left, right) => right.count - left.count)
 }
 
-export function getHoldAreas(rounds) {
+export function getHoldAreas(rounds, { groupByMap = false } = {}) {
   const groups = new Map()
   for (const round of sortRounds(rounds)) {
     const area = round?.targetArea
     if (typeof area !== 'string' || !area.trim()) continue
-    groups.set(area, [...(groups.get(area) || []), round])
+    const cleanArea = area.trim()
+    const cleanMap = groupByMap && typeof round?.map === 'string' && round.map.trim()
+      ? round.map.trim()
+      : null
+    const key = cleanMap ? `${cleanMap}::${cleanArea}` : cleanArea
+    const entry = groups.get(key) || { area: cleanArea, map: cleanMap, rounds: [] }
+    entry.rounds.push(round)
+    groups.set(key, entry)
   }
 
-  return [...groups.entries()]
-    .map(([area, areaRounds]) => ({
+  return [...groups.values()]
+    .map(({ area, map, rounds: areaRounds }) => ({
       area,
+      ...(map ? { map } : {}),
       count: areaRounds.length,
       pct: Math.round((areaRounds.length / rounds.length) * 100),
       rounds: areaRounds,
     }))
-    .sort((left, right) => right.count - left.count || left.area.localeCompare(right.area))
+    .sort(
+      (left, right) =>
+        right.count - left.count ||
+        left.area.localeCompare(right.area) ||
+        String(left.map || '').localeCompare(String(right.map || '')),
+    )
 }
 
 export function getContactProfile(rounds) {
@@ -600,17 +618,25 @@ export function getPage3Kpis(matchData, filters = ALL_FILTERS) {
 }
 
 export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
+  const groupByMap = isWildcardFilter(filters?.map)
   const rounds = getFilteredRounds(matchData, filters)
-  const areas = getHoldAreas(rounds)
+  const areas = getHoldAreas(rounds, { groupByMap })
   const contact = getContactProfile(rounds)
   const dropRounds = sortRounds(rounds.filter(hasDropper))
   const anchors = new Map()
   for (const round of dropRounds) {
     const anchorArea = round.heroDrop.dropperArea
     if (typeof anchorArea !== 'string' || !anchorArea.trim()) continue
-    anchors.set(anchorArea, [...(anchors.get(anchorArea) || []), round])
+    const cleanArea = anchorArea.trim()
+    const cleanMap = groupByMap && typeof round?.map === 'string' && round.map.trim()
+      ? round.map.trim()
+      : null
+    const key = cleanMap ? `${cleanMap}::${cleanArea}` : cleanArea
+    const entry = anchors.get(key) || { area: cleanArea, map: cleanMap, rounds: [] }
+    entry.rounds.push(round)
+    anchors.set(key, entry)
   }
-  const timingSummary = buildTimingSummary(rounds)
+  const timingSummary = buildTimingSummary(rounds, { groupByMap })
   const positionProvenance = buildPositionProvenance(rounds)
   const counterPlaySummary = summarizeCounterPlayBreakdown(rounds)
   const counterTeamAgents =
@@ -626,9 +652,19 @@ export function getMacroTendencySummary(matchData, filters = ALL_FILTERS) {
     contactSampleSize: contact.sampleSize,
     aggressionProfile: contact.profile,
     heroDropTotal: dropRounds.length,
-    weakAnchorAreas: [...anchors.entries()]
-      .map(([area, areaRounds]) => ({ area, count: areaRounds.length, rounds: areaRounds }))
-      .sort((left, right) => right.count - left.count || left.area.localeCompare(right.area)),
+    weakAnchorAreas: [...anchors.values()]
+      .map(({ area, map, rounds: areaRounds }) => ({
+        area,
+        ...(map ? { map } : {}),
+        count: areaRounds.length,
+        rounds: areaRounds,
+      }))
+      .sort(
+        (left, right) =>
+          right.count - left.count ||
+          left.area.localeCompare(right.area) ||
+          String(left.map || '').localeCompare(String(right.map || '')),
+      ),
     angleBreakdown: buildAngleBreakdown(rounds),
     knownTimingRounds: timingSummary.knownTimingRounds,
     timingBreakdown: timingSummary.timingBreakdown,
@@ -763,7 +799,7 @@ function allocateRoundedPercentages(counts, total) {
   return floored
 }
 
-function buildTimingSummary(rounds) {
+function buildTimingSummary(rounds, options = {}) {
   const ordered = sortRounds(Array.isArray(rounds) ? rounds : [])
   const grouped = Object.fromEntries(TIMING_BUCKETS.map((bucket) => [bucket.id, []]))
   let knownTimingRounds = 0
@@ -796,7 +832,7 @@ function buildTimingSummary(rounds) {
     const duelWins = countOutcome(bucketRounds, 'kill')
     const duelTotal = duelRounds.length
     const duelWinPct = duelTotal === 0 ? 0 : Math.round((duelWins / duelTotal) * 100)
-    const holdAreas = getHoldAreas(bucketRounds)
+    const holdAreas = getHoldAreas(bucketRounds, { groupByMap: Boolean(options?.groupByMap) })
     return {
       ...bucket,
       count: bucketRounds.length,
@@ -806,6 +842,7 @@ function buildTimingSummary(rounds) {
       duelTotal,
       duelWinPct,
       dominantArea: holdAreas[0]?.area || null,
+      dominantMap: holdAreas[0]?.map || null,
       holdAreas: holdAreas.slice(0, 2),
       rounds: bucketRounds,
     }
@@ -825,13 +862,14 @@ function buildTimingSummary(rounds) {
 }
 
 export function getTimingSummary(matchData, filters = ALL_FILTERS) {
+  const groupByMap = isWildcardFilter(filters?.map)
   const rounds = getFilteredRounds(matchData, filters)
   const contact = getContactProfile(rounds)
   return {
     avgContactTimeSec: contact.avgSec,
     contactSampleSize: contact.sampleSize,
     aggressionProfile: contact.profile,
-    ...buildTimingSummary(rounds),
+    ...buildTimingSummary(rounds, { groupByMap }),
   }
 }
 

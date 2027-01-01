@@ -13255,7 +13255,8 @@
             "weakAnchorSites": [
               {
                 "area": "A Site",
-                "count": 1
+                "count": 1,
+                "patternSummary": "mitch · Sheriff"
               }
             ],
             "downgradePatterns": [
@@ -21252,32 +21253,7 @@
           "holdZoneDistribution": [
             {
               "area": "A Lobby",
-              "count": 5,
-              "pct": 16,
-              "confidence": {
-                "tier": "emerging",
-                "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
-                "shortLabel": "Emerging · 5 of 32 (45 matches)",
-                "score": 68,
-                "ci95": {
-                  "lowerPct": 7,
-                  "upperPct": 32
-                },
-                "isLowSample": false,
-                "isSingleMatch": false
-              },
-              "confidenceTier": "emerging",
-              "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
-              "ci95": {
-                "lowerPct": 7,
-                "upperPct": 32
-              },
-              "isWatchlist": false
-            },
-            {
-              "area": "C Site",
+              "map": "Haven",
               "count": 3,
               "pct": 9,
               "confidence": {
@@ -21304,6 +21280,34 @@
             },
             {
               "area": "A Hall",
+              "map": "Fracture",
+              "count": 2,
+              "pct": 6,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+                "shortLabel": "Emerging · 2 of 32 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 2,
+                  "upperPct": 20
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+              "ci95": {
+                "lowerPct": 2,
+                "upperPct": 20
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "A Lobby",
+              "map": "Lotus",
               "count": 2,
               "pct": 6,
               "confidence": {
@@ -21330,6 +21334,7 @@
             },
             {
               "area": "B Link",
+              "map": "Corrode",
               "count": 2,
               "pct": 6,
               "confidence": {
@@ -21356,6 +21361,7 @@
             },
             {
               "area": "C Lobby",
+              "map": "Haven",
               "count": 2,
               "pct": 6,
               "confidence": {
@@ -21382,6 +21388,34 @@
             },
             {
               "area": "C Main",
+              "map": "Lotus",
+              "count": 2,
+              "pct": 6,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+                "shortLabel": "Emerging · 2 of 32 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 2,
+                  "upperPct": 20
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+              "ci95": {
+                "lowerPct": 2,
+                "upperPct": 20
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "C Site",
+              "map": "Haven",
               "count": 2,
               "pct": 6,
               "confidence": {
@@ -21408,6 +21442,7 @@
             },
             {
               "area": "A Door",
+              "map": "Lotus",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21434,6 +21469,7 @@
             },
             {
               "area": "A Main",
+              "map": "Abyss",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21460,6 +21496,7 @@
             },
             {
               "area": "A Root",
+              "map": "Lotus",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21486,6 +21523,7 @@
             },
             {
               "area": "A Sewer",
+              "map": "Haven",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21512,6 +21550,7 @@
             },
             {
               "area": "A Top",
+              "map": "Lotus",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21538,6 +21577,7 @@
             },
             {
               "area": "A Tower",
+              "map": "Abyss",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21564,6 +21604,7 @@
             },
             {
               "area": "B Bench",
+              "map": "Fracture",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21590,6 +21631,7 @@
             },
             {
               "area": "B Cubby",
+              "map": "Icebox",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21616,6 +21658,7 @@
             },
             {
               "area": "B Generator",
+              "map": "Fracture",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21642,6 +21685,7 @@
             },
             {
               "area": "B Main",
+              "map": "Fracture",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21668,6 +21712,7 @@
             },
             {
               "area": "B Screen",
+              "map": "Pearl",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21694,6 +21739,7 @@
             },
             {
               "area": "B Site",
+              "map": "Corrode",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21720,6 +21766,7 @@
             },
             {
               "area": "B Tower",
+              "map": "Pearl",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21746,6 +21793,7 @@
             },
             {
               "area": "C Door",
+              "map": "Lotus",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21772,6 +21820,34 @@
             },
             {
               "area": "C Link",
+              "map": "Haven",
+              "count": 1,
+              "pct": 3,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 32",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 16
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 16
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "C Site",
+              "map": "Lotus",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21798,6 +21874,7 @@
             },
             {
               "area": "Mid Courtyard",
+              "map": "Haven",
               "count": 1,
               "pct": 3,
               "confidence": {
@@ -21838,6 +21915,7 @@
                 "duelTotal": 7,
                 "duelWinPct": 43,
                 "topZone": "A Lobby",
+                "topZoneMap": "Haven",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -21870,6 +21948,7 @@
                 "duelTotal": 7,
                 "duelWinPct": 43,
                 "topZone": "A Lobby",
+                "topZoneMap": "Haven",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -21902,6 +21981,7 @@
                 "duelTotal": 6,
                 "duelWinPct": 67,
                 "topZone": "B Link",
+                "topZoneMap": "Corrode",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -21934,6 +22014,7 @@
                 "duelTotal": 10,
                 "duelWinPct": 30,
                 "topZone": "A Hall",
+                "topZoneMap": "Fracture",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -22561,27 +22642,27 @@
               "id": "primary-hold",
               "category": "PRIMARY HOLD",
               "accentColor": "#5EEAD4",
-              "evidenceLabel": "5 of 32 sniper holds",
-              "text": "Early hold pattern in this limited sample — 16% (5 of 32) of your sniper contacts hit in 0–20s around A Lobby; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Fade Prowler on A Lobby.",
+              "evidenceLabel": "3 of 32 sniper holds",
+              "text": "Early hold pattern in this limited sample — 9% (3 of 32) of your sniper contacts hit in 0–20s around Haven A Lobby; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Sova Owl Drone on Haven A Lobby.",
               "confidence": {
                 "tier": "emerging",
                 "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
-                "shortLabel": "Emerging · 5 of 32 (45 matches)",
+                "guidance": "Emerging tendency — mixed conversion (3 of 32); monitor with caution.",
+                "shortLabel": "Emerging · 3 of 32 (45 matches)",
                 "score": 68,
                 "ci95": {
-                  "lowerPct": 7,
-                  "upperPct": 32
+                  "lowerPct": 3,
+                  "upperPct": 24
                 },
                 "isLowSample": false,
                 "isSingleMatch": false
               },
               "confidenceTier": "emerging",
               "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 32); monitor with caution.",
               "ci95": {
-                "lowerPct": 7,
-                "upperPct": 32
+                "lowerPct": 3,
+                "upperPct": 24
               },
               "isWatchlist": false
             },
@@ -22646,7 +22727,7 @@
               "category": "TIMING SPLIT",
               "accentColor": "#38BDF8",
               "evidenceLabel": "0–20s: 8 vs 20–40s: 7",
-              "text": "Emerging timing cluster in this limited sample — 34% (11 of 32) of your sniper contacts hit in Post-Plant around A Hall; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
+              "text": "Emerging timing cluster in this limited sample — 34% (11 of 32) of your sniper contacts hit in Post-Plant around Fracture A Hall; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
               "confidence": {
                 "tier": "emerging",
                 "label": "Emerging tendency",
@@ -22984,137 +23065,62 @@
           ],
           "holdZoneDistribution": [
             {
-              "area": "A Site",
-              "count": 14,
-              "pct": 9,
-              "confidence": {
-                "tier": "emerging",
-                "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
-                "shortLabel": "Emerging · 14 of 156 (45 matches)",
-                "score": 68,
-                "ci95": {
-                  "lowerPct": 5,
-                  "upperPct": 14
-                },
-                "isLowSample": false,
-                "isSingleMatch": false
-              },
-              "confidenceTier": "emerging",
-              "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
-              "ci95": {
-                "lowerPct": 5,
-                "upperPct": 14
-              },
-              "isWatchlist": false
-            },
-            {
               "area": "A Link",
-              "count": 11,
-              "pct": 7,
+              "map": "Haven",
+              "count": 7,
+              "pct": 4,
               "confidence": {
                 "tier": "emerging",
                 "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (11 of 156); monitor with caution.",
-                "shortLabel": "Emerging · 11 of 156 (45 matches)",
+                "guidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 7 of 156 (45 matches)",
                 "score": 68,
                 "ci95": {
-                  "lowerPct": 4,
-                  "upperPct": 12
+                  "lowerPct": 2,
+                  "upperPct": 9
                 },
                 "isLowSample": false,
                 "isSingleMatch": false
               },
               "confidenceTier": "emerging",
               "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (11 of 156); monitor with caution.",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
               "ci95": {
-                "lowerPct": 4,
-                "upperPct": 12
+                "lowerPct": 2,
+                "upperPct": 9
               },
               "isWatchlist": false
             },
             {
-              "area": "B Hall",
-              "count": 10,
-              "pct": 6,
+              "area": "A Site",
+              "map": "Haven",
+              "count": 7,
+              "pct": 4,
               "confidence": {
                 "tier": "emerging",
                 "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-                "shortLabel": "Emerging · 10 of 156 (45 matches)",
+                "guidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 7 of 156 (45 matches)",
                 "score": 68,
                 "ci95": {
-                  "lowerPct": 4,
-                  "upperPct": 11
+                  "lowerPct": 2,
+                  "upperPct": 9
                 },
                 "isLowSample": false,
                 "isSingleMatch": false
               },
               "confidenceTier": "emerging",
               "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
               "ci95": {
-                "lowerPct": 4,
-                "upperPct": 11
-              },
-              "isWatchlist": false
-            },
-            {
-              "area": "B Main",
-              "count": 10,
-              "pct": 6,
-              "confidence": {
-                "tier": "emerging",
-                "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-                "shortLabel": "Emerging · 10 of 156 (45 matches)",
-                "score": 68,
-                "ci95": {
-                  "lowerPct": 4,
-                  "upperPct": 11
-                },
-                "isLowSample": false,
-                "isSingleMatch": false
-              },
-              "confidenceTier": "emerging",
-              "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-              "ci95": {
-                "lowerPct": 4,
-                "upperPct": 11
-              },
-              "isWatchlist": false
-            },
-            {
-              "area": "B Site",
-              "count": 10,
-              "pct": 6,
-              "confidence": {
-                "tier": "emerging",
-                "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-                "shortLabel": "Emerging · 10 of 156 (45 matches)",
-                "score": 68,
-                "ci95": {
-                  "lowerPct": 4,
-                  "upperPct": 11
-                },
-                "isLowSample": false,
-                "isSingleMatch": false
-              },
-              "confidenceTier": "emerging",
-              "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-              "ci95": {
-                "lowerPct": 4,
-                "upperPct": 11
+                "lowerPct": 2,
+                "upperPct": 9
               },
               "isWatchlist": false
             },
             {
               "area": "B Screen",
+              "map": "Pearl",
               "count": 7,
               "pct": 4,
               "confidence": {
@@ -23141,6 +23147,7 @@
             },
             {
               "area": "C Site",
+              "map": "Haven",
               "count": 7,
               "pct": 4,
               "confidence": {
@@ -23166,7 +23173,8 @@
               "isWatchlist": false
             },
             {
-              "area": "A Main",
+              "area": "B Hall",
+              "map": "Pearl",
               "count": 6,
               "pct": 4,
               "confidence": {
@@ -23192,7 +23200,8 @@
               "isWatchlist": false
             },
             {
-              "area": "A Rafters",
+              "area": "B Site",
+              "map": "Ascent",
               "count": 6,
               "pct": 4,
               "confidence": {
@@ -23219,6 +23228,7 @@
             },
             {
               "area": "A Long",
+              "map": "Haven",
               "count": 5,
               "pct": 3,
               "confidence": {
@@ -23245,6 +23255,7 @@
             },
             {
               "area": "A Dugout",
+              "map": "Pearl",
               "count": 4,
               "pct": 3,
               "confidence": {
@@ -23270,7 +23281,8 @@
               "isWatchlist": false
             },
             {
-              "area": "B Tower",
+              "area": "A Rafters",
+              "map": "Icebox",
               "count": 4,
               "pct": 3,
               "confidence": {
@@ -23296,7 +23308,89 @@
               "isWatchlist": false
             },
             {
-              "area": "A Sewer",
+              "area": "B Hall",
+              "map": "Bind",
+              "count": 4,
+              "pct": 3,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 4 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 6
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 6
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "B Main",
+              "map": "Ascent",
+              "count": 4,
+              "pct": 3,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 4 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 6
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 6
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "B Main",
+              "map": "Pearl",
+              "count": 4,
+              "pct": 3,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 4 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 6
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 6
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "A Link",
+              "map": "Pearl",
               "count": 3,
               "pct": 2,
               "confidence": {
@@ -23322,7 +23416,62 @@
               "isWatchlist": false
             },
             {
-              "area": "A Tower",
+              "area": "A Main",
+              "map": "Pearl",
+              "count": 3,
+              "pct": 2,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 3 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 6
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 6
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "A Sewer",
+              "map": "Haven",
+              "count": 3,
+              "pct": 2,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 3 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 6
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 6
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "A Site",
+              "map": "Bind",
               "count": 3,
               "pct": 2,
               "confidence": {
@@ -23349,6 +23498,34 @@
             },
             {
               "area": "B Garden",
+              "map": "Bind",
+              "count": 3,
+              "pct": 2,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 3 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 1,
+                  "upperPct": 6
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 1,
+                "upperPct": 6
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "B Site",
+              "map": "Haven",
               "count": 3,
               "pct": 2,
               "confidence": {
@@ -23375,6 +23552,7 @@
             },
             {
               "area": "C Link",
+              "map": "Haven",
               "count": 3,
               "pct": 2,
               "confidence": {
@@ -23401,6 +23579,7 @@
             },
             {
               "area": "A Art",
+              "map": "Pearl",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23427,6 +23606,7 @@
             },
             {
               "area": "A Flowers",
+              "map": "Pearl",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23453,6 +23633,7 @@
             },
             {
               "area": "A Lamps",
+              "map": "Bind",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23478,7 +23659,8 @@
               "isWatchlist": false
             },
             {
-              "area": "A Lobby",
+              "area": "A Rafters",
+              "map": "Ascent",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23505,6 +23687,34 @@
             },
             {
               "area": "A Security",
+              "map": "Abyss",
+              "count": 2,
+              "pct": 1,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 2 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 5
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 5
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "A Site",
+              "map": "Icebox",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23531,6 +23741,34 @@
             },
             {
               "area": "A Stairs",
+              "map": "Lotus",
+              "count": 2,
+              "pct": 1,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 2 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 5
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 5
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "A Tower",
+              "map": "Bind",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23557,6 +23795,7 @@
             },
             {
               "area": "B Danger",
+              "map": "Abyss",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23582,7 +23821,35 @@
               "isWatchlist": false
             },
             {
-              "area": "B Garage",
+              "area": "B Main",
+              "map": "Lotus",
+              "count": 2,
+              "pct": 1,
+              "confidence": {
+                "tier": "emerging",
+                "label": "Emerging tendency",
+                "guidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 2 of 156 (45 matches)",
+                "score": 68,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 5
+                },
+                "isLowSample": false,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "emerging",
+              "confidenceLabel": "Emerging tendency",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 5
+              },
+              "isWatchlist": false
+            },
+            {
+              "area": "B Tower",
+              "map": "Abyss",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23609,6 +23876,7 @@
             },
             {
               "area": "C Bend",
+              "map": "Lotus",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23635,6 +23903,7 @@
             },
             {
               "area": "Mid Connector",
+              "map": "Pearl",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23661,6 +23930,7 @@
             },
             {
               "area": "Mid Market",
+              "map": "Ascent",
               "count": 2,
               "pct": 1,
               "confidence": {
@@ -23687,6 +23957,7 @@
             },
             {
               "area": "A Bath",
+              "map": "Bind",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23713,6 +23984,7 @@
             },
             {
               "area": "A Bridge",
+              "map": "Abyss",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23739,6 +24011,7 @@
             },
             {
               "area": "A Door",
+              "map": "Lotus",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23765,6 +24038,7 @@
             },
             {
               "area": "A Exit",
+              "map": "Bind",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23791,6 +24065,169 @@
             },
             {
               "area": "A Garden",
+              "map": "Haven",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Link",
+              "map": "Lotus",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Lobby",
+              "map": "Haven",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Lobby",
+              "map": "Split",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Main",
+              "map": "Abyss",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Main",
+              "map": "Lotus",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Main",
+              "map": "Split",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23817,6 +24254,7 @@
             },
             {
               "area": "A Nest",
+              "map": "Icebox",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23843,6 +24281,61 @@
             },
             {
               "area": "A Screen",
+              "map": "Icebox",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Site",
+              "map": "Abyss",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Site",
+              "map": "Pearl",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23869,6 +24362,34 @@
             },
             {
               "area": "A Top",
+              "map": "Lotus",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "A Tower",
+              "map": "Haven",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23895,6 +24416,7 @@
             },
             {
               "area": "A Window",
+              "map": "Ascent",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23921,6 +24443,7 @@
             },
             {
               "area": "A Wine",
+              "map": "Ascent",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23947,6 +24470,61 @@
             },
             {
               "area": "B Elbow",
+              "map": "Corrode",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "B Garage",
+              "map": "Icebox",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "B Garage",
+              "map": "Split",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23973,6 +24551,34 @@
             },
             {
               "area": "B Long",
+              "map": "Bind",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "B Site",
+              "map": "Icebox",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -23999,6 +24605,61 @@
             },
             {
               "area": "B Snowman",
+              "map": "Icebox",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "B Tower",
+              "map": "Pearl",
+              "count": 1,
+              "pct": 1,
+              "confidence": {
+                "tier": "observed_once",
+                "label": "Observed once",
+                "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+                "shortLabel": "Observed once · 1 of 156",
+                "score": 22,
+                "ci95": {
+                  "lowerPct": 0,
+                  "upperPct": 4
+                },
+                "isLowSample": true,
+                "isSingleMatch": false
+              },
+              "confidenceTier": "observed_once",
+              "confidenceLabel": "Observed once",
+              "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+              "ci95": {
+                "lowerPct": 0,
+                "upperPct": 4
+              },
+              "isWatchlist": true
+            },
+            {
+              "area": "B Tower",
+              "map": "Split",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24025,6 +24686,7 @@
             },
             {
               "area": "B Upper",
+              "map": "Lotus",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24051,6 +24713,7 @@
             },
             {
               "area": "B Yellow",
+              "map": "Icebox",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24077,6 +24740,7 @@
             },
             {
               "area": "C Door",
+              "map": "Lotus",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24103,6 +24767,7 @@
             },
             {
               "area": "C Garage",
+              "map": "Haven",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24129,6 +24794,7 @@
             },
             {
               "area": "C Hall",
+              "map": "Lotus",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24155,6 +24821,7 @@
             },
             {
               "area": "C Long",
+              "map": "Haven",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24181,6 +24848,7 @@
             },
             {
               "area": "C Main",
+              "map": "Lotus",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24207,6 +24875,7 @@
             },
             {
               "area": "C Waterfall",
+              "map": "Lotus",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24233,6 +24902,7 @@
             },
             {
               "area": "Defender Side Records",
+              "map": "Pearl",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24259,6 +24929,7 @@
             },
             {
               "area": "Defender Side Spawn",
+              "map": "Ascent",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24285,6 +24956,7 @@
             },
             {
               "area": "Defender Side Water",
+              "map": "Pearl",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24311,6 +24983,7 @@
             },
             {
               "area": "Mid Bottom",
+              "map": "Ascent",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24337,6 +25010,7 @@
             },
             {
               "area": "Mid Library",
+              "map": "Abyss",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24363,6 +25037,7 @@
             },
             {
               "area": "Mid Link",
+              "map": "Ascent",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24389,6 +25064,7 @@
             },
             {
               "area": "Mid Top",
+              "map": "Abyss",
               "count": 1,
               "pct": 1,
               "confidence": {
@@ -24428,7 +25104,8 @@
                 "duelWins": 23,
                 "duelTotal": 35,
                 "duelWinPct": 66,
-                "topZone": "A Site",
+                "topZone": "C Site",
+                "topZoneMap": "Haven",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -24461,6 +25138,7 @@
                 "duelTotal": 20,
                 "duelWinPct": 50,
                 "topZone": "A Link",
+                "topZoneMap": "Haven",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -24493,6 +25171,7 @@
                 "duelTotal": 39,
                 "duelWinPct": 54,
                 "topZone": "B Site",
+                "topZoneMap": "Ascent",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -24524,7 +25203,8 @@
                 "duelWins": 15,
                 "duelTotal": 42,
                 "duelWinPct": 36,
-                "topZone": "A Site",
+                "topZone": "B Hall",
+                "topZoneMap": "Bind",
                 "confidence": {
                   "tier": "emerging",
                   "label": "Emerging tendency",
@@ -24648,7 +25328,9 @@
             "weakAnchorSites": [
               {
                 "area": "A Site",
-                "count": 1
+                "map": "Abyss",
+                "count": 1,
+                "patternSummary": "mitch · Sheriff"
               }
             ],
             "downgradePatterns": [
@@ -24659,7 +25341,7 @@
                 "count": 1
               }
             ],
-            "summaryText": "1 of 156 sniper holds featured a Hero-Drop (weak anchor: A Site, kept Sheriff)",
+            "summaryText": "1 of 156 sniper holds featured a Hero-Drop (weak anchor: Abyss A Site, kept Sheriff)",
             "confidence": {
               "tier": "observed_once",
               "label": "Observed once",
@@ -25193,26 +25875,26 @@
               "category": "PRIMARY HOLD",
               "accentColor": "#5EEAD4",
               "evidenceLabel": "14 of 156 sniper holds",
-              "text": "Early hold pattern in this limited sample — 9% (14 of 156) of your sniper contacts hit in 20–40s around A Site; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Sova Owl Drone on A Site.",
+              "text": "Early hold pattern in this limited sample — 9% (14 of 156) of your sniper contacts hit in 40s+ around Haven A Link & Haven A Site; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Breach Flashpoint on Haven A Link & Haven A Site.",
               "confidence": {
                 "tier": "emerging",
                 "label": "Emerging tendency",
-                "guidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
-                "shortLabel": "Emerging · 14 of 156 (45 matches)",
+                "guidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
+                "shortLabel": "Emerging · 7 of 156 (45 matches)",
                 "score": 68,
                 "ci95": {
-                  "lowerPct": 5,
-                  "upperPct": 14
+                  "lowerPct": 2,
+                  "upperPct": 9
                 },
                 "isLowSample": false,
                 "isSingleMatch": false
               },
               "confidenceTier": "emerging",
               "confidenceLabel": "Emerging tendency",
-              "confidenceGuidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
+              "confidenceGuidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
               "ci95": {
-                "lowerPct": 5,
-                "upperPct": 14
+                "lowerPct": 2,
+                "upperPct": 9
               },
               "isWatchlist": false
             },
@@ -25249,7 +25931,7 @@
               "category": "TIMING SPLIT",
               "accentColor": "#38BDF8",
               "evidenceLabel": "0–20s: 51 vs 20–40s: 20",
-              "text": "Emerging timing cluster in this limited sample — 33% (51 of 156) of your sniper contacts hit in 0–20s around A Site; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
+              "text": "Emerging timing cluster in this limited sample — 33% (51 of 156) of your sniper contacts hit in 0–20s around Haven C Site; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
               "confidence": {
                 "tier": "emerging",
                 "label": "Emerging tendency",
@@ -25277,7 +25959,7 @@
               "category": "WEAK ANCHOR",
               "accentColor": "#EAB308",
               "evidenceLabel": "1 of 1 Hero-Drop",
-              "text": "Observed once — investigate further in VOD. Anchor exposure — on Hero-Drop rounds, A Site is defended with a downgraded Sheriff. (1 of 1).",
+              "text": "Observed once — investigate further in VOD. Anchor exposure — on Hero-Drop rounds, Abyss A Site is defended with a downgraded Sheriff. (1 of 1).",
               "confidence": {
                 "tier": "observed_once",
                 "label": "Observed once",
@@ -25645,32 +26327,7 @@
       "holdZoneDistribution": [
         {
           "area": "A Lobby",
-          "count": 5,
-          "pct": 16,
-          "confidence": {
-            "tier": "emerging",
-            "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
-            "shortLabel": "Emerging · 5 of 32 (45 matches)",
-            "score": 68,
-            "ci95": {
-              "lowerPct": 7,
-              "upperPct": 32
-            },
-            "isLowSample": false,
-            "isSingleMatch": false
-          },
-          "confidenceTier": "emerging",
-          "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
-          "ci95": {
-            "lowerPct": 7,
-            "upperPct": 32
-          },
-          "isWatchlist": false
-        },
-        {
-          "area": "C Site",
+          "map": "Haven",
           "count": 3,
           "pct": 9,
           "confidence": {
@@ -25697,6 +26354,34 @@
         },
         {
           "area": "A Hall",
+          "map": "Fracture",
+          "count": 2,
+          "pct": 6,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+            "shortLabel": "Emerging · 2 of 32 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 2,
+              "upperPct": 20
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+          "ci95": {
+            "lowerPct": 2,
+            "upperPct": 20
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "A Lobby",
+          "map": "Lotus",
           "count": 2,
           "pct": 6,
           "confidence": {
@@ -25723,6 +26408,7 @@
         },
         {
           "area": "B Link",
+          "map": "Corrode",
           "count": 2,
           "pct": 6,
           "confidence": {
@@ -25749,6 +26435,7 @@
         },
         {
           "area": "C Lobby",
+          "map": "Haven",
           "count": 2,
           "pct": 6,
           "confidence": {
@@ -25775,6 +26462,34 @@
         },
         {
           "area": "C Main",
+          "map": "Lotus",
+          "count": 2,
+          "pct": 6,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+            "shortLabel": "Emerging · 2 of 32 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 2,
+              "upperPct": 20
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 32); monitor with caution.",
+          "ci95": {
+            "lowerPct": 2,
+            "upperPct": 20
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "C Site",
+          "map": "Haven",
           "count": 2,
           "pct": 6,
           "confidence": {
@@ -25801,6 +26516,7 @@
         },
         {
           "area": "A Door",
+          "map": "Lotus",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25827,6 +26543,7 @@
         },
         {
           "area": "A Main",
+          "map": "Abyss",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25853,6 +26570,7 @@
         },
         {
           "area": "A Root",
+          "map": "Lotus",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25879,6 +26597,7 @@
         },
         {
           "area": "A Sewer",
+          "map": "Haven",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25905,6 +26624,7 @@
         },
         {
           "area": "A Top",
+          "map": "Lotus",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25931,6 +26651,7 @@
         },
         {
           "area": "A Tower",
+          "map": "Abyss",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25957,6 +26678,7 @@
         },
         {
           "area": "B Bench",
+          "map": "Fracture",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -25983,6 +26705,7 @@
         },
         {
           "area": "B Cubby",
+          "map": "Icebox",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26009,6 +26732,7 @@
         },
         {
           "area": "B Generator",
+          "map": "Fracture",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26035,6 +26759,7 @@
         },
         {
           "area": "B Main",
+          "map": "Fracture",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26061,6 +26786,7 @@
         },
         {
           "area": "B Screen",
+          "map": "Pearl",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26087,6 +26813,7 @@
         },
         {
           "area": "B Site",
+          "map": "Corrode",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26113,6 +26840,7 @@
         },
         {
           "area": "B Tower",
+          "map": "Pearl",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26139,6 +26867,7 @@
         },
         {
           "area": "C Door",
+          "map": "Lotus",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26165,6 +26894,34 @@
         },
         {
           "area": "C Link",
+          "map": "Haven",
+          "count": 1,
+          "pct": 3,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 32",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 16
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 16
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "C Site",
+          "map": "Lotus",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26191,6 +26948,7 @@
         },
         {
           "area": "Mid Courtyard",
+          "map": "Haven",
           "count": 1,
           "pct": 3,
           "confidence": {
@@ -26231,6 +26989,7 @@
             "duelTotal": 7,
             "duelWinPct": 43,
             "topZone": "A Lobby",
+            "topZoneMap": "Haven",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -26263,6 +27022,7 @@
             "duelTotal": 7,
             "duelWinPct": 43,
             "topZone": "A Lobby",
+            "topZoneMap": "Haven",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -26295,6 +27055,7 @@
             "duelTotal": 6,
             "duelWinPct": 67,
             "topZone": "B Link",
+            "topZoneMap": "Corrode",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -26327,6 +27088,7 @@
             "duelTotal": 10,
             "duelWinPct": 30,
             "topZone": "A Hall",
+            "topZoneMap": "Fracture",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -26954,27 +27716,27 @@
           "id": "primary-hold",
           "category": "PRIMARY HOLD",
           "accentColor": "#5EEAD4",
-          "evidenceLabel": "5 of 32 sniper holds",
-          "text": "Early hold pattern in this limited sample — 16% (5 of 32) of your sniper contacts hit in 0–20s around A Lobby; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Fade Prowler on A Lobby.",
+          "evidenceLabel": "3 of 32 sniper holds",
+          "text": "Early hold pattern in this limited sample — 9% (3 of 32) of your sniper contacts hit in 0–20s around Haven A Lobby; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Sova Owl Drone on Haven A Lobby.",
           "confidence": {
             "tier": "emerging",
             "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
-            "shortLabel": "Emerging · 5 of 32 (45 matches)",
+            "guidance": "Emerging tendency — mixed conversion (3 of 32); monitor with caution.",
+            "shortLabel": "Emerging · 3 of 32 (45 matches)",
             "score": 68,
             "ci95": {
-              "lowerPct": 7,
-              "upperPct": 32
+              "lowerPct": 3,
+              "upperPct": 24
             },
             "isLowSample": false,
             "isSingleMatch": false
           },
           "confidenceTier": "emerging",
           "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (5 of 32); monitor with caution.",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 32); monitor with caution.",
           "ci95": {
-            "lowerPct": 7,
-            "upperPct": 32
+            "lowerPct": 3,
+            "upperPct": 24
           },
           "isWatchlist": false
         },
@@ -27039,7 +27801,7 @@
           "category": "TIMING SPLIT",
           "accentColor": "#38BDF8",
           "evidenceLabel": "0–20s: 8 vs 20–40s: 7",
-          "text": "Emerging timing cluster in this limited sample — 34% (11 of 32) of your sniper contacts hit in Post-Plant around A Hall; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
+          "text": "Emerging timing cluster in this limited sample — 34% (11 of 32) of your sniper contacts hit in Post-Plant around Fracture A Hall; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
           "confidence": {
             "tier": "emerging",
             "label": "Emerging tendency",
@@ -27377,137 +28139,62 @@
       ],
       "holdZoneDistribution": [
         {
-          "area": "A Site",
-          "count": 14,
-          "pct": 9,
-          "confidence": {
-            "tier": "emerging",
-            "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
-            "shortLabel": "Emerging · 14 of 156 (45 matches)",
-            "score": 68,
-            "ci95": {
-              "lowerPct": 5,
-              "upperPct": 14
-            },
-            "isLowSample": false,
-            "isSingleMatch": false
-          },
-          "confidenceTier": "emerging",
-          "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
-          "ci95": {
-            "lowerPct": 5,
-            "upperPct": 14
-          },
-          "isWatchlist": false
-        },
-        {
           "area": "A Link",
-          "count": 11,
-          "pct": 7,
+          "map": "Haven",
+          "count": 7,
+          "pct": 4,
           "confidence": {
             "tier": "emerging",
             "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (11 of 156); monitor with caution.",
-            "shortLabel": "Emerging · 11 of 156 (45 matches)",
+            "guidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 7 of 156 (45 matches)",
             "score": 68,
             "ci95": {
-              "lowerPct": 4,
-              "upperPct": 12
+              "lowerPct": 2,
+              "upperPct": 9
             },
             "isLowSample": false,
             "isSingleMatch": false
           },
           "confidenceTier": "emerging",
           "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (11 of 156); monitor with caution.",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
           "ci95": {
-            "lowerPct": 4,
-            "upperPct": 12
+            "lowerPct": 2,
+            "upperPct": 9
           },
           "isWatchlist": false
         },
         {
-          "area": "B Hall",
-          "count": 10,
-          "pct": 6,
+          "area": "A Site",
+          "map": "Haven",
+          "count": 7,
+          "pct": 4,
           "confidence": {
             "tier": "emerging",
             "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-            "shortLabel": "Emerging · 10 of 156 (45 matches)",
+            "guidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 7 of 156 (45 matches)",
             "score": 68,
             "ci95": {
-              "lowerPct": 4,
-              "upperPct": 11
+              "lowerPct": 2,
+              "upperPct": 9
             },
             "isLowSample": false,
             "isSingleMatch": false
           },
           "confidenceTier": "emerging",
           "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
           "ci95": {
-            "lowerPct": 4,
-            "upperPct": 11
-          },
-          "isWatchlist": false
-        },
-        {
-          "area": "B Main",
-          "count": 10,
-          "pct": 6,
-          "confidence": {
-            "tier": "emerging",
-            "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-            "shortLabel": "Emerging · 10 of 156 (45 matches)",
-            "score": 68,
-            "ci95": {
-              "lowerPct": 4,
-              "upperPct": 11
-            },
-            "isLowSample": false,
-            "isSingleMatch": false
-          },
-          "confidenceTier": "emerging",
-          "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-          "ci95": {
-            "lowerPct": 4,
-            "upperPct": 11
-          },
-          "isWatchlist": false
-        },
-        {
-          "area": "B Site",
-          "count": 10,
-          "pct": 6,
-          "confidence": {
-            "tier": "emerging",
-            "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-            "shortLabel": "Emerging · 10 of 156 (45 matches)",
-            "score": 68,
-            "ci95": {
-              "lowerPct": 4,
-              "upperPct": 11
-            },
-            "isLowSample": false,
-            "isSingleMatch": false
-          },
-          "confidenceTier": "emerging",
-          "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (10 of 156); monitor with caution.",
-          "ci95": {
-            "lowerPct": 4,
-            "upperPct": 11
+            "lowerPct": 2,
+            "upperPct": 9
           },
           "isWatchlist": false
         },
         {
           "area": "B Screen",
+          "map": "Pearl",
           "count": 7,
           "pct": 4,
           "confidence": {
@@ -27534,6 +28221,7 @@
         },
         {
           "area": "C Site",
+          "map": "Haven",
           "count": 7,
           "pct": 4,
           "confidence": {
@@ -27559,7 +28247,8 @@
           "isWatchlist": false
         },
         {
-          "area": "A Main",
+          "area": "B Hall",
+          "map": "Pearl",
           "count": 6,
           "pct": 4,
           "confidence": {
@@ -27585,7 +28274,8 @@
           "isWatchlist": false
         },
         {
-          "area": "A Rafters",
+          "area": "B Site",
+          "map": "Ascent",
           "count": 6,
           "pct": 4,
           "confidence": {
@@ -27612,6 +28302,7 @@
         },
         {
           "area": "A Long",
+          "map": "Haven",
           "count": 5,
           "pct": 3,
           "confidence": {
@@ -27638,6 +28329,7 @@
         },
         {
           "area": "A Dugout",
+          "map": "Pearl",
           "count": 4,
           "pct": 3,
           "confidence": {
@@ -27663,7 +28355,8 @@
           "isWatchlist": false
         },
         {
-          "area": "B Tower",
+          "area": "A Rafters",
+          "map": "Icebox",
           "count": 4,
           "pct": 3,
           "confidence": {
@@ -27689,7 +28382,89 @@
           "isWatchlist": false
         },
         {
-          "area": "A Sewer",
+          "area": "B Hall",
+          "map": "Bind",
+          "count": 4,
+          "pct": 3,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 4 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 6
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 6
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "B Main",
+          "map": "Ascent",
+          "count": 4,
+          "pct": 3,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 4 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 6
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 6
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "B Main",
+          "map": "Pearl",
+          "count": 4,
+          "pct": 3,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 4 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 6
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (4 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 6
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "A Link",
+          "map": "Pearl",
           "count": 3,
           "pct": 2,
           "confidence": {
@@ -27715,7 +28490,62 @@
           "isWatchlist": false
         },
         {
-          "area": "A Tower",
+          "area": "A Main",
+          "map": "Pearl",
+          "count": 3,
+          "pct": 2,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 3 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 6
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 6
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "A Sewer",
+          "map": "Haven",
+          "count": 3,
+          "pct": 2,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 3 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 6
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 6
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "A Site",
+          "map": "Bind",
           "count": 3,
           "pct": 2,
           "confidence": {
@@ -27742,6 +28572,34 @@
         },
         {
           "area": "B Garden",
+          "map": "Bind",
+          "count": 3,
+          "pct": 2,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 3 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 1,
+              "upperPct": 6
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (3 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 1,
+            "upperPct": 6
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "B Site",
+          "map": "Haven",
           "count": 3,
           "pct": 2,
           "confidence": {
@@ -27768,6 +28626,7 @@
         },
         {
           "area": "C Link",
+          "map": "Haven",
           "count": 3,
           "pct": 2,
           "confidence": {
@@ -27794,6 +28653,7 @@
         },
         {
           "area": "A Art",
+          "map": "Pearl",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27820,6 +28680,7 @@
         },
         {
           "area": "A Flowers",
+          "map": "Pearl",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27846,6 +28707,7 @@
         },
         {
           "area": "A Lamps",
+          "map": "Bind",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27871,7 +28733,8 @@
           "isWatchlist": false
         },
         {
-          "area": "A Lobby",
+          "area": "A Rafters",
+          "map": "Ascent",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27898,6 +28761,34 @@
         },
         {
           "area": "A Security",
+          "map": "Abyss",
+          "count": 2,
+          "pct": 1,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 2 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 5
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 5
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "A Site",
+          "map": "Icebox",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27924,6 +28815,34 @@
         },
         {
           "area": "A Stairs",
+          "map": "Lotus",
+          "count": 2,
+          "pct": 1,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 2 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 5
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 5
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "A Tower",
+          "map": "Bind",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27950,6 +28869,7 @@
         },
         {
           "area": "B Danger",
+          "map": "Abyss",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -27975,7 +28895,35 @@
           "isWatchlist": false
         },
         {
-          "area": "B Garage",
+          "area": "B Main",
+          "map": "Lotus",
+          "count": 2,
+          "pct": 1,
+          "confidence": {
+            "tier": "emerging",
+            "label": "Emerging tendency",
+            "guidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 2 of 156 (45 matches)",
+            "score": 68,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 5
+            },
+            "isLowSample": false,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "emerging",
+          "confidenceLabel": "Emerging tendency",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (2 of 156); monitor with caution.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 5
+          },
+          "isWatchlist": false
+        },
+        {
+          "area": "B Tower",
+          "map": "Abyss",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -28002,6 +28950,7 @@
         },
         {
           "area": "C Bend",
+          "map": "Lotus",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -28028,6 +28977,7 @@
         },
         {
           "area": "Mid Connector",
+          "map": "Pearl",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -28054,6 +29004,7 @@
         },
         {
           "area": "Mid Market",
+          "map": "Ascent",
           "count": 2,
           "pct": 1,
           "confidence": {
@@ -28080,6 +29031,7 @@
         },
         {
           "area": "A Bath",
+          "map": "Bind",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28106,6 +29058,7 @@
         },
         {
           "area": "A Bridge",
+          "map": "Abyss",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28132,6 +29085,7 @@
         },
         {
           "area": "A Door",
+          "map": "Lotus",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28158,6 +29112,7 @@
         },
         {
           "area": "A Exit",
+          "map": "Bind",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28184,6 +29139,169 @@
         },
         {
           "area": "A Garden",
+          "map": "Haven",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Link",
+          "map": "Lotus",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Lobby",
+          "map": "Haven",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Lobby",
+          "map": "Split",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Main",
+          "map": "Abyss",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Main",
+          "map": "Lotus",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Main",
+          "map": "Split",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28210,6 +29328,7 @@
         },
         {
           "area": "A Nest",
+          "map": "Icebox",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28236,6 +29355,61 @@
         },
         {
           "area": "A Screen",
+          "map": "Icebox",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Site",
+          "map": "Abyss",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Site",
+          "map": "Pearl",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28262,6 +29436,34 @@
         },
         {
           "area": "A Top",
+          "map": "Lotus",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "A Tower",
+          "map": "Haven",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28288,6 +29490,7 @@
         },
         {
           "area": "A Window",
+          "map": "Ascent",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28314,6 +29517,7 @@
         },
         {
           "area": "A Wine",
+          "map": "Ascent",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28340,6 +29544,61 @@
         },
         {
           "area": "B Elbow",
+          "map": "Corrode",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "B Garage",
+          "map": "Icebox",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "B Garage",
+          "map": "Split",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28366,6 +29625,34 @@
         },
         {
           "area": "B Long",
+          "map": "Bind",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "B Site",
+          "map": "Icebox",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28392,6 +29679,61 @@
         },
         {
           "area": "B Snowman",
+          "map": "Icebox",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "B Tower",
+          "map": "Pearl",
+          "count": 1,
+          "pct": 1,
+          "confidence": {
+            "tier": "observed_once",
+            "label": "Observed once",
+            "guidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+            "shortLabel": "Observed once · 1 of 156",
+            "score": 22,
+            "ci95": {
+              "lowerPct": 0,
+              "upperPct": 4
+            },
+            "isLowSample": true,
+            "isSingleMatch": false
+          },
+          "confidenceTier": "observed_once",
+          "confidenceLabel": "Observed once",
+          "confidenceGuidance": "Observed once — investigate further in VOD before building a gameplan around it.",
+          "ci95": {
+            "lowerPct": 0,
+            "upperPct": 4
+          },
+          "isWatchlist": true
+        },
+        {
+          "area": "B Tower",
+          "map": "Split",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28418,6 +29760,7 @@
         },
         {
           "area": "B Upper",
+          "map": "Lotus",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28444,6 +29787,7 @@
         },
         {
           "area": "B Yellow",
+          "map": "Icebox",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28470,6 +29814,7 @@
         },
         {
           "area": "C Door",
+          "map": "Lotus",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28496,6 +29841,7 @@
         },
         {
           "area": "C Garage",
+          "map": "Haven",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28522,6 +29868,7 @@
         },
         {
           "area": "C Hall",
+          "map": "Lotus",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28548,6 +29895,7 @@
         },
         {
           "area": "C Long",
+          "map": "Haven",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28574,6 +29922,7 @@
         },
         {
           "area": "C Main",
+          "map": "Lotus",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28600,6 +29949,7 @@
         },
         {
           "area": "C Waterfall",
+          "map": "Lotus",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28626,6 +29976,7 @@
         },
         {
           "area": "Defender Side Records",
+          "map": "Pearl",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28652,6 +30003,7 @@
         },
         {
           "area": "Defender Side Spawn",
+          "map": "Ascent",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28678,6 +30030,7 @@
         },
         {
           "area": "Defender Side Water",
+          "map": "Pearl",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28704,6 +30057,7 @@
         },
         {
           "area": "Mid Bottom",
+          "map": "Ascent",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28730,6 +30084,7 @@
         },
         {
           "area": "Mid Library",
+          "map": "Abyss",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28756,6 +30111,7 @@
         },
         {
           "area": "Mid Link",
+          "map": "Ascent",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28782,6 +30138,7 @@
         },
         {
           "area": "Mid Top",
+          "map": "Abyss",
           "count": 1,
           "pct": 1,
           "confidence": {
@@ -28821,7 +30178,8 @@
             "duelWins": 23,
             "duelTotal": 35,
             "duelWinPct": 66,
-            "topZone": "A Site",
+            "topZone": "C Site",
+            "topZoneMap": "Haven",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -28854,6 +30212,7 @@
             "duelTotal": 20,
             "duelWinPct": 50,
             "topZone": "A Link",
+            "topZoneMap": "Haven",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -28886,6 +30245,7 @@
             "duelTotal": 39,
             "duelWinPct": 54,
             "topZone": "B Site",
+            "topZoneMap": "Ascent",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -28917,7 +30277,8 @@
             "duelWins": 15,
             "duelTotal": 42,
             "duelWinPct": 36,
-            "topZone": "A Site",
+            "topZone": "B Hall",
+            "topZoneMap": "Bind",
             "confidence": {
               "tier": "emerging",
               "label": "Emerging tendency",
@@ -29041,7 +30402,9 @@
         "weakAnchorSites": [
           {
             "area": "A Site",
-            "count": 1
+            "map": "Abyss",
+            "count": 1,
+            "patternSummary": "mitch · Sheriff"
           }
         ],
         "downgradePatterns": [
@@ -29052,7 +30415,7 @@
             "count": 1
           }
         ],
-        "summaryText": "1 of 156 sniper holds featured a Hero-Drop (weak anchor: A Site, kept Sheriff)",
+        "summaryText": "1 of 156 sniper holds featured a Hero-Drop (weak anchor: Abyss A Site, kept Sheriff)",
         "confidence": {
           "tier": "observed_once",
           "label": "Observed once",
@@ -29586,26 +30949,26 @@
           "category": "PRIMARY HOLD",
           "accentColor": "#5EEAD4",
           "evidenceLabel": "14 of 156 sniper holds",
-          "text": "Early hold pattern in this limited sample — 9% (14 of 156) of your sniper contacts hit in 20–40s around A Site; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Sova Owl Drone on A Site.",
+          "text": "Early hold pattern in this limited sample — 9% (14 of 156) of your sniper contacts hit in 40s+ around Haven A Link & Haven A Site; vary timing and defaults so opponents cannot pre-aim or pre-smoke one choke. Opponents can answer with Breach Flashpoint on Haven A Link & Haven A Site.",
           "confidence": {
             "tier": "emerging",
             "label": "Emerging tendency",
-            "guidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
-            "shortLabel": "Emerging · 14 of 156 (45 matches)",
+            "guidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
+            "shortLabel": "Emerging · 7 of 156 (45 matches)",
             "score": 68,
             "ci95": {
-              "lowerPct": 5,
-              "upperPct": 14
+              "lowerPct": 2,
+              "upperPct": 9
             },
             "isLowSample": false,
             "isSingleMatch": false
           },
           "confidenceTier": "emerging",
           "confidenceLabel": "Emerging tendency",
-          "confidenceGuidance": "Emerging tendency — mixed conversion (14 of 156); monitor with caution.",
+          "confidenceGuidance": "Emerging tendency — mixed conversion (7 of 156); monitor with caution.",
           "ci95": {
-            "lowerPct": 5,
-            "upperPct": 14
+            "lowerPct": 2,
+            "upperPct": 9
           },
           "isWatchlist": false
         },
@@ -29642,7 +31005,7 @@
           "category": "TIMING SPLIT",
           "accentColor": "#38BDF8",
           "evidenceLabel": "0–20s: 51 vs 20–40s: 20",
-          "text": "Emerging timing cluster in this limited sample — 33% (51 of 156) of your sniper contacts hit in 0–20s around A Site; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
+          "text": "Emerging timing cluster in this limited sample — 33% (51 of 156) of your sniper contacts hit in 0–20s around Haven C Site; monitor over more rounds and vary default setups so opponents cannot anticipate round timing.",
           "confidence": {
             "tier": "emerging",
             "label": "Emerging tendency",
@@ -29670,7 +31033,7 @@
           "category": "WEAK ANCHOR",
           "accentColor": "#EAB308",
           "evidenceLabel": "1 of 1 Hero-Drop",
-          "text": "Observed once — investigate further in VOD. Anchor exposure — on Hero-Drop rounds, A Site is defended with a downgraded Sheriff. (1 of 1).",
+          "text": "Observed once — investigate further in VOD. Anchor exposure — on Hero-Drop rounds, Abyss A Site is defended with a downgraded Sheriff. (1 of 1).",
           "confidence": {
             "tier": "observed_once",
             "label": "Observed once",

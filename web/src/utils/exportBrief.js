@@ -631,8 +631,12 @@ function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
           '| Window | Frequency | Top Hold | Duel Win |',
           '| --- | --- | --- | --- |',
           ...view.timingSummary.timingBreakdown.map(
-            (w) =>
-              `| ${w.label} | ${w.pct}% (${w.count} of ${view.timingSummary.knownTimingRounds}) | ${w.dominantArea || '—'} | ${w.duelTotal > 0 ? `${w.duelWinPct}% (${w.duelWins} of ${w.duelTotal})` : '—'} |`,
+            (w) => {
+              const topHoldLabel = w.dominantArea
+                ? (w.dominantMap ? `${w.dominantArea} (${w.dominantMap})` : w.dominantArea)
+                : '—'
+              return `| ${w.label} | ${w.pct}% (${w.count} of ${view.timingSummary.knownTimingRounds}) | ${topHoldLabel} | ${w.duelTotal > 0 ? `${w.duelWinPct}% (${w.duelWins} of ${w.duelTotal})` : '—'} |`
+            },
           ),
         ]
       : ['No timed sniper contacts recorded on this side.']),
@@ -642,7 +646,10 @@ function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
     `- **Average contact:** ${contactLine}`,
     ...(view.holdAreas.length > 0
       ? view.holdAreas.map(
-          (h) => `- **${h.area}:** ${formatHoldPercentage(h.pct, h.count)} (${h.count} of ${view.kpis.totalOpRounds} ${opPluralLabel})`,
+          (h) => {
+            const areaLabel = h.map ? `${h.area} (${h.map})` : h.area
+            return `- **${areaLabel}:** ${formatHoldPercentage(h.pct, h.count)} (${h.count} of ${view.kpis.totalOpRounds} ${opPluralLabel})`
+          },
         )
       : ['- No sniper hold zones recorded on this side.']),
     '',
@@ -650,7 +657,7 @@ function buildAggregateSideMarkdown(view, { scoutMode = 'opponent' } = {}) {
     '',
     ...(hd.totalHeroDrops > 0
       ? [
-          `- **Weak Anchor:** ${hdSites.map((s) => `${s.area} (${s.count})`).join(', ')}`,
+          `- **Weak Anchor:** ${hdSites.map((s) => `${s.map ? `${s.area} (${s.map})` : s.area} (${s.count})`).join(', ')}`,
           ...(hdPats.length > 0
             ? hdPats.map(
                 (p) =>
@@ -1434,8 +1441,9 @@ async function renderAggregatePngBriefBlob(matchData, filters) {
   const holdRowBottomPad = 16
 
   const holdRows = (view?.holdAreas || []).map((hold) => {
+    const areaDisplay = hold.map ? `${hold.area} · ${hold.map}` : hold.area
     ctx.font = holdLabelFont
-    const areaLines = wrapCanvasLines(ctx, hold.area, columnWidth - 84)
+    const areaLines = wrapCanvasLines(ctx, areaDisplay, columnWidth - 84)
     ctx.font = holdMetaFont
     const metaText = `${hold.count} of ${roundsCount} ${opPluralLabel} · Aggregate first-contact zone`
     const phaseLines = wrapCanvasLines(ctx, metaText, columnWidth)
