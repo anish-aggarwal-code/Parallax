@@ -178,12 +178,13 @@ test('pluralization, <1% hold label, and Top-8 location capping work cleanly on 
 
   const payload = getMibrAggregatePayload()
   const defView = buildAggregateBoardView(payload.data, 'defense', 'All Maps')
-  const collapsed = getVisibleHoldAreas(defView.holdAreas, false, 8)
+  const collapsed = getVisibleHoldAreas(defView.holdAreas, false, 6)
   assert.equal(collapsed.hasMore, true)
-  assert.equal(collapsed.visible.length, 8)
-  assert.ok(collapsed.visible[0].count >= collapsed.visible[7].count)
+  assert.equal(collapsed.visible.length, 6)
+  assert.ok(collapsed.visible[0].count >= collapsed.visible[5].count)
+  assert.equal(getVisibleHoldAreas(defView.holdAreas, false).visible.length, 6)
 
-  const expanded = getVisibleHoldAreas(defView.holdAreas, true, 8)
+  const expanded = getVisibleHoldAreas(defView.holdAreas, true, 6)
   assert.equal(expanded.visible.length, defView.holdAreas.length)
   assert.ok(expanded.visible.some((h) => h.count > 0 && h.pct === 0 && formatHoldPercentage(h.pct, h.count) === '<1%'))
 })

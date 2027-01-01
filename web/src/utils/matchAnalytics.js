@@ -438,7 +438,7 @@ export function formatHoldPercentage(pct, count = 0) {
   return `${pct}%`
 }
 
-export function getVisibleHoldAreas(holdAreas, showAll = false, limit = 8) {
+export function getVisibleHoldAreas(holdAreas, showAll = false, limit = 6) {
   const sorted = Array.isArray(holdAreas)
     ? [...holdAreas].sort(
         (a, b) =>

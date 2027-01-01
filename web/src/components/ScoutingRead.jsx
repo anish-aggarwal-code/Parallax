@@ -186,7 +186,7 @@ export default function ScoutingRead({
     hasMore: hasMoreHoldAreas,
     visible: visibleHoldAreas,
   } = useMemo(
-    () => getVisibleHoldAreas(holdAreas, showAllHoldAreas, 8),
+    () => getVisibleHoldAreas(holdAreas, showAllHoldAreas, 6),
     [holdAreas, showAllHoldAreas],
   )
   const escapeStats = useMemo(
@@ -459,7 +459,7 @@ export default function ScoutingRead({
           </button>
         </div>
 
-        {/* 2-Column Bento Grid: Card D (12) + Card A (7) + Card B (5) + Card C (12) */}
+        {/* 2-Column Bento Grid: Card D (12) + Row 1 [Hold (7) | Timing (5)] + Weak Anchor (12) + Card C (12) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Card D — Sniper Arsenal Mix & Buy Rate by Economy Tier */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6">
@@ -741,8 +741,8 @@ export default function ScoutingRead({
             </div>
           </article>
 
-          {/* Card A — Hold Position Distribution */}
-          <article className="lg:col-span-7 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-5">
+          {/* Row 1 Left — Hold Position Distribution */}
+          <article className="lg:col-span-7 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <div className="flex flex-col gap-0.5">
                 <h3 className="font-display text-lg font-bold text-white tracking-tight">
@@ -762,7 +762,7 @@ export default function ScoutingRead({
                 No hold positions recorded for the current filter.
               </p>
             ) : (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3.5">
                 {visibleHoldAreas.map((item, idx) => {
                   const isTop = idx === 0
                   const hasActiveRound = item.rounds.some((r) => getRoundKey(r) === activeKey)
@@ -875,7 +875,7 @@ export default function ScoutingRead({
                       className="text-xs font-medium text-[#8EA4BE] hover:text-[#5EEAD4] transition-colors cursor-pointer bg-transparent border-0 p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5EEAD4] rounded tabular-nums"
                     >
                       {showAllHoldAreas
-                        ? 'Show top 8'
+                        ? 'Show top 6'
                         : `Show all ${sortedHoldAreas.length} locations`}
                     </button>
                   </div>
@@ -884,10 +884,8 @@ export default function ScoutingRead({
             )}
           </article>
 
-          {/* Right Column Stack: Balanced Two-Card Layout (no dead vertical void above Weak Anchor) */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
-            {/* Card B1 — Contact Timing & 0–20s vs 20–40s Comparison */}
-            <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
+          {/* Row 1 Right — Contact Timing & 0–20s vs 20–40s Comparison */}
+          <article className="lg:col-span-5 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
               <div className="flex flex-col gap-3.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-col gap-0.5">
@@ -1235,9 +1233,9 @@ export default function ScoutingRead({
               )}
             </article>
 
-            {/* Card B2 — Weak Anchor & Hero-Drop Risk */}
-            <article className="bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-3 shrink-0">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
+            {/* Row 2 Full-Width — Weak Anchor & Hero-Drop Risk */}
+            <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-white/[0.08]">
                 <h3 className="font-display text-lg font-bold text-white tracking-tight">
                   {isSelfScout ? 'Exposed Anchor Risk' : 'Weak anchor'}
                 </h3>
@@ -1295,8 +1293,11 @@ export default function ScoutingRead({
                     : 'No Hero-Drop weak anchor exposed on this slice.'}
                 </p>
               ) : (
-                <div className="flex flex-col divide-y divide-white/[0.06]">
-                  {summary.weakAnchorAreas.map((anchor) => {
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-3">
+                  {summary.weakAnchorAreas.map((anchor, idx) => {
+                    const isLastMobile = idx === summary.weakAnchorAreas.length - 1
+                    const desktopTail = summary.weakAnchorAreas.length % 2 === 0 ? 2 : 1
+                    const isLastDesktop = idx >= summary.weakAnchorAreas.length - desktopTail
                     const droppers = [
                       ...new Set(
                         (anchor.rounds || [])
@@ -1323,20 +1324,17 @@ export default function ScoutingRead({
                     return (
                       <div
                         key={`${anchor.map || ''}::${anchor.area}`}
-                        className="flex flex-col gap-1.5 py-1.5 first:pt-0 last:pb-0"
+                        className={`flex flex-col gap-1 ${
+                          !isLastMobile ? 'pb-2.5 border-b border-white/[0.06]' : ''
+                        } ${isLastDesktop ? 'md:pb-0 md:border-b-0' : ''}`}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                           <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span className="text-sm font-semibold text-white">{anchor.area}</span>
                             <MapContextTag mapName={anchor.map} show={isAllMapsView} />
-                            {summary.weakAnchorAreas.length > 1 && (
-                              <span className="text-[11px] text-[#8EA4BE] tabular-nums">
-                                {anchor.count} of {summary.heroDropTotal} Hero-Drops
-                              </span>
-                            )}
                           </div>
                           {aggregateMode ? (
-                            <span className="text-xs text-[#EAB308]/90 tabular-nums">
+                            <span className="text-xs text-[#EAB308]/90 tabular-nums shrink-0">
                               {formatSample(anchor.count, summary.heroDropTotal, 'Hero-Drop')}
                             </span>
                           ) : (
@@ -1359,7 +1357,6 @@ export default function ScoutingRead({
                 </div>
               )}
             </article>
-          </div>
 
           {/* Angle Aggression Breakdown Visual */}
           <article className="lg:col-span-12 bg-[#07182B]/80 border border-white/10 rounded-xl p-6 flex flex-col gap-4">
