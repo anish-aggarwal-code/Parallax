@@ -5,7 +5,7 @@
 
 Parallax provides a built-in aggregate scouting report and synthetic replay, with optional local analysis of authorized **VCT Americas GRID `.jsonl.zst` telemetry**. It maps Operator hold tendencies, contact timings, weak-anchor **Hero-Drops**, and counter-utility plans in the browser with zero backend uploads.
 
-![Parallax Tactical Board showing real MIBR vs Cloud9 Pearl Defense R15 Hero-Drop](evidence/workflow/18-20261225-131359.jpg)
+![Parallax Tactical Board showing real MIBR vs Cloud9 Pearl Defense R15 Hero-Drop](evidence/workflow/Pasted 02-01-2027 at 13.38.57.png)
 
 ---
 
