@@ -12,7 +12,7 @@ Instead of prompting a single agent across a monolithic codebase, we enforced th
 2. **IDE Role Separation:**
    - **WebStorm + Junie** owned `web/` (React, Three.js / 2.5D shaders, isometric minimap overlays, schema validation, and exports).
    - **PyCharm + Junie** owned `parser/` (streaming `.jsonl.zst` GRID parser, coordinate projection, Hero-Drop economy math, and `pytest` unit tests on Python 3.15).
-3. **Intentional Model Tiering:** Used heavier reasoning models for greenfield architecture (streaming parser design, complex economy inference) and switched down to **Junie Lite** for scoped fixes (agent casing, weapon icon wiring, `.gitignore`, copy tweaks) while verifying every change through JetBrains **`Review Code`** diffs and automated builds/tests.
+3. **Intentional Model Tiering:** Used heavier reasoning models for greenfield architecture (streaming parser design, complex economy inference) and switched down to **Junie Lite** for scoped fixes (agent casing, weapon icon wiring, `.gitignore`, copy tweaks) while verifying every change through JetBrains **`Review Code`** diffs and automated builds/tests. Both the Junie / JetBrains AI agent sessions and the side-by-side **`Review Code`** diffs across WebStorm and PyCharm Professional ran inside the **JetBrains Air** IDE plugin (reflected in `.idea/workspace.xml` and screenshots `01`, `07`–`09`, `12`, and `14`–`15`).
 
 ---
 
