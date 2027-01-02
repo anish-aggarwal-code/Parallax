@@ -10,6 +10,8 @@ parser/fixtures/*.jsonl
 parser/output/*.json
 __pycache__/
 *.pyc
+.pytest_cache/
+parser/.pytest_cache/
 page 5/
 
 # Cloud9 x JetBrains Sky's The Limit 2026 — GRID data must never be committed
